@@ -206,7 +206,7 @@
   .pie-legend{display:flex;flex-direction:column;gap:14px}
   .pie-legend .row{display:flex;align-items:center;gap:12px;font-weight:700}
   .pie-legend .sw{width:16px;height:16px;border-radius:5px;flex:none}
-  .pie-legend .pct{margin-left:auto;color:var(--muted);font-weight:600}
+  .pie-legend .pct{margin-left:auto;color:var(--muted);font-weight:600}.pie{cursor:pointer;transition:width .25s,height .25s,min-width .25s}.pie.zoom{width:300px;height:300px;min-width:300px}.pie:focus-visible{outline:2px solid var(--text);outline-offset:10px}.pie-col{display:flex;flex-direction:column;align-items:center;gap:20px}.pie-toggle{padding:9px 16px;font-size:.85rem}.pie-hint{font-size:.85rem;color:var(--muted);max-width:280px;text-align:center;line-height:1.5}.pie-legend .row.click{cursor:pointer}.pie-legend .row.click:hover span:nth-child(2){text-decoration:underline}
 
   /* VISITOR COUNTER */
   .visit-counter{margin-top:14px;opacity:.85}
@@ -471,9 +471,13 @@
         <div class="lock-err" id="holdingsErr">Incorrect password.</div>
       </div>
       <div id="holdingsContent" style="display:none">
-        <p class="sec-sub" style="margin-bottom:30px">Reweighted Sep 4, 2026 to fold in nine new GuruFocus-sourced Buy calls. The four core names anchor the book: CRM 35%, ECHO 2.5% and SKM 2.5% (concentrated Jul 8, 2026) plus ON 5% (bought separately May 11, 2026 at $59.29) -- with RELX, APP, ADBE, DLO, NVDA, AVGO, ADP, GLP and CODA added today at roughly equal weight (~6.11% each) filling out the rest to 100%. MLKN, the prior fifth holding, was closed earlier at +7.05% and is no longer held. Pulled from the tracked research log above — not a live brokerage feed, and not investment advice.</p>
+        <p class="sec-sub" style="margin-bottom:30px">Reweighted Nov 27, 2026 to add seven new names: SMP ($44.95), EBF ($20.26), PEBO ($37.60), VVX ($74.75), EEFT ($71.76), EXLS ($45.76) and QLYS ($206.33), bought today at the prices shown. The pie now shows cash as well: 75.75% of the book, taken from the last cash figures in the research log (Jun 1, 2026: a $687.11 theoretical cash pile against a $907.11 valuation), with the other 24.25% invested across 20 holdings. Within that invested portion the four core names still anchor the book: CRM 35%, ECHO 2.5% and SKM 2.5% (concentrated Jul 8, 2026) plus ON 5% (bought separately May 11, 2026 at $59.29). Each of the nine GuruFocus-sourced names added Sep 4, 2026 (RELX, APP, ADBE, DLO, NVDA, AVGO, ADP, GLP and CODA) was cut in half, from ~6.11% to ~3.06% of the invested portion, and the freed 27.5% was split equally across the seven new names (~3.93% each). The pie shows each holding as a share of the whole book, cash included, adding up to 100%. Click the stock slices, or the button under the pie, for an enlarged pie of just the stocks. MLKN, the prior fifth holding, was closed earlier at +7.05% and is no longer held. Pulled from the tracked research log above — not a live brokerage feed, and not investment advice.</p>
         <div class="pie-wrap">
-          <div class="pie" id="pieChart"></div>
+          <div class="pie-col">
+            <div class="pie" id="pieChart" role="button" tabindex="0"></div>
+            <button type="button" class="btn btn-s pie-toggle" id="pieToggle">Show stocks only</button>
+            <div class="pie-hint" id="pieHint"></div>
+          </div>
           <div class="pie-legend" id="pieLegend"></div>
         </div>
       </div>
@@ -655,7 +659,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Sep 4, 2026 · 1:57 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Nov 27, 2026 · 3:04 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -852,6 +856,7 @@
   // Newest first. To add a new entry, unshift a new object onto this array —
   // it renders automatically, no other HTML changes needed.
   var updates=[
+  {"date":"2026-11-27","tag":"Trade","title":"Added seven new names; halved the nine Sep 4 positions","body":"Bought SMP at $44.95, EBF at $20.26, PEBO at $37.60, VVX at $74.75, EEFT at $71.76, EXLS at $45.76 and QLYS at $206.33. To make room, each of the nine Sep 4 GuruFocus names (NVDA, RELX, APP, ADBE, DLO, AVGO, ADP, GLP, CODA) was cut in half, from ~6.11% to ~3.06% of the invested book, and the freed 27.5% was split equally across the seven new names at ~3.93% each. CRM (35%), ON (5%), ECHO (2.5%) and SKM (2.5%) are unchanged within the invested book, which is now 20 holdings. The holdings pie now also shows cash at 75.75% of the whole book, based on the Jun 1, 2026 log figures ($687.11 theoretical cash pile, $907.11 valuation)."},
   {"date":"2026-09-04","tag":"Research report","title":"NVDA -- new Buy call: NVIDIA, a 95/100 GF Score name GuruFocus itself flags as a possible value trap","body":"Sourced from GuruFocus (GF Score 95/100, Piotroski F-Score 7/9, Altman Z-Score 41.11 Safe, Beneish M-Score -0.82 Not Manipulator, GF Value $383.48). Flagged prominently: GuruFocus's own valuation page labels NVDA 'Possible Value Trap, Think Twice' despite the stock trading 40% below GF Value, and 2 Severe + 2 Medium warning flags are active. Full report with GuruFocus scorecard and 3-year growth chart on the site."},
   {"date":"2026-09-04","tag":"Research report","title":"RELX -- new Buy call: RELX PLC, a 10/10-profitability data/analytics compounder -- but a thin current ratio","body":"Sourced from GuruFocus (GF Score 86/100, Piotroski F-Score 7/9, Altman Z-Score 3.34 Safe, Beneish M-Score -2.78 Not Manipulator, GF Value $51.64). Flagged prominently: a 7.19x Debt-to-Equity and 0.45 current ratio, both typical of RELX's negative-tangible-book, buyback-heavy capital structure rather than distress. Full report with GuruFocus scorecard and 3-year growth chart on the site."},
   {"date":"2026-09-04","tag":"Research report","title":"APP -- new Buy call: AppLovin, a perfect Piotroski 9/9 adtech name pulling back sharply on momentum","body":"Sourced from GuruFocus (Piotroski F-Score 9/9, Altman Z-Score 16.37 Safe, Beneish M-Score -2.16 Not Manipulator, Price-to-GF-Value 0.55). Flagged prominently: 3-1 month momentum of -28.85% and 12-1 month momentum of -16.66% despite a 10/10 Growth Rank and near-perfect quality scores. Full report with GuruFocus scorecard and 3-year growth chart on the site."},
@@ -971,7 +976,7 @@
       {h:(avg>=0?'+':'')+avg.toFixed(2)+'%',p:'Average gain per closed trade'},
       {h:'+'+best.g.toFixed(2)+'%',p:'Best closed call — '+best.t},
       {h:worst.g.toFixed(2)+'%',p:'Worst closed call — '+worst.t},
-      {h:'+69.41%',p:'Total tracked portfolio gain (Aug 5, 2026 baseline of +45.96% -- the four-core-holdings figure logged after closing MLKN -- plus the average gain since buy date across those same four core holdings as of Sep 4, 2026: CRM +55.92% since Jul 8, ON +25.84% since May 11 ($59.29 to $74.61), ECHO -6.97% since Jul 8, SKM +19.03% since Jul 8, averaging +23.45%, for 45.96% + 23.45% = 69.41%. The 9 new GuruFocus buys opened today are not yet counted toward this figure.)'},
+      {h:'+47.62%',p:'Total tracked portfolio gain (Aug 5, 2026 baseline of +45.96% -- the four-core-holdings figure logged after closing MLKN -- plus the average gain since buy date across those same four core holdings as of the Nov 27, 2026 close: CRM +18.99% since Jul 8 ($166.58 to $198.21), ON +11.72% since May 11 ($59.29 to $66.24), ECHO -7.80% since Jul 8 ($96.28 to $88.77), SKM -16.27% since Jul 8 ($32.32 to $27.06), averaging +1.66%, for 45.96% + 1.66% = 47.62%. The 9 GuruFocus buys opened Sep 4, 2026 and the 7 names added Nov 27, 2026 are not counted toward this figure.)'},
       {h:'+28.10%',p:'Beating the S&amp;P 500 by, last reported (as of Jun 1, 2026)'}
     ];
     var wrap=document.getElementById('pstatsGrid');wrap.innerHTML='';
@@ -984,37 +989,90 @@
   renderPerfStats();
 
   // ---- live portfolio pie chart ----
-  // Equal-weight current core holdings. Update this array when the concentration changes —
+  // Current stock holdings as a share of the invested book (these add up to 100). Update this array when the concentration changes —
   // the pie slices and legend percentages recompute automatically.
   var portfolio=[
     {ticker:'CRM',weight:35,color:'#7c5cff'},
     {ticker:'ON',weight:5,color:'#22d3ee'},
     {ticker:'ECHO',weight:2.5,color:'#b6f34a'},
     {ticker:'SKM',weight:2.5,color:'#ffcf5c'},
-    {ticker:'NVDA',weight:6.12,color:'#4b7bec'},
-    {ticker:'RELX',weight:6.11,color:'#ff6b6b'},
-    {ticker:'APP',weight:6.11,color:'#ff9f1a'},
-    {ticker:'ADBE',weight:6.11,color:'#f78fb3'},
-    {ticker:'DLO',weight:6.11,color:'#10ac84'},
-    {ticker:'AVGO',weight:6.11,color:'#a55eea'},
-    {ticker:'ADP',weight:6.11,color:'#2ecc71'},
-    {ticker:'GLP',weight:6.11,color:'#576574'},
-    {ticker:'CODA',weight:6.11,color:'#c44569'}
+    {ticker:'NVDA',weight:3.06,color:'#4b7bec'},
+    {ticker:'RELX',weight:3.055,color:'#ff6b6b'},
+    {ticker:'APP',weight:3.055,color:'#ff9f1a'},
+    {ticker:'ADBE',weight:3.055,color:'#f78fb3'},
+    {ticker:'DLO',weight:3.055,color:'#10ac84'},
+    {ticker:'AVGO',weight:3.055,color:'#a55eea'},
+    {ticker:'ADP',weight:3.055,color:'#2ecc71'},
+    {ticker:'GLP',weight:3.055,color:'#576574'},
+    {ticker:'CODA',weight:3.055,color:'#c44569'},
+    {ticker:'SMP',weight:3.93,color:'#e17055'},
+    {ticker:'EBF',weight:3.93,color:'#74b9ff'},
+    {ticker:'PEBO',weight:3.93,color:'#55efc4'},
+    {ticker:'VVX',weight:3.93,color:'#d6a2e8'},
+    {ticker:'EEFT',weight:3.93,color:'#f8c291'},
+    {ticker:'EXLS',weight:3.93,color:'#82589f'},
+    {ticker:'QLYS',weight:3.92,color:'#786fa6'}
   ];
+  // Share of the whole book held in cash. Taken from the last cash figures in the research log
+  // (Jun 1, 2026: $687.11 theoretical cash pile against a $907.11 valuation = 75.75%).
+  var cashPct=75.75;
+  var cashColor='#94a3b8';
+  var pieView='book'; // 'book' = cash + stocks, 'stocks' = enlarged pie of the stocks only
+  function fmtPct(w){return (+w.toFixed(3))+'%';}
+  // Each stock as a share of the whole book, rounded to 2 decimals so the pie totals exactly 100.
+  function bookSlices(){
+    var inv=100-cashPct;
+    var ex=portfolio.map(function(p){return p.weight*inv/100;});
+    var fl=ex.map(function(x){return Math.floor(x*100+1e-9)/100;});
+    var left=Math.round((inv-fl.reduce(function(a,b){return a+b;},0))*100);
+    var order=ex.map(function(x,i){return {i:i,r:x-fl[i]};}).sort(function(a,b){return b.r-a.r;});
+    for(var k=0;k<left&&k<order.length;k++){fl[order[k].i]=Math.round((fl[order[k].i]+0.01)*100)/100;}
+    var out=portfolio.map(function(p,i){return {name:p.ticker,weight:fl[i],color:p.color,stock:true};});
+    out.push({name:'Cash',weight:cashPct,color:cashColor,stock:false});
+    return out;
+  }
+  function setPieView(v){pieView=v;renderPortfolio();}
   function renderPortfolio(){
+    var zoom=pieView==='stocks';
+    var inv=+(100-cashPct).toFixed(2);
+    var slices=zoom?portfolio.map(function(p){return {name:p.ticker,weight:p.weight,color:p.color,stock:true};}):bookSlices();
     var cum=0;
-    var stops=portfolio.map(function(p){
+    var stops=slices.map(function(p){
       var start=cum*3.6;cum+=p.weight;var end=cum*3.6;
       return p.color+' '+start+'deg '+end+'deg';
     }).join(',');
-    document.getElementById('pieChart').style.background='conic-gradient('+stops+')';
+    var pie=document.getElementById('pieChart');
+    pie.style.background='conic-gradient('+stops+')';
+    pie.classList.toggle('zoom',zoom);
+    pie.setAttribute('aria-label',zoom?'Pie chart of the stocks only. Select to go back to the whole book with cash.':'Holdings pie chart with cash. Select the stock slices to enlarge just the stocks.');
     var legend=document.getElementById('pieLegend');legend.innerHTML='';
-    portfolio.forEach(function(p){
-      var row=document.createElement('div');row.className='row';
-      row.innerHTML='<span class="sw" style="background:'+p.color+'"></span><span>'+p.ticker+'</span><span class="pct">'+p.weight+'%</span>';
+    slices.forEach(function(p){
+      var row=document.createElement('div');row.className='row'+(!zoom&&p.stock?' click':'');
+      row.innerHTML='<span class="sw" style="background:'+p.color+'"></span><span>'+p.name+'</span><span class="pct">'+fmtPct(p.weight)+'</span>';
+      if(!zoom&&p.stock)row.onclick=function(){setPieView('stocks');};
       legend.appendChild(row);
     });
+    var btn=document.getElementById('pieToggle');
+    if(btn)btn.textContent=zoom?'Back to whole book (with cash)':'Show stocks only';
+    var hint=document.getElementById('pieHint');
+    if(hint)hint.textContent=zoom?'Stocks only: each holding as a share of the invested '+inv+'% of the book.':'Whole book. Click the stock slices, or any stock in the list, to enlarge just the stocks.';
   }
+  (function(){
+    var pie=document.getElementById('pieChart');
+    if(!pie)return;
+    pie.addEventListener('click',function(ev){
+      if(pieView==='stocks'){setPieView('book');return;}
+      var r=pie.getBoundingClientRect();
+      var dx=ev.clientX-(r.left+r.width/2),dy=ev.clientY-(r.top+r.height/2);
+      var ang=(Math.atan2(dx,-dy)*180/Math.PI+360)%360; // 0deg at the top, clockwise, like the conic gradient
+      if(ang<(100-cashPct)*3.6)setPieView('stocks');
+    });
+    pie.addEventListener('keydown',function(ev){
+      if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();setPieView(pieView==='stocks'?'book':'stocks');}
+    });
+    var btn=document.getElementById('pieToggle');
+    if(btn)btn.addEventListener('click',function(){setPieView(pieView==='stocks'?'book':'stocks');});
+  })();
   renderPortfolio();
 
   // ---- trusted-by: live "days active" counter (real clock, grows for real over time) ----
