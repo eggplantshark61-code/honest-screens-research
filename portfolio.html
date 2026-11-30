@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Portfolio — Nathan Jimenez Equity Research</title>
+<meta name="description" content="The tracked portfolio: every open position with its open date, open price, recent price and return, plus closed positions. Educational market research — not investment advice." />
+<meta name="author" content="Nathan Jimenez" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#0a0e1a" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%237c5cff'/%3E%3Cpath d='M7 21 L14 13 L19 17 L26 9' stroke='%23b6f34a' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --bg:#0a0e1a; --bg2:#0f1424; --card:#141a2e; --line:#232b45;
+    --text:#e8ecf6; --muted:#98a2c0; --violet:#7c5cff; --cyan:#22d3ee;
+    --lime:#b6f34a; --gold:#ffcf5c; --red:#ff6b6b; --green:#41d693;
+    --grad:linear-gradient(120deg,#7c5cff 0%,#22d3ee 55%,#b6f34a 100%);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1140px;margin:0 auto;padding:0 24px}
+  .grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+  /* NAV (same as the home page) */
+  nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);
+    background:rgba(10,14,26,.72);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:66px}
+  .brand{font-weight:800;font-size:1.15rem;letter-spacing:.3px;white-space:nowrap}
+  .brand span{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--grad);margin-right:9px;transform:translateY(1px)}
+  .navlinks{display:flex;gap:22px;font-weight:600;font-size:.95rem}
+  .navlinks a{color:var(--muted);transition:color .2s;white-space:nowrap}
+  .navlinks a:hover{color:var(--text)}
+  .navlinks a.active{color:var(--text);box-shadow:0 2px 0 var(--cyan)}
+  .menu-btn{display:none;background:none;border:0;color:var(--text);font-size:1.6rem;cursor:pointer}
+
+  /* PAGE HEADER */
+  header{position:relative;padding:74px 0 40px;overflow:hidden}
+  .blob{position:absolute;border-radius:50%;filter:blur(90px);z-index:0}
+  .b1{width:460px;height:460px;background:#7c5cff;top:-260px;right:-120px;opacity:.42}
+  .b2{width:340px;height:340px;background:#22d3ee;top:-220px;left:-140px;opacity:.22}
+  header .wrap{position:relative;z-index:1}
+  .kicker{color:var(--cyan);font-weight:700;letter-spacing:2px;text-transform:uppercase;font-size:.78rem}
+  h1{font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.05;font-weight:800;margin:12px 0 14px;letter-spacing:-1.2px}
+  .lead{font-size:clamp(1rem,1.8vw,1.15rem);color:var(--muted);max-width:660px}
+  .asof{display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:6px 14px;border:1px solid var(--line);
+    border-radius:999px;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.02)}
+  .asof b{color:var(--text);font-weight:600}
+
+  section{padding:26px 0 56px;position:relative}
+  h2{font-size:clamp(1.6rem,3.4vw,2.2rem);font-weight:800;letter-spacing:-.8px;margin:8px 0 10px}
+  .sec-sub{color:var(--muted);max-width:660px;margin-bottom:26px}
+  .btn{padding:14px 28px;border-radius:12px;font-weight:700;font-size:1rem;cursor:pointer;border:0;transition:transform .15s,box-shadow .2s;display:inline-block}
+  .btn-p{background:var(--grad);color:#08101f;box-shadow:0 10px 30px -8px rgba(124,92,255,.6)}
+  .btn-p:hover{transform:translateY(-2px)}
+
+  /* SUMMARY TILES */
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:44px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+  .tile h3{font-size:1.75rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  .tile p{font-size:.84rem;color:var(--muted);margin-top:6px}
+
+  /* PORTFOLIO TABLES */
+  .group{margin-bottom:40px}
+  .group-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  .group-head h3{font-size:1.3rem;font-weight:800;letter-spacing:-.3px}
+  .group-head span{color:var(--muted);font-size:.86rem}
+  .tcard{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  table.pt{width:100%;border-collapse:collapse;font-size:.93rem;table-layout:fixed}
+  /* fixed column widths so the columns line up from one table to the next */
+  .pt.open th:nth-child(1){width:25%}.pt.open th:nth-child(2){width:13%}.pt.open th:nth-child(3){width:11%}.pt.open th:nth-child(4){width:12%}
+  .pt.open th:nth-child(5){width:9%}.pt.open th:nth-child(6){width:10%}.pt.open th:nth-child(7){width:20%}
+  .pt.closed th:nth-child(1){width:30%}.pt.closed th:nth-child(2),.pt.closed th:nth-child(4){width:15%}
+  .pt.closed th:nth-child(3),.pt.closed th:nth-child(5){width:14%}.pt.closed th:nth-child(6){width:12%}
+  .pt th,.pt td{text-align:left;padding:15px 18px;border-bottom:1px solid var(--line);vertical-align:top}
+  .pt th{color:var(--muted);font-size:.74rem;letter-spacing:1px;text-transform:uppercase;font-weight:700;
+    background:rgba(255,255,255,.02);white-space:nowrap}
+  .pt tbody tr:last-child td{border-bottom:0}
+  .pt tbody tr{transition:background .15s}
+  .pt tbody tr:hover{background:rgba(124,92,255,.06)}
+  .pt td.num,.pt th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pt td.inv{font-weight:700}
+  .pt td.inv a{color:#9fdcff;text-decoration:underline;text-decoration-color:rgba(34,211,238,.45);text-underline-offset:3px}
+  .pt td.inv a:hover{color:#fff;text-decoration-color:var(--cyan)}
+  .pt td.inv .tk{color:var(--muted);font-weight:600}
+  .pt td.notes{color:var(--muted);font-size:.88rem}
+  .up{color:var(--green);font-weight:700}
+  .dn{color:var(--red);font-weight:700}
+  .flat{color:var(--muted);font-weight:700}
+
+  .cash-row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+    background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 22px;margin-bottom:18px}
+  .cash-row .c-l{display:flex;align-items:center;gap:14px}
+  .cash-dot{width:14px;height:14px;border-radius:4px;background:#c8d6e5;flex:none}
+  .cash-row b{font-size:1.05rem}
+  .cash-row small{display:block;color:var(--muted);font-size:.84rem}
+  .cash-row .c-r{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .bar{height:10px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);overflow:hidden;display:flex;margin:0 0 14px}
+  .bar i{display:block;height:100%}
+  .foot-note{font-size:.82rem;color:var(--muted);border-left:3px solid var(--gold);padding:6px 0 6px 14px;margin-top:8px;max-width:820px}
+
+  /* CLOSED */
+  .closed-stats{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:22px;color:var(--muted);font-size:.92rem}
+  .closed-stats b{color:var(--text);font-size:1.15rem;font-variant-numeric:tabular-nums;margin-right:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{display:inline-flex;align-items:baseline;gap:8px;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;font-size:.86rem;font-variant-numeric:tabular-nums}
+  .chip b{font-weight:700}
+  .chip em{font-style:normal;color:var(--muted);font-size:.76rem}
+
+  /* DISCLOSURE + FOOTER */
+  .disc{background:linear-gradient(160deg,#1a1327,#0e1424);border:1px solid #3a2b52;border-radius:20px;padding:30px 34px}
+  .disc h4{color:var(--gold);font-size:1.05rem;margin-bottom:10px}
+  .disc p{color:#c7b8d8;font-size:.9rem}
+  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:.85rem;text-align:center}
+  .last-updated{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.02)}
+  .lu-dot{width:7px;height:7px;border-radius:50%;background:#3ddc84;animation:lu-pulse 2s infinite}
+  @keyframes lu-pulse{0%{box-shadow:0 0 0 0 rgba(61,220,132,.55)}70%{box-shadow:0 0 0 8px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
+
+  /* LOCK (same gate as the home page) */
+  .lock-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:44px 34px;max-width:420px;margin:10px auto 40px;text-align:center}
+  .lock-icon{width:52px;height:52px;border-radius:14px;background:var(--grad);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:1.5rem}
+  .lock-card h4{font-size:1.1rem;font-weight:800;margin-bottom:8px}
+  .lock-card p{color:var(--muted);font-size:.86rem;margin-bottom:22px}
+  .lock-form{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .lock-input{flex:1;min-width:180px;background:var(--bg2);border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:10px;font-size:.95rem;font-family:inherit}
+  .lock-input:focus{outline:none;border-color:var(--cyan)}
+  .lock-err{color:var(--red);font-size:.82rem;margin-top:14px;display:none}
+  .lock-err.show{display:block}
+
+  @media(max-width:1180px){
+    .navlinks{display:none;position:absolute;top:66px;left:0;right:0;flex-direction:column;background:var(--bg2);padding:20px 24px;border-bottom:1px solid var(--line);gap:18px}
+    .navlinks.show{display:flex}
+    .navlinks a.active{box-shadow:none;color:var(--cyan)}
+    .menu-btn{display:block}
+  }
+  @media(max-width:900px){
+    .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .tile{padding:16px}
+    .tile h3{font-size:1.5rem}
+  }
+  @media(max-width:760px){
+    header{padding:52px 0 28px}
+    .disc{padding:24px 20px}
+  }
+  @media(max-width:1040px){
+    /* each table row becomes a stacked card */
+    .pt thead{display:none}
+    .pt,.pt tbody,.pt tr,.pt td{display:block;width:100%}
+    .pt tr{padding:14px 16px;border-bottom:1px solid var(--line)}
+    .pt tbody tr:last-child{border-bottom:0}
+    .pt td{display:flex;justify-content:space-between;gap:16px;padding:4px 0;border:0;text-align:right}
+    .pt td::before{content:attr(data-label);color:var(--muted);font-size:.8rem;text-align:left;flex:none}
+    .pt td.inv{display:block;text-align:left;font-size:1rem;margin-bottom:6px}
+    .pt td.inv::before{content:none}
+    .pt td.notes:empty{display:none}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="index.html"><span></span>Nathan Jimenez</a>
+    <div class="navlinks" id="nav">
+      <a href="index.html#stats-section">Stats</a>
+      <a href="portfolio.html" class="active" aria-current="page">Portfolio</a>
+      <a href="index.html#research">Research</a>
+      <a href="index.html#about">About</a>
+      <a href="index.html#trusted-by">Trusted by</a>
+      <a href="index.html#updates">Updates</a>
+      <a href="index.html#method">Method</a>
+      <a href="index.html#learn">Learn</a>
+      <a href="index.html#community">Community</a>
+      <a href="index.html#contact">Contact</a>
+      <a href="index.html#signup">Sign Up</a>
+    </div>
+    <button class="menu-btn" aria-label="Menu" onclick="document.getElementById('nav').classList.toggle('show')">☰</button>
+  </div>
+</nav>
+
+<header>
+  <div class="blob b1"></div><div class="blob b2"></div>
+  <div class="wrap">
+    <div class="kicker">Tracked portfolio</div>
+    <h1>The <span class="grad-text">portfolio</span>, position by position</h1>
+    <p class="lead">Every open position in the tracked book: when it was opened, the price it was opened at, where it last closed, and the return so far. Closed positions are listed underneath.</p>
+    <div class="asof">Prices as of the <b id="asOf"></b> close</div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+
+    <div class="lock-card" id="portfolioLock">
+      <div class="lock-icon">&#128274;</div>
+      <h4>The portfolio is password-protected</h4>
+      <p>This is limited to people I've shared access with. It's the same password as the holdings on the home page.</p>
+      <div class="lock-form">
+        <input type="password" class="lock-input" id="portfolioPwInput" placeholder="Password" autocomplete="off" onkeydown="if(event.key==='Enter')checkLock()">
+        <button class="btn btn-p" style="padding:12px 22px" onclick="checkLock()">Unlock</button>
+      </div>
+      <div class="lock-err" id="portfolioErr">Incorrect password.</div>
+    </div>
+
+    <div id="portfolioContent" style="display:none">
+      <div class="tiles" id="tiles"></div>
+      <div id="groups"></div>
+
+      <div class="cash-row">
+        <div class="c-l"><span class="cash-dot"></span><div><b>Cash</b><small>Uninvested, held for new picks</small></div></div>
+        <div class="c-r" id="cashFig"></div>
+      </div>
+      <div class="bar" id="bookBar" role="img"></div>
+      <p class="foot-note">Weight is each position's share of the whole book, cash included. Return is the price change from the first open price to the latest close. It does not include dividends, and where a position was added to later, the add is listed in the notes and is not blended into the open price.</p>
+
+      <div style="margin-top:64px">
+        <div class="kicker">Track record</div>
+        <h2>Closed positions</h2>
+        <div class="closed-stats" id="closedStats"></div>
+        <div class="group">
+          <div class="group-head"><h3>Closed Nov 30, 2026</h3><span id="closedCount"></span></div>
+          <div class="tcard"><table class="pt closed" id="closedTable"></table></div>
+        </div>
+        <div class="group">
+          <div class="group-head"><h3>Earlier closed trades</h3><span>Result on each, Apr to Aug 2026</span></div>
+          <div class="chips" id="earlierChips"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="disc">
+      <h4>Important disclosure</h4>
+      <p>This website is for informational and educational purposes only. It is not investment advice, a recommendation, or a solicitation to buy or sell any security, and it is not personalized to your situation. I am not a registered investment adviser or broker-dealer. This is a tracked model portfolio; past performance does not predict future results, and any position can fall suddenly and substantially, including to zero. Always do your own research and consider consulting a licensed financial professional before making any investment decision.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Nov 30, 2026 · 4:44 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('yr').textContent=new Date().getFullYear();
+
+  /* ================= PORTFOLIO DATA — edit here when positions change =================
+     w    = share of the whole book in % (cash included)
+     open = first open price, last = latest close
+     rep  = id of the research report on the home page (optional)                        */
+  var AS_OF='Nov 30, 2026';
+  var TOTAL_GAIN=49.03;   // same "total tracked gain" figure as the home page
+  var CASH=60.75;
+  var GROUPS=[
+    {name:'Core holdings', note:'The two original core names still held', rows:[
+      {n:'Salesforce',s:'CRM',d:'Jul 8, 2026',open:166.58,last:196.11,w:13.66,c:'#7c5cff',notes:'Original core holding. Added Nov 30 at $196.11.'},
+      {n:'ON Semiconductor',s:'ON',d:'May 11, 2026',open:59.29,last:68.29,w:1.21,c:'#22d3ee',notes:'Original core holding.'}
+    ]},
+    {name:'New buys', note:'Opened Nov 30, 2026', rows:[
+      {n:'JD.com',s:'JD',d:'Nov 30, 2026',open:26.82,last:26.82,w:5.17,c:'#e17055',notes:'New position.'},
+      {n:'Micron Technology',s:'MU',d:'Nov 30, 2026',open:700.80,last:700.80,w:5.17,c:'#74b9ff',notes:'New position.'},
+      {n:'SK hynix',s:'SKHY',d:'Nov 30, 2026',open:130.03,last:130.03,w:5.17,c:'#55efc4',notes:'New position.'}
+    ]},
+    {name:'GuruFocus screen picks', note:'Opened Sep 4, 2026', rows:[
+      {n:'DLocal',s:'DLO',d:'Sep 4, 2026',open:15.58,last:12.90,w:5.91,c:'#10ac84',rep:'dlo',notes:'Halved Nov 27. Added Nov 30 at $12.90.'},
+      {n:'NVIDIA',s:'NVDA',d:'Sep 4, 2026',open:230.79,last:150.77,w:0.74,c:'#4b7bec',rep:'nvda',notes:'Halved Nov 27.'},
+      {n:'Adobe',s:'ADBE',d:'Sep 4, 2026',open:267.95,last:226.43,w:0.74,c:'#f78fb3',rep:'adbe',notes:'Halved Nov 27.'},
+      {n:'Broadcom',s:'AVGO',d:'Sep 4, 2026',open:355.02,last:325.93,w:0.74,c:'#a55eea',rep:'avgo',notes:'Halved Nov 27.'},
+      {n:'Global Partners LP',s:'GLP',d:'Sep 4, 2026',open:52.70,last:40.35,w:0.74,c:'#576574',rep:'glp',notes:'Halved Nov 27.'}
+    ]}
+  ];
+  // closed positions with full entry/exit detail
+  var CLOSED=[
+    {n:'ADP',s:'ADP',d:'Sep 4, 2026',open:279.29,x:'Nov 30, 2026',close:314.74,rep:'adp'},
+    {n:'AppLovin',s:'APP',d:'Sep 4, 2026',open:320.40,x:'Nov 30, 2026',close:409.33,rep:'app'},
+    {n:'Coda Octopus Group',s:'CODA',d:'Sep 4, 2026',open:10.16,x:'Nov 30, 2026',close:8.40,rep:'coda'},
+    {n:'RELX PLC',s:'RELX',d:'Sep 4, 2026',open:35.77,x:'Nov 30, 2026',close:39.97,rep:'relx'},
+    {n:'Standard Motor Products',s:'SMP',d:'Nov 27, 2026',open:44.95,x:'Nov 30, 2026',close:44.79},
+    {n:'Ennis',s:'EBF',d:'Nov 27, 2026',open:20.26,x:'Nov 30, 2026',close:20.06,rep:'ebf'},
+    {n:'Peoples Bancorp',s:'PEBO',d:'Nov 27, 2026',open:37.60,x:'Nov 30, 2026',close:37.29},
+    {n:'V2X',s:'VVX',d:'Nov 27, 2026',open:74.75,x:'Nov 30, 2026',close:74.53},
+    {n:'Euronet Worldwide',s:'EEFT',d:'Nov 27, 2026',open:71.76,x:'Nov 30, 2026',close:69.19},
+    {n:'ExlService Holdings',s:'EXLS',d:'Nov 27, 2026',open:45.76,x:'Nov 30, 2026',close:44.67},
+    {n:'Qualys',s:'QLYS',d:'Nov 27, 2026',open:206.33,x:'Nov 30, 2026',close:217.00},
+    {n:'',s:'ECHO',d:'Jul 8, 2026',open:96.28,x:'Nov 30, 2026',close:90.91},
+    {n:'SK Telecom',s:'SKM',d:'Jul 8, 2026',open:32.32,x:'Nov 30, 2026',close:27.45}
+  ];
+  // earlier closed trades: result only
+  var EARLIER=[
+    {s:'CRWV',g:1.18},{s:'CLYM',g:13.06},{s:'MOV',g:-3.69},{s:'CCSI',g:11.43},
+    {s:'GLBS',g:-5.90},{s:'DLX',g:8.49},{s:'BRC',g:7.47},{s:'DAKT',g:4.70},
+    {s:'NATR',g:-1.01},{s:'BWMX',g:1.78},{s:'IMPP',g:9.98},{s:'MT',g:3.06},
+    {s:'OPRX',g:7.18},{s:'ESCA',g:3.95},{s:'AU',g:0.94},{s:'OPRA',g:8.88},
+    {s:'MHH',g:5.67},{s:'BZ',g:7.07},{s:'MU',g:-1.93,note:'short'},{s:'CRDO',g:14.42},{s:'MLKN',g:7.05}
+  ];
+  /* ================================ end of data ================================ */
+
+  function money(v){return '$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+  function ret(a,b){return Math.round((b/a-1)*10000)/100}
+  function pct(v){var c=v>0?'up':(v<0?'dn':'flat');return '<span class="'+c+'">'+(v>0?'+':'')+v.toFixed(2)+'%</span>'}
+  function invCell(r){
+    var label=(r.n&&r.n!==r.s)?r.n+' <span class="tk">('+r.s+')</span>':r.s;
+    if(r.rep) label='<a href="index.html#report-'+r.rep+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
+    return '<td class="inv" data-label="Investment">'+label+'</td>';
+  }
+
+  function render(){
+    document.getElementById('asOf').textContent=AS_OF;
+    var all=[];GROUPS.forEach(function(g){all=all.concat(g.rows)});
+    var invested=all.reduce(function(a,r){return a+r.w},0);
+
+    document.getElementById('tiles').innerHTML=[
+      [all.length+'','Open positions'],
+      [invested.toFixed(2)+'%','Of the book invested'],
+      [CASH.toFixed(2)+'%','Held in cash'],
+      ['<span class="grad-text">+'+TOTAL_GAIN.toFixed(2)+'%</span>','Total tracked gain']
+    ].map(function(t){return '<div class="tile"><h3>'+t[0]+'</h3><p>'+t[1]+'</p></div>'}).join('');
+
+    document.getElementById('groups').innerHTML=GROUPS.map(function(g){
+      return '<div class="group"><div class="group-head"><h3>'+g.name+'</h3><span>'+g.note+'</span></div>'+
+        '<div class="tcard"><table class="pt open"><thead><tr><th>Investment</th><th>Open date</th><th class="num">Open price</th><th class="num">Recent price</th><th class="num">Weight</th><th class="num">Return</th><th>Notes</th></tr></thead><tbody>'+
+        g.rows.map(function(r){
+          return '<tr>'+invCell(r)+
+            '<td class="num" data-label="Open date">'+r.d+'</td>'+
+            '<td class="num" data-label="Open price">'+money(r.open)+'</td>'+
+            '<td class="num" data-label="Recent price">'+money(r.last)+'</td>'+
+            '<td class="num" data-label="Weight">'+r.w.toFixed(2)+'%</td>'+
+            '<td class="num" data-label="Return">'+pct(ret(r.open,r.last))+'</td>'+
+            '<td class="notes" data-label="Notes">'+(r.notes||'')+'</td></tr>';
+        }).join('')+'</tbody></table></div></div>';
+    }).join('');
+
+    document.getElementById('cashFig').textContent=CASH.toFixed(2)+'%';
+    var bar=document.getElementById('bookBar');
+    bar.innerHTML=all.map(function(r){return '<i title="'+r.s+' '+r.w.toFixed(2)+'%" style="width:'+r.w+'%;background:'+r.c+'"></i>'}).join('')+
+      '<i title="Cash '+CASH.toFixed(2)+'%" style="width:'+CASH+'%;background:#c8d6e5"></i>';
+    bar.setAttribute('aria-label','Book split: '+invested.toFixed(2)+'% invested, '+CASH.toFixed(2)+'% cash');
+
+    // closed positions
+    var gains=EARLIER.map(function(r){return r.g}).concat(CLOSED.map(function(r){return ret(r.open,r.close)})); // same order as the home page
+    var wins=gains.filter(function(g){return g>0}).length;
+    var avg=gains.reduce(function(a,b){return a+b},0)/gains.length;
+    document.getElementById('closedStats').innerHTML=
+      '<span><b>'+gains.length+'</b>closed trades</span>'+
+      '<span><b>'+Math.round(wins/gains.length*100)+'%</b>win rate</span>'+
+      '<span><b>'+(avg>0?'+':'')+avg.toFixed(2)+'%</b>average result</span>';
+    document.getElementById('closedCount').textContent=CLOSED.length+' positions';
+    document.getElementById('closedTable').innerHTML=
+      '<thead><tr><th>Investment</th><th>Open date</th><th class="num">Open price</th><th>Close date</th><th class="num">Close price</th><th class="num">Return</th></tr></thead><tbody>'+
+      CLOSED.map(function(r){
+        return '<tr>'+invCell(r)+
+          '<td class="num" data-label="Open date">'+r.d+'</td>'+
+          '<td class="num" data-label="Open price">'+money(r.open)+'</td>'+
+          '<td class="num" data-label="Close date">'+r.x+'</td>'+
+          '<td class="num" data-label="Close price">'+money(r.close)+'</td>'+
+          '<td class="num" data-label="Return">'+pct(ret(r.open,r.close))+'</td></tr>';
+      }).join('')+'</tbody>';
+    document.getElementById('earlierChips').innerHTML=EARLIER.map(function(r){
+      return '<span class="chip"><b>'+r.s+'</b>'+pct(r.g)+(r.note?'<em>'+r.note+'</em>':'')+'</span>';
+    }).join('');
+  }
+  render();
+
+  // ---- password gate: same hash and same remembered-unlock key as the home page ----
+  var SENSITIVE_HASH='aa05fc69e203da92c20e2bc5843f771b3de8b88294e27fe9247450c421ba3c35';
+  var UNLOCK_KEY='hsr_unlocked_v1';
+  function sha256Hex(str){
+    var enc=new TextEncoder().encode(str);
+    return crypto.subtle.digest('SHA-256',enc).then(function(buf){
+      return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2)}).join('');
+    });
+  }
+  function applyUnlockState(){
+    var unlocked=false;
+    try{ unlocked=localStorage.getItem(UNLOCK_KEY)==='1'; }catch(e){}
+    if(unlocked){
+      document.getElementById('portfolioContent').style.display='';
+      document.getElementById('portfolioLock').style.display='none';
+    }
+  }
+  function checkLock(){
+    var input=document.getElementById('portfolioPwInput');
+    sha256Hex(input.value).then(function(hash){
+      if(hash===SENSITIVE_HASH){
+        try{ localStorage.setItem(UNLOCK_KEY,'1'); }catch(e){}
+        document.getElementById('portfolioErr').classList.remove('show');
+        document.getElementById('portfolioContent').style.display='';
+        document.getElementById('portfolioLock').style.display='none';
+      }else{
+        document.getElementById('portfolioErr').classList.add('show');
+        input.value='';
+        input.focus();
+      }
+    });
+  }
+  applyUnlockState();
+
+  // close mobile menu on link click
+  document.querySelectorAll('#nav a').forEach(function(a){
+    a.addEventListener('click',function(){document.getElementById('nav').classList.remove('show')})
+  });
+</script>
+</body>
+</html>
