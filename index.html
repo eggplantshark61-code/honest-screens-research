@@ -315,10 +315,11 @@
     <div class="reveal">
       <div class="kicker">Performance</div>
       <h2>Track record &amp; live portfolio</h2>
-      <p class="sec-sub">Numbers below are computed straight from the dated update log further down this page — every closed trade counted, nothing cherry-picked. This tracks a research log, not a real brokerage account; past results don't predict future ones.</p>
+      <p class="sec-sub">Numbers below are computed from the dated update log further down this page and the portfolio snapshots behind it. Winners and losers are both counted, and the note under the figures explains how each result is measured and what is left out. This tracks a research log, not a real brokerage account; past results don't predict future ones.</p>
     </div>
 
     <div class="pstats reveal" id="pstatsGrid"></div>
+    <p class="reveal" style="font-size:.82rem;color:var(--muted);border-left:3px solid var(--gold);padding:6px 0 6px 14px;margin-top:22px;max-width:860px">How each result is measured: where the research log records an entry and an exit price, the result is calculated from those two prices. For 56 positions closed between April and early July 2026, the log has no entry price, so the result is the return shown on the last dated portfolio snapshot before the position was closed. That covers the original Top 20 list, the 18 watchlist names closed at the May 2026 consolidation, and the names folded into the consolidated portfolio. About 30 other bonus-list names closed at that consolidation are not counted one by one, because there is no snapshot of that list close to the sale; as a group the bonus list was up about 10% at the time. <a href="portfolio.html" style="color:var(--cyan);text-decoration:underline">See every closed position</a>.</p>
 
     <div style="margin-top:64px">
       <h3 style="font-size:1.3rem;font-weight:800;margin-bottom:6px">Current core holdings</h3>
@@ -666,7 +667,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Nov 30, 2026 · 4:44 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 11, 2026 · 11:14 AM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -868,6 +869,7 @@
   // Newest first. To add a new entry, unshift a new object onto this array —
   // it renders automatically, no other HTML changes needed.
   var updates=[
+  {"date": "2026-12-11", "tag": "Site note", "title": "Track record now counts every closed position from the April to July research log", "body": "The closed-trade stats used to count only the positions that had a recorded entry and exit price. They now also count 56 positions closed between April and early July 2026: the original Top 20 list, the watchlist names closed at the May consolidation, and the names folded into the consolidated portfolio. For those, the result is the return shown on the last dated portfolio snapshot before the position was closed. Winners and losers are both included. The total tracked portfolio gain is unchanged."},
   {"date":"2026-11-30","tag":"Trade","title":"Bought JD, MU and SKHY; added to DLO and CRM; put 15 points of cash to work","body":"New positions in JD at $26.82, MU at $700.80 and SKHY (SK hynix) at $130.03, plus adds to DLO at $12.90 and CRM at $196.11. The proceeds from today's thirteen sells and 15 points of the book taken from cash were split equally across the five buys. Cash goes from 75.75% to 60.75% of the book. The book is now 10 holdings: CRM 13.66%, DLO 5.91%, JD, MU and SKHY 5.17% each, ON 1.21%, and NVDA, ADBE, AVGO and GLP about 0.74% each."},
   {"date":"2026-11-30","tag":"Sell alert","title":"SELL ALERT: thirteen positions closed -- ADP, APP, CODA, RELX, the seven Nov 27 names, ECHO and SKM","body":"Fully sold at the Nov 30 close, with the result on each from its entry price: ADP +12.69% (Sep 4 $279.29 to $314.74), APP +27.76% (Sep 4 $320.40 to $409.33), CODA -17.32% (Sep 4 $10.16 to $8.40), RELX +11.74% (Sep 4 $35.77 to $39.97), SMP -0.36% (Nov 27 $44.95 to $44.79), EBF -0.99% (Nov 27 $20.26 to $20.06), PEBO -0.82% (Nov 27 $37.60 to $37.29), VVX -0.29% (Nov 27 $74.75 to $74.53), EEFT -3.58% (Nov 27 $71.76 to $69.19), EXLS -2.38% (Nov 27 $45.76 to $44.67), QLYS +5.17% (Nov 27 $206.33 to $217.00), ECHO -5.58% (Jul 8 $96.28 to $90.91), SKM -15.07% (Jul 8 $32.32 to $27.45). All thirteen are logged to the closed-trades track record, which is now 34 tracked closed trades. ECHO and SKM were two of the four original core holdings; CRM and ON remain."},
   {"date":"2026-11-27","tag":"Trade","title":"Added seven new names; halved the nine Sep 4 positions","body":"Bought SMP at $44.95, EBF at $20.26, PEBO at $37.60, VVX at $74.75, EEFT at $71.76, EXLS at $45.76 and QLYS at $206.33. To make room, each of the nine Sep 4 GuruFocus names (NVDA, RELX, APP, ADBE, DLO, AVGO, ADP, GLP, CODA) was cut in half, from ~6.11% to ~3.06% of the invested book, and the freed 27.5% was split equally across the seven new names at ~3.93% each. CRM (35%), ON (5%), ECHO (2.5%) and SKM (2.5%) are unchanged within the invested book, which is now 20 holdings. The holdings pie now also shows cash at 75.75% of the whole book, based on the Jun 1, 2026 log figures ($687.11 theoretical cash pile, $907.11 valuation)."},
@@ -972,6 +974,20 @@
   // Source: the "Notable Per-Stock Gains" table in the research log. Add a new
   // entry here when a trade closes and the win rate / averages recompute automatically.
   var closedTrades=[
+    // Apr to early Jul 2026: result is the return on the last portfolio snapshot (s) before the close
+    {t:'AMDL',g:70.17,s:'Apr 15-16',note:'two halves'},{t:'PLTZ',g:15.44,s:'Apr 15'},{t:'SIF',g:4.30,s:'Apr 12'},{t:'FOLD',g:2.48,s:'Apr 16'},{t:'SBLK',g:18.00,s:'May 5'},
+    {t:'CMC',g:9.73,s:'May 5'},{t:'FOXA',g:8.32,s:'May 5'},{t:'JPM',g:5.60,s:'May 5'},{t:'CRH',g:5.10,s:'May 5'},{t:'PEP',g:2.74,s:'May 5'},
+    {t:'OKE',g:2.14,s:'May 5'},{t:'TMO',g:0.49,s:'May 5'},{t:'SAIC',g:-0.29,s:'May 5'},{t:'F',g:-1.52,s:'May 5'},{t:'STRA',g:-3.30,s:'May 5'},
+    {t:'BBY',g:-6.94,s:'May 5'},{t:'CNR',g:-10.46,s:'May 5'},{t:'AEHR',g:-4.73,s:'May 5',note:'short'},{t:'NUE',g:40.50,s:'May 5'},{t:'STLD',g:36.89,s:'May 5'},
+    {t:'CLF',g:24.71,s:'May 5'},{t:'CMI',g:21.96,s:'May 5'},{t:'AAPL',g:12.49,s:'May 5'},{t:'VLO',g:8.06,s:'May 5'},{t:'MPC',g:7.98,s:'May 5'},
+    {t:'AFL',g:6.76,s:'May 5'},{t:'DLO',g:5.22,s:'May 5'},{t:'TOL',g:0.27,s:'May 5'},{t:'PHM',g:-0.18,s:'May 5'},{t:'GOLD',g:-0.46,s:'May 5'},
+    {t:'WHR',g:-1.87,s:'May 5'},{t:'PFE',g:-3.04,s:'May 5'},{t:'XOM',g:-5.13,s:'May 5'},{t:'CVX',g:-6.10,s:'May 5'},{t:'LEN',g:-6.50,s:'May 5'},
+    {t:'BLDR',g:-12.70,s:'May 5'},{t:'INTC',g:174.71,s:'May 11'},{t:'SANM',g:92.52,s:'May 11'},{t:'NWPX',g:54.77,s:'May 11'},{t:'DELL',g:0.10,s:'May 11'},
+    {t:'CRUS',g:26.74,s:'May 11'},{t:'MCFT',g:30.23,s:'May 11'},{t:'FIVN',g:31.96,s:'May 11'},{t:'AFYA',g:-4.66,s:'May 11'},{t:'EYE',g:-23.00,s:'May 11'},
+    {t:'CSTM',g:36.63,s:'May 18'},{t:'IAG',g:-9.29,s:'May 18'},{t:'UROY',g:5.17,s:'May 18'},{t:'MU',g:59.72,s:'May 18'},{t:'NHC',g:24.91,s:'May 18'},
+    {t:'AROC',g:4.67,s:'May 18'},{t:'SOXX',g:1.51,s:'May 18',note:'short'},{t:'NEM',g:9.06,s:'Jun 1'},{t:'WTM',g:-5.46,s:'Jun 1'},{t:'SATS',g:-14.63,s:'Jun 22'},
+    {t:'SNDK',g:18.69,s:'Jun 27'},
+    // results calculated from a recorded entry and exit price
     {t:'CRWV',g:1.18},{t:'CLYM',g:13.06},{t:'MOV',g:-3.69},{t:'CCSI',g:11.43},
     {t:'GLBS',g:-5.90},{t:'DLX',g:8.49},{t:'BRC',g:7.47},{t:'DAKT',g:4.70},
     {t:'NATR',g:-1.01},{t:'BWMX',g:1.78},{t:'IMPP',g:9.98},{t:'MT',g:3.06},
@@ -985,14 +1001,14 @@
     var total=closedTrades.length;
     var wins=closedTrades.filter(function(c){return c.g>0}).length;
     var winRate=wins/total*100;
-    var avg=closedTrades.reduce(function(s,c){return s+c.g},0)/total;
+    var avg=closedTrades.reduce(function(s,c){return s+Math.round(c.g*100)},0)/100/total; // summed in hundredths so the order of entries can't change the rounding
     var best=closedTrades.reduce(function(a,b){return b.g>a.g?b:a});
     var worst=closedTrades.reduce(function(a,b){return b.g<a.g?b:a});
     var cards=[
       {h:winRate.toFixed(0)+'%',p:'Win rate across '+total+' tracked closed trades ('+wins+' up / '+(total-wins)+' down)'},
       {h:(avg>=0?'+':'')+avg.toFixed(2)+'%',p:'Average gain per closed trade'},
-      {h:'+'+best.g.toFixed(2)+'%',p:'Best closed call — '+best.t},
-      {h:worst.g.toFixed(2)+'%',p:'Worst closed call — '+worst.t},
+      {h:'+'+best.g.toFixed(2)+'%',p:'Best closed call — '+best.t+(best.s?' (portfolio snapshot, '+best.s+', 2026)':'')},
+      {h:worst.g.toFixed(2)+'%',p:'Worst closed call — '+worst.t+(worst.s?' (portfolio snapshot, '+worst.s+', 2026)':'')},
       {h:'+49.03%',p:'Total tracked portfolio gain (Aug 5, 2026 baseline of +45.96% -- the four-core-holdings figure logged after closing MLKN -- plus the average gain since buy date across those same four core holdings as of the Nov 30, 2026 close: CRM +17.73% since Jul 8 ($166.58 to $196.11), ON +15.18% since May 11 ($59.29 to $68.29), ECHO -5.58% (bought Jul 8 at $96.28, sold Nov 30 at $90.91) and SKM -15.07% (bought Jul 8 at $32.32, sold Nov 30 at $27.45), averaging +3.07%, for 45.96% + 3.07% = 49.03%. ECHO and SKM are now closed, so their results are locked in. The Sep 4, 2026 GuruFocus names, the seven names held Nov 27 to Nov 30, 2026 and the Nov 30, 2026 buys are not counted toward this figure; the closed ones are in the closed-trade stats instead.)'},
       {h:'+28.10%',p:'Beating the S&amp;P 500 by, last reported (as of Jun 1, 2026)'}
     ];
