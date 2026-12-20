@@ -214,7 +214,7 @@
         <div class="c-r" id="cashFig"></div>
       </div>
       <div class="bar" id="bookBar" role="img"></div>
-      <p class="foot-note">Weight is each position's share of the whole book, cash included. Return is the price change from the first open price to the latest close. It does not include dividends, and where a position was added to later, the add is listed in the notes and is not blended into the open price.</p>
+      <p class="foot-note">Click a stock's name to open its summary page, with figures from the company's filings. Weight is each position's share of the whole book, cash included. Return is the price change from the first open price to the latest close. It does not include dividends, and where a position was added to later, the add is listed in the notes and is not blended into the open price.</p>
 
       <div style="margin-top:64px">
         <div class="kicker">Track record</div>
@@ -250,7 +250,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 11, 2026 · 3:45 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 5:11 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -261,25 +261,25 @@
      w    = share of the whole book in % (cash included)
      open = first open price, last = latest close
      rep  = id of the research report on the home page (optional)                        */
-  var AS_OF='Nov 30, 2026';
+  var AS_OF='Dec 18, 2026';
   var TOTAL_GAIN=49.03;   // same "total tracked gain" figure as the home page
   var CASH=60.75;
   var GROUPS=[
     {name:'Core holdings', note:'The two original core names still held', rows:[
-      {n:'Salesforce',s:'CRM',d:'Jul 8, 2026',open:166.58,last:196.11,w:13.66,c:'#7c5cff',notes:'Original core holding. Added Nov 30 at $196.11.'},
-      {n:'ON Semiconductor',s:'ON',d:'May 11, 2026',open:59.29,last:68.29,w:1.21,c:'#22d3ee',notes:'Original core holding.'}
+      {n:'Salesforce',s:'CRM',d:'Jul 8, 2026',open:166.58,last:157.66,w:13.66,c:'#7c5cff',notes:'Original core holding. Added Nov 30 at $196.11.'},
+      {n:'ON Semiconductor',s:'ON',d:'May 11, 2026',open:59.29,last:71.80,w:1.21,c:'#22d3ee',notes:'Original core holding.'}
     ]},
     {name:'New buys', note:'Opened Nov 30, 2026', rows:[
-      {n:'JD.com',s:'JD',d:'Nov 30, 2026',open:26.82,last:26.82,w:5.17,c:'#e17055',notes:'New position.'},
-      {n:'Micron Technology',s:'MU',d:'Nov 30, 2026',open:700.80,last:700.80,w:5.17,c:'#74b9ff',notes:'New position.'},
-      {n:'SK hynix',s:'SKHY',d:'Nov 30, 2026',open:130.03,last:130.03,w:5.17,c:'#55efc4',notes:'New position.'}
+      {n:'JD.com',s:'JD',d:'Nov 30, 2026',open:26.82,last:26.27,w:5.17,c:'#e17055',notes:'New position.'},
+      {n:'Micron Technology',s:'MU',d:'Nov 30, 2026',open:700.80,last:806.37,w:5.17,c:'#74b9ff',notes:'New position.'},
+      {n:'SK hynix',s:'SKHY',d:'Nov 30, 2026',open:130.03,last:132.26,w:5.17,c:'#55efc4',notes:'New position.'}
     ]},
     {name:'GuruFocus screen picks', note:'Opened Sep 4, 2026', rows:[
-      {n:'DLocal',s:'DLO',d:'Sep 4, 2026',open:15.58,last:12.90,w:5.91,c:'#10ac84',rep:'dlo',notes:'Halved Nov 27. Added Nov 30 at $12.90.'},
-      {n:'NVIDIA',s:'NVDA',d:'Sep 4, 2026',open:230.79,last:150.77,w:0.74,c:'#4b7bec',rep:'nvda',notes:'Halved Nov 27.'},
-      {n:'Adobe',s:'ADBE',d:'Sep 4, 2026',open:267.95,last:226.43,w:0.74,c:'#f78fb3',rep:'adbe',notes:'Halved Nov 27.'},
-      {n:'Broadcom',s:'AVGO',d:'Sep 4, 2026',open:355.02,last:325.93,w:0.74,c:'#a55eea',rep:'avgo',notes:'Halved Nov 27.'},
-      {n:'Global Partners LP',s:'GLP',d:'Sep 4, 2026',open:52.70,last:40.35,w:0.74,c:'#576574',rep:'glp',notes:'Halved Nov 27.'}
+      {n:'DLocal',s:'DLO',d:'Sep 4, 2026',open:15.58,last:12.86,w:5.91,c:'#10ac84',rep:'dlo',notes:'Halved Nov 27. Added Nov 30 at $12.90.'},
+      {n:'NVIDIA',s:'NVDA',d:'Sep 4, 2026',open:230.79,last:141.22,w:0.74,c:'#4b7bec',rep:'nvda',notes:'Halved Nov 27.'},
+      {n:'Adobe',s:'ADBE',d:'Sep 4, 2026',open:267.95,last:205.09,w:0.74,c:'#f78fb3',rep:'adbe',notes:'Halved Nov 27.'},
+      {n:'Broadcom',s:'AVGO',d:'Sep 4, 2026',open:355.02,last:391.05,w:0.74,c:'#a55eea',rep:'avgo',notes:'Halved Nov 27.'},
+      {n:'Global Partners LP',s:'GLP',d:'Sep 4, 2026',open:52.70,last:43.59,w:0.74,c:'#576574',rep:'glp',notes:'Halved Nov 27.'}
     ]}
   ];
   // closed positions with full entry/exit detail
@@ -326,9 +326,11 @@
   function money(v){return '$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
   function ret(a,b){return Math.round((b/a-1)*10000)/100}
   function pct(v){var c=v>0?'up':(v<0?'dn':'flat');return '<span class="'+c+'">'+(v>0?'+':'')+v.toFixed(2)+'%</span>'}
-  function invCell(r){
+  function invCell(r,open){
     var label=(r.n&&r.n!==r.s)?r.n+' <span class="tk">('+r.s+')</span>':r.s;
-    if(r.rep) label='<a href="index.html#report-'+r.rep+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
+    // open positions link to their summary page (stock.html builds one for every stock in GROUPS)
+    if(open) label='<a href="stock.html#'+r.s+'" title="Open the holding summary">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
+    else if(r.rep) label='<a href="index.html#report-'+r.rep+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
     return '<td class="inv" data-label="Investment">'+label+'</td>';
   }
 
@@ -348,7 +350,7 @@
       return '<div class="group"><div class="group-head"><h3>'+g.name+'</h3><span>'+g.note+'</span></div>'+
         '<div class="tcard"><table class="pt open"><thead><tr><th>Investment</th><th>Open date</th><th class="num">Open price</th><th class="num">Recent price</th><th class="num">Weight</th><th class="num">Return</th><th>Notes</th></tr></thead><tbody>'+
         g.rows.map(function(r){
-          return '<tr>'+invCell(r)+
+          return '<tr>'+invCell(r,true)+
             '<td class="num" data-label="Open date">'+r.d+'</td>'+
             '<td class="num" data-label="Open price">'+money(r.open)+'</td>'+
             '<td class="num" data-label="Recent price">'+money(r.last)+'</td>'+
