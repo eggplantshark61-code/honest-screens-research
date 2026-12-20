@@ -1,0 +1,49 @@
+name: Update holding summaries
+
+# Rebuilds the summary data for every open position (data/stocks/*.json) from the SEC's public
+# filing data. Runs every morning, whenever portfolio.html changes (so a newly added stock gets
+# its page within a minute or two), and on demand from the Actions tab.
+
+on:
+  schedule:
+    - cron: '30 11 * * *'   # 11:30 UTC, about 6:30 AM Eastern
+  push:
+    branches: [main]
+    paths:
+      - portfolio.html
+      - scripts/build-stock-data.mjs
+      - .github/workflows/stock-data.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stock-data
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build data/stocks from SEC filings
+        env:
+          # A contact email, as the SEC asks of automated visitors. Set it under
+          # Settings > Secrets and variables > Actions > Variables as SEC_CONTACT.
+          SEC_CONTACT: ${{ vars.SEC_CONTACT }}
+        run: node scripts/build-stock-data.mjs
+      - name: Commit the refreshed data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/stocks
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "Update holding summaries"
+            git push
+          fi
