@@ -1,0 +1,11 @@
+/* Honest Screens login settings.
+   Nothing in this file is secret: these are the public values that every visitor's browser needs.
+   The Supabase secret key, the database password and the Cloudflare secret key must never go here.
+
+   If url and key are emptied, sign-in switches off and the site goes back to the shared password. */
+window.HS_AUTH = {
+  url: 'https://ozbizrdsqnflozzcnxwz.supabase.co',   // Supabase project URL (public)
+  key: 'sb_publishable_ocWWUf4vhrdUUGXZbvntfA_SIvVasfk',   // Supabase publishable key (public)
+  turnstile: '0x4AAAAAAG5y1rxxv3IfFBK4',   // Cloudflare Turnstile site key (public)
+  sharedPassword: true   // true keeps the old shared password working during the changeover
+};

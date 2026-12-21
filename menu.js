@@ -24,6 +24,7 @@
     plus: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/>',
     out: '<path d="M10 4.5H6.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H10"/><path d="M14.5 8.5 18 12l-3.5 3.5M18 12H9.5"/>',
     key: '<circle cx="8.5" cy="12" r="3.5"/><path d="M12 12h8M17 12v3M20 12v2"/>',
+    shield: '<path d="M12 3.5 5 6v5.5c0 4.3 2.9 7.3 7 9 4.1-1.7 7-4.7 7-9V6l-7-2.5Z"/><path d="m9 12 2.2 2.2L15 10.5"/>',
     chev: '<path d="m6 9 6 6 6-6"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     mark: '<path d="M4 6h16M7 12h10M10 18h4"/>'
@@ -192,17 +193,37 @@
 
   // ---- members' part: the list of holdings and the sign-out link ----
   var holdings = null, wasUnlocked = null;
+  var auth = { configured: false, signedIn: false, account: null };   // filled in by auth.js, when sign-in is switched on
+  function drawFoot(foot, isOpen) {
+    var h = '';
+    if (auth.signedIn) {
+      if (auth.account && auth.account.role === 'admin') h += '<a class="hs-item" href="admin.html" data-page="admin.html">' + svg('shield') + '<span>Admin</span></a>';
+      h += '<a class="hs-item" href="account.html" data-page="account.html">' + svg('user') + '<span>My account</span></a>';
+      h += '<button type="button" class="hs-item" id="hsOut">' + svg('out') + '<span>Sign out</span></button>';
+    } else {
+      h += '<a class="hs-item" href="' + (auth.configured ? 'login.html' : 'portfolio.html') + '" data-page="login.html">' + svg('key') + '<span>Member sign in</span></a>';
+      // unlocked with the old shared password: offer to lock this browser again
+      if (isOpen) h += '<button type="button" class="hs-item" id="hsOut">' + svg('out') + '<span>' + (auth.configured ? 'Lock this browser' : 'Sign out') + '</span></button>';
+    }
+    foot.innerHTML = h;
+    var out = document.getElementById('hsOut');
+    if (out) out.addEventListener('click', function () {
+      if (auth.signedIn && window.HSAuth && window.HSAuth.signOut) { window.HSAuth.signOut(); return; }
+      try { localStorage.removeItem(UNLOCK_KEY); } catch (e) {}
+      location.reload();
+    });
+    Array.prototype.forEach.call(foot.querySelectorAll('a[data-page]'), function (a) {
+      var on = a.getAttribute('data-page') === page;
+      a.classList.toggle('on', on);
+    });
+  }
   function drawMembers() {
     var isOpen = unlocked();
     var foot = document.getElementById('hsFoot');
     var box = document.getElementById('hsHoldings');
     var count = document.getElementById('hsCount');
+    drawFoot(foot, isOpen);
     if (isOpen) {
-      foot.innerHTML = '<button type="button" class="hs-item" id="hsOut">' + svg('out') + '<span>Sign out</span></button>';
-      document.getElementById('hsOut').addEventListener('click', function () {
-        try { localStorage.removeItem(UNLOCK_KEY); } catch (e) {}
-        location.reload();
-      });
       if (holdings && holdings.length) {
         box.innerHTML = holdings.map(function (s) {
           return '<a href="stock.html#' + esc(s.t) + '" data-stock="' + esc(s.t) + '" title="' + esc(tidy(s.name) || s.t) + '"><b>' + esc(s.t) + '</b>' + esc(tidy(s.name)) + '</a>';
@@ -214,7 +235,6 @@
         count.hidden = true;
       }
     } else {
-      foot.innerHTML = '<a class="hs-item" href="portfolio.html">' + svg('key') + '<span>Member sign in</span></a>';
       box.innerHTML = '<p>Holdings are listed here for members.</p>';
       count.hidden = true;
     }
@@ -242,4 +262,17 @@
   setInterval(check, 1500);
   window.addEventListener('storage', check);
   window.addEventListener('focus', check);
+  // auth.js reports who is signed in
+  document.addEventListener('hs-auth', function (e) {
+    var d = e.detail || {};
+    auth = { configured: !!d.configured, signedIn: !!d.signedIn, account: d.account || null };
+    if (auth.configured) {
+      // the Sign up item opens the real sign-up page once sign-in is switched on
+      var su = side.querySelector('a[data-sec="signup"]');
+      if (su) { su.setAttribute('href', 'signup.html'); su.removeAttribute('data-sec'); su.setAttribute('data-page', 'signup.html'); }
+    }
+    wasUnlocked = unlocked();
+    drawMembers();
+    if (wasUnlocked) loadHoldings();
+  });
 })();

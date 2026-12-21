@@ -180,3 +180,101 @@ html.hs-menu body>nav{display:none}
 }
 .hs-item:focus-visible,.hs-sub a:focus-visible,.hs-burger:focus-visible,.hs-logo:focus-visible{
   outline:2px solid var(--blue);outline-offset:2px}
+
+/* ------------------------------------------------------------------ */
+/* Sign-in: the "members only" cards and the account pages             */
+/* ------------------------------------------------------------------ */
+.hs-gate h4{font-size:1.1rem;font-weight:800;margin-bottom:8px}
+.hs-gate p{color:var(--muted);font-size:.9rem;margin-bottom:20px}
+.hs-gate-btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.hs-gate-btns .btn{padding:11px 20px;font-size:.95rem}
+.btn-s{background:#fff;color:var(--text);border:1px solid var(--line)}
+.hs-legacy{margin-top:22px;padding-top:16px;border-top:1px solid var(--line);text-align:center}
+.hs-legacy summary{cursor:pointer;color:var(--meta);font-size:.84rem;font-weight:600}
+.hs-legacy[open] summary{margin-bottom:14px}
+.hs-legacy h4{font-size:.95rem}
+
+.auth-wrap{max-width:460px;margin:0 auto}
+.auth-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:34px 32px;
+  box-shadow:0 18px 44px -30px rgba(23,42,110,.45)}
+.auth-logo{display:block;width:56px;height:56px;border-radius:14px;margin:0 auto 18px}
+.auth-card h2{font-size:1.5rem;text-align:center;margin:0 0 6px;letter-spacing:-.4px}
+.auth-card .auth-sub{text-align:center;color:var(--muted);font-size:.92rem;margin-bottom:24px}
+.fld{display:flex;flex-direction:column;gap:7px;margin-bottom:16px}
+.fld label,.fld .lbl{font-weight:600;font-size:.88rem}
+.fld small{color:var(--meta);font-size:.8rem}
+.inp{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text);
+  font:inherit;font-size:.98rem}
+.inp:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,78,216,.14)}
+textarea.inp{min-height:92px;resize:vertical}
+.radio-row{display:flex;flex-direction:column;gap:8px}
+.radio{display:flex;align-items:center;gap:10px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;
+  cursor:pointer;font-weight:500;background:#fff}
+.radio:hover{border-color:var(--blue)}
+.radio input{margin:0}
+.cap-box{min-height:66px;margin:4px 0 16px;color:var(--meta);font-size:.84rem}
+.auth-btn{width:100%;text-align:center}
+.auth-btn[disabled]{opacity:.6;cursor:default;transform:none}
+.auth-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;font-size:.88rem}
+.auth-links a,.auth-links button,.linkish{color:var(--blue);font-weight:600;background:none;border:0;padding:0;
+  font:inherit;font-size:.88rem;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(29,78,216,.35);
+  text-underline-offset:3px}
+.msg{border-radius:10px;padding:11px 14px;font-size:.9rem;margin-bottom:16px;display:none}
+.msg.show{display:block}
+.msg.err{background:#fdecee;color:#8f1d28;border:1px solid #f3c0c5}
+.msg.ok{background:#e4f5ee;color:#0a5c40;border:1px solid #b6e2d0}
+.msg.info{background:var(--tint);color:#16306f;border:1px solid #b9d3f7}
+.kv{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px 16px;font-size:.94rem;margin-bottom:8px}
+.kv dt{color:var(--muted)}
+.kv dd{font-weight:600;overflow-wrap:anywhere}
+.badge{display:inline-block;padding:3px 11px;border-radius:999px;font-size:.78rem;font-weight:700;letter-spacing:.2px;
+  border:1px solid currentColor;white-space:nowrap}
+.badge.active{color:var(--green);background:#e4f5ee}
+.badge.pending{color:var(--gold);background:#fff6e0}
+.badge.expired,.badge.removed{color:var(--red);background:#fdecee}
+.badge.early{color:var(--blue);background:var(--tint)}
+.badge.admin{color:var(--navy);background:var(--pill)}
+.auth-sep{border:0;border-top:1px solid var(--line);margin:24px 0}
+
+/* admin page */
+.adm-tabs{display:flex;gap:8px;margin-bottom:22px;flex-wrap:wrap}
+.adm-tab{font:inherit;font-size:.9rem;font-weight:600;color:var(--muted);background:#fff;border:1px solid var(--line);
+  border-radius:999px;padding:8px 16px;cursor:pointer}
+.adm-tab[aria-selected="true"]{background:var(--blue);border-color:var(--blue);color:#fff}
+.adm-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:26px}
+.adm-tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.adm-tile b{display:block;font-size:1.6rem;font-weight:800;line-height:1.1}
+.adm-tile span{color:var(--muted);font-size:.82rem}
+.mem{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:14px}
+.mem.pending{border-color:#e3c98a;box-shadow:0 0 0 3px #fff6e0}
+.mem-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.mem-top h3{font-size:1.08rem;font-weight:800;overflow-wrap:anywhere}
+.mem-top p{color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.mem-ask{background:var(--soft);border-radius:10px;padding:10px 14px;font-size:.86rem;color:var(--muted);margin-bottom:14px;
+  overflow-wrap:anywhere;white-space:pre-wrap}
+.mem-ask b{color:var(--text)}
+.mem-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.mem-grid .fld{margin:0}
+.mem-grid .inp{padding:9px 11px;font-size:.92rem}
+.mem-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mem-actions .btn{padding:9px 18px;font-size:.9rem}
+.mem-actions .saved{color:var(--green);font-weight:600;font-size:.86rem}
+.mem-actions .failed{color:var(--red);font-weight:600;font-size:.86rem}
+.mem-meta{color:var(--meta);font-size:.8rem;margin-left:auto}
+.btn-d{background:#fff;color:var(--red);border:1px solid #f3c0c5}
+.act{width:100%;border-collapse:collapse;font-size:.9rem;margin:0}
+.act th,.act td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
+.act th{color:var(--muted);font-size:.74rem;letter-spacing:1px;text-transform:uppercase;background:var(--soft)}
+.act td{overflow-wrap:anywhere}
+.empty{color:var(--muted);padding:26px 0}
+@media(max-width:900px){
+  .adm-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mem-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mem-meta{margin-left:0;width:100%}
+}
+@media(max-width:520px){
+  .auth-card{padding:26px 20px}
+  .kv{grid-template-columns:1fr;gap:2px 0}
+  .kv dd{margin-bottom:10px}
+  .act th:nth-child(3),.act td:nth-child(3){display:none}
+}
