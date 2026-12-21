@@ -346,11 +346,29 @@ async function main() {
     }
     throw new Error('SEC request failed: ' + url);
   };
-  const { asOf, rows } = readPortfolio(await readFile(path.join(root, 'portfolio.html'), 'utf8'));
-  if (!rows.length) throw new Error('No open positions found in portfolio.html');
+  // Where the positions come from, and where the summaries go:
+  //   with SUPABASE_SECRET_KEY set  -> read the open positions from the database, write the summaries to it
+  //   without it                    -> the old way: positions from portfolio.html, summaries to data/stocks
+  const secret = (process.env.SUPABASE_SECRET_KEY || '').trim();
+  const cfg = readAuthConfig(await readFile(path.join(root, 'auth-config.js'), 'utf8').catch(() => ''));
+  const db = secret && cfg.url ? database(cfg.url, secret) : null;
+  let asOf, rows;
+  if (db) {
+    ({ asOf, rows } = await db.positions());
+    console.log('Positions read from the database: ' + rows.length);
+  } else {
+    try { ({ asOf, rows } = readPortfolio(await readFile(path.join(root, 'portfolio.html'), 'utf8'))); }
+    catch (e) { asOf = ''; rows = []; }
+    if (!rows.length) {
+      console.log('portfolio.html no longer lists the positions, and SUPABASE_SECRET_KEY is not set, so there is nothing to build.');
+      console.log('Add the SUPABASE_SECRET_KEY secret in GitHub so this job can read the positions from the database.');
+      await pingDatabase(root);
+      return;
+    }
+  }
   const tickers = await get('https://www.sec.gov/files/company_tickers.json');
   const cikOf = {}; for (const o of Object.values(tickers)) if (!(o.ticker in cikOf)) cikOf[o.ticker] = o.cik_str;
-  const dir = path.join(root, 'data', 'stocks'); await mkdir(dir, { recursive: true });
+  const dir = path.join(root, 'data', 'stocks'); if (!db) await mkdir(dir, { recursive: true });
   const index = { checked: new Date().toISOString(), priceDate: asOf, stocks: [] };
   for (const row of rows) {
     const meta = { t: row.t, n: row.n, price: row.last, priceDate: asOf, ads: ADS_RATIO[row.t], pos: { n: row.n, d: row.d, open: row.open, last: row.last, w: row.w, rep: row.rep, notes: row.notes, group: row.group } };
@@ -367,15 +385,51 @@ async function main() {
       // keep yesterday's file for this stock rather than publishing a broken one
       console.error(row.t + ': ' + e.message); index.stocks.push({ t: row.t, name: row.n, ok: false }); continue;
     }
-    await writeFile(path.join(dir, row.t + '.json'), JSON.stringify(data) + '\n');
+    if (db) await db.saveSummary(row.t, data, !data.noData);
+    else await writeFile(path.join(dir, row.t + '.json'), JSON.stringify(data) + '\n');
     index.stocks.push({ t: row.t, name: data.name, ok: !data.noData });
     console.log(row.t + ': ' + (data.noData ? 'no SEC figures' : data.basis + ' to ' + data.periodEnd));
     await new Promise((res) => setTimeout(res, 300)); // stay well under the SEC's request limit
+  }
+  if (db) {
+    await db.dropSummariesExcept(rows.map((r) => r.t));
+    // the summaries live in the database now, so the old public data files are removed from the site
+    const old = await readdir(dir).catch(() => []);
+    for (const f of old) if (f.endsWith('.json')) await unlink(path.join(dir, f));
+    if (old.length) console.log('Removed ' + old.filter((f) => f.endsWith('.json')).length + ' old data files from data/stocks.');
+    return;   // the database was just used, so no separate ping is needed
   }
   const held = new Set(rows.map((r) => r.t + '.json'));
   for (const f of await readdir(dir)) if (f.endsWith('.json') && f !== 'index.json' && !held.has(f)) await unlink(path.join(dir, f));
   await writeFile(path.join(dir, 'index.json'), JSON.stringify(index) + '\n');
   await pingDatabase(root);
+}
+
+// Talks to the database with the project's secret key. The key comes from a GitHub secret and is
+// never written to the log or to any file.
+export function database(url, secret, fetchFn = fetch) {
+  const headers = { apikey: secret, Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' };
+  const call = async (method, pathAndQuery, body, extra) => {
+    const r = await fetchFn(url + '/rest/v1/' + pathAndQuery, { method, headers: { ...headers, ...(extra || {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (!r.ok) throw new Error('Database ' + method + ' ' + pathAndQuery.split('?')[0] + ' answered ' + r.status + ': ' + (await r.text()).slice(0, 200));
+    return r.status === 204 ? null : r.json().catch(() => null);
+  };
+  const short = (iso) => { const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; const p = String(iso).slice(0, 10).split('-'); return M[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; };
+  return {
+    async positions() {
+      const pos = await call('GET', 'positions?status=eq.open&select=ticker,name,group_name,opened_on,open_price,last_price,weight,report_id,notes&order=sort.asc,id.asc');
+      const set = await call('GET', 'portfolio_settings?select=as_of&limit=1');
+      const asOf = set && set[0] ? short(set[0].as_of) : '';
+      return { asOf, rows: (pos || []).map((p) => ({ t: p.ticker, n: p.name, d: short(p.opened_on), open: +p.open_price, last: +p.last_price, w: +p.weight, rep: p.report_id || null, notes: p.notes || '', group: p.group_name })) };
+    },
+    saveSummary(ticker, data, ok) {
+      return call('POST', 'stock_summaries?on_conflict=ticker', [{ ticker, data, ok, updated_at: new Date().toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    },
+    async dropSummariesExcept(tickers) {
+      if (!tickers.length) return;
+      await call('DELETE', 'stock_summaries?ticker=not.in.(' + tickers.map((t) => '"' + t + '"').join(',') + ')', undefined, { Prefer: 'return=minimal' });
+    }
+  };
 }
 
 // Reads the public Supabase address and public key from auth-config.js (nothing secret).
