@@ -389,3 +389,16 @@ textarea.inp{min-height:92px;resize:vertical}
 .rk-grid3{grid-template-columns:repeat(3,1fr)}
 @media(max-width:900px){.rk-grid,.rk-grid3{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:460px){.rk-grid{grid-template-columns:1fr}}
+
+/* insider transactions and institutional ownership */
+.own{margin-bottom:14px;color:#212531}
+.own-sum{display:flex;gap:34px;flex-wrap:wrap;margin-bottom:10px}
+.own-sum b{display:block;font-size:1.5rem;font-weight:800;color:#172a6e;font-variant-numeric:tabular-nums}
+.own-sum span{display:block;font-size:.8rem;color:#4a5777;max-width:240px;line-height:1.35}
+.own-chart{display:block;width:100%;height:auto;max-height:190px;margin:6px 0 2px}
+.pt.own-table td small{display:block;color:#5c6e99;font-weight:400;font-size:.78rem}
+.pt.own-table th.num,.pt.own-table td.num{text-align:right}
+.own-buy,.own-sell{display:inline-block;padding:1px 9px;border-radius:999px;font-size:.76rem;font-weight:700}
+.own-buy{background:#e3f4ec;color:#0f7f52}.own-sell{background:#fdecec;color:#c5303d}
+.own-more{margin:10px 0 14px}.own-more .tcard{margin-top:12px}
+.own-note{margin-bottom:38px}

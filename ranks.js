@@ -168,8 +168,52 @@
       '<p><b>Price stability, price growth persistence and price momentum</b> come from the daily price history and are refreshed after each market close. Stability measures how much the weekly price change has varied over up to five years. Persistence counts how often the price stood higher than a year earlier, checked every quarter over up to ten years. Momentum combines the last six and twelve months into a rank from 1, the strongest, to 5.</p>' +
       '<p><b>Safety</b> combines financial strength (60%) and earnings predictability (40%) into a rank from 1, the steadiest, to 5.</p>' +
       '<p>These are Honest Screens\' own formulas, built only from company filings. The scales were set so that our grades fall in a similar range to the ones established research services give the same companies, but they are not ratings from any other service and they use fixed cut-offs, not a ranking against other companies. They are educational and are not a recommendation.</p></details>';
-    return h;
+    return h + ownershipHtml(d);
   }
+
+  // ------------------------------------------------------------------ who is buying and selling (public SEC filings)
+  function count(v) { return Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
+  function dollars(v) { var a = Math.abs(v); return '$' + (a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(1) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(0) + 'K' : a.toFixed(0)); }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function day(iso) { var p = String(iso).split('-'); return MON[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; }
+  // paired bars: groups = [{ label, a, b }]
+  function pairBars(groups, colA, colB, aria) {
+    var W = 640, H = 170, L = 8, B = 22, T = 8, max = 0; groups.forEach(function (g) { max = Math.max(max, g.a, g.b); }); if (!(max > 0)) return '';
+    var slot = (W - 2 * L) / groups.length, bw = Math.min(26, slot * 0.36), h = '<svg class="own-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(aria) + '">';
+    groups.forEach(function (g, i) { var cx = L + slot * (i + 0.5), ha = (H - T - B) * g.a / max, hb = (H - T - B) * g.b / max;
+      h += '<rect x="' + (cx - bw - 1).toFixed(1) + '" y="' + (H - B - ha).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(g.a > 0 ? 1.5 : 0, ha).toFixed(1) + '" rx="2" fill="' + colA + '"/>' +
+        '<rect x="' + (cx + 1).toFixed(1) + '" y="' + (H - B - hb).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(g.b > 0 ? 1.5 : 0, hb).toFixed(1) + '" rx="2" fill="' + colB + '"/>' +
+        '<text x="' + cx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="11" fill="#5c6e99">' + esc(g.label) + '</text>'; });
+    return h + '<line x1="' + L + '" x2="' + (W - L) + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="#cdd8ea"/></svg>';
+  }
+  function insiderHtml(d) {
+    var ins = d.ins; if (!ins) return '';
+    var head = '<div class="group-head"><h3>Insider transactions</h3><span>Open-market buys and sells reported to the SEC, last 12 months</span></div>';
+    var tx = ins.tx || [], t = ins.totals || {};
+    if (!tx.length) return head + '<div class="state" style="margin-bottom:34px"><p style="margin:0;line-height:1.6">No open-market purchases or sales by insiders were reported in the last twelve months' + (ins.filings ? ' (' + ins.filings + ' Form 4 filings were checked; they covered awards, option exercises or tax withholding).' : '. Companies based outside the US often do not file these forms.') + '</p></div>';
+    var rows = function (list) { return list.map(function (x) { return '<tr><td data-label="Date">' + esc(day(x.d)) + '</td><td class="inv" data-label="Insider">' + esc(x.n) + '<small>' + esc(x.r) + '</small></td><td data-label="Trade"><span class="own-' + (x.k === 'B' ? 'buy' : 'sell') + '">' + (x.k === 'B' ? 'Buy' : 'Sell') + '</span></td><td class="num" data-label="Shares">' + count(x.sh) + '</td><td class="num" data-label="Price">' + (ok(x.px) ? money(x.px) : '&ndash;') + '</td><td class="num" data-label="Value">' + (x.v > 0 ? dollars(x.v) : '&ndash;') + '</td></tr>'; }).join(''); };
+    var th = '<thead><tr><th>Date</th><th>Insider</th><th>Trade</th><th class="num">Shares</th><th class="num">Price</th><th class="num">Value</th></tr></thead>';
+    return head + '<div class="tcard pad own"><div class="own-sum"><div><b>' + (t.sells || 0) + '</b><span>sales, ' + count(t.sold || 0) + ' shares' + (t.vSold ? ', ' + dollars(t.vSold) : '') + '</span></div><div><b>' + (t.buys || 0) + '</b><span>purchases, ' + count(t.bought || 0) + ' shares' + (t.vBought ? ', ' + dollars(t.vBought) : '') + '</span></div></div>' +
+      pairBars((ins.months || []).map(function (m) { return { label: MON[+m.m.slice(5, 7) - 1], a: m.b, b: m.s }; }), '#0f7f52', '#c5303d', 'Shares bought and sold by insiders each month') +
+      '<div class="legend"><span><i style="background:#0f7f52"></i>Shares bought</span><span><i style="background:#c5303d"></i>Shares sold</span></div></div>' +
+      '<div class="tcard"><table class="pt own-table">' + th + '<tbody>' + rows(tx.slice(0, 8)) + '</tbody></table></div>' +
+      (tx.length > 8 ? '<details class="rk-how own-more"><summary>Show all ' + tx.length + ' trades</summary><div class="tcard"><table class="pt own-table">' + th + '<tbody>' + rows(tx.slice(8)) + '</tbody></table></div></details>' : '') +
+      '<p class="foot-note own-note">From Form 4 filings. Only open-market purchases and sales are listed; share awards, option exercises, gifts and shares withheld for tax are left out. Insiders sell for many reasons, including planned sales set up in advance, so a sale on its own says little.</p>';
+  }
+  function instHtml(d) {
+    var it = d.inst; if (!it) return '';
+    var head = '<div class="group-head"><h3>Institutional ownership</h3><span>From the quarterly reports large managers file with the SEC</span></div>', q = it.quarters || [];
+    if (!q.length) return head + '<div class="state" style="margin-bottom:34px"><p style="margin:0;line-height:1.6">No institutional holdings could be matched to this stock in the SEC\'s quarterly data.</p></div>';
+    var cmp = q.filter(function (x) { return ok(x.buyers); }), last = q[q.length - 1];
+    var table = '<div class="tcard"><table class="pt own-table"><thead><tr><th>Quarter to</th><th class="num">Institutions</th><th class="num">Shares held</th><th class="num">Share of company</th><th class="num">Added</th><th class="num">Cut</th></tr></thead><tbody>' +
+      q.slice().reverse().map(function (x) { return '<tr><td data-label="Quarter to">' + esc(day(x.q)) + '</td><td class="num" data-label="Institutions">' + count(x.holders) + '</td><td class="num" data-label="Shares held">' + count(x.shares) + '</td><td class="num" data-label="Share of company">' + (ok(x.pct) ? x.pct.toFixed(1) + '%' : '&ndash;') + '</td><td class="num" data-label="Added">' + (ok(x.buyers) ? count(x.buyers) : '&ndash;') + '</td><td class="num" data-label="Cut">' + (ok(x.sellers) ? count(x.sellers) : '&ndash;') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    var top = (it.top || []).length ? '<details class="rk-how own-more"><summary>Largest holders at ' + esc(day(last.q)) + '</summary><div class="tcard"><table class="pt own-table"><thead><tr><th>Institution</th><th class="num">Shares</th><th class="num">Value</th><th class="num">Change in the quarter</th></tr></thead><tbody>' +
+      it.top.map(function (x) { return '<tr><td class="inv" data-label="Institution">' + esc(x.n) + '</td><td class="num" data-label="Shares">' + count(x.sh) + '</td><td class="num" data-label="Value">' + dollars(x.v) + '</td><td class="num" data-label="Change">' + (x.ch === null ? 'New' : ok(x.ch) ? '<span class="' + tone(x.ch) + '">' + pct(x.ch, 1) + '</span>' : '&ndash;') + '</td></tr>'; }).join('') + '</tbody></table></div></details>' : '';
+    return head + '<div class="tcard pad own"><div class="own-sum"><div><b>' + count(last.holders) + '</b><span>institutions held it at ' + esc(day(last.q)) + '</span></div>' + (ok(last.pct) ? '<div><b>' + last.pct.toFixed(1) + '%</b><span>of the company\'s shares</span></div>' : '') + (ok(last.buyers) ? '<div><b>' + count(last.buyers) + ' / ' + count(last.sellers) + '</b><span>added to / cut their holding in the quarter</span></div>' : '') + '</div>' +
+      (cmp.length ? pairBars(cmp.map(function (x) { return { label: x.label, a: x.buyers, b: x.sellers }; }), '#8fb4f5', '#172a6e', 'Institutions that added to or cut their holding each quarter') + '<div class="legend"><span><i style="background:#8fb4f5"></i>Added</span><span><i style="background:#172a6e"></i>Cut</span></div>' : '') + '</div>' + table + top +
+      '<p class="foot-note own-note">From Form 13F reports, which managers with over $100 million file about 45 days after each quarter ends, so these figures lag. Options, bonds and holdings of smaller investors are not included.</p>';
+  }
+  function ownershipHtml(d) { try { return insiderHtml(d) + instHtml(d); } catch (e) { return ''; } }
 
   // one row per holding, for the Portfolio page
   function tableHtml(list) {
@@ -188,6 +232,6 @@
       '<p class="foot-note">Safety runs from 1 (steadiest) to 5. Strength runs from A++ to C. Predictability and persistence run from 5 to 100. The last two columns compare today\'s price with the middle of our three-year fair value range; they are estimates, not forecasts. The Graham number is the square root of 22.5 times earnings per share times book value per share, shown with how far the price is above or below it. Open a stock to see how each figure is worked out.</p>';
   }
 
-  var api = { compute: compute, sectionHtml: sectionHtml, tableHtml: tableHtml };
+  var api = { compute: compute, sectionHtml: sectionHtml, tableHtml: tableHtml, ownershipHtml: ownershipHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HSRanks = api;
 })(typeof window !== 'undefined' ? window : this);
