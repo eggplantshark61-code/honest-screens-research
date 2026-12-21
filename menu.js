@@ -40,7 +40,8 @@
   // "ON SEMICONDUCTOR CORP" reads better as "On Semiconductor Corp"
   function tidy(name) {
     if (!name || name !== name.toUpperCase()) return name || '';
-    return name.toLowerCase().replace(/(^|[\s.\-&/])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
+    return name.toLowerCase().replace(/(^|[\s.\-&/])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); })
+      .replace(/\b(Lp|Llc|Plc|Adr|Nv|Sa|Ag|Se|Ii|Iii|Usa)\b/g, function (m) { return m.toUpperCase(); });
   }
 
   // id: section on the home page that the link points to (used to mark where the reader is)
@@ -51,8 +52,8 @@
     ] },
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', id: 'research' },
-      { label: 'Updates', id: 'updates' },
-      { label: 'Method', id: 'method' },
+      { label: 'Updates', href: 'updates.html', page: 'updates.html' },
+      { label: 'Method', href: 'method.html', page: 'method.html' },
       { label: 'Learn', id: 'learn' },
       { label: 'Questions', id: 'faq' }
     ] },
@@ -68,6 +69,9 @@
 
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
+  if (page === 'updates.html' || page === 'method.html') openGroups.research = true;
+  // sections of the home page that have no menu link of their own, and the group they belong to
+  var SECTION_GROUP = { updates: 'research', method: 'research' };
 
   function build() {
     var h = '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + svg('mark') + '</span>Honest Screens</a>';
@@ -158,6 +162,7 @@
       if (on && sub) groupsOn[sub.id.replace('hsSub-', '')] = true;
     });
     if (page === 'stock.html') groupsOn.portfolio = true;
+    if (onHome && SECTION_GROUP[sec]) groupsOn[SECTION_GROUP[sec]] = true;
     Array.prototype.forEach.call(side.querySelectorAll('button[data-group]'), function (b) {
       b.classList.toggle('on', !!groupsOn[b.getAttribute('data-group')]);
     });
@@ -166,6 +171,7 @@
     if (!onHome) { mark(null); return; }
     var ids = [];
     Array.prototype.forEach.call(side.querySelectorAll('a[data-sec]'), function (a) { ids.push(a.getAttribute('data-sec')); });
+    Object.keys(SECTION_GROUP).forEach(function (id) { ids.push(id); });
     // the section whose top edge is closest above a line a third of the way down the window
     var best = 'top', bestTop = -Infinity, line = window.innerHeight * 0.35;
     ids.forEach(function (id) {

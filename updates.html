@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Updates — Honest Screens</title>
+<meta name="description" content="The Honest Screens portfolio and research log: every trade, screen and position change, by date. Members only. Educational market research, not investment advice." />
+<meta name="author" content="Nathan Jimenez" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#ffffff" />
+<link rel="icon" href="favicon.ico" sizes="any" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<style>
+  :root{
+    --bg:#0a0e1a; --bg2:#0f1424; --card:#141a2e; --line:#232b45;
+    --text:#e8ecf6; --muted:#98a2c0; --violet:#7c5cff; --cyan:#22d3ee;
+    --lime:#b6f34a; --gold:#ffcf5c; --red:#ff6b6b; --green:#41d693;
+    --grad:linear-gradient(120deg,#7c5cff 0%,#22d3ee 55%,#b6f34a 100%);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1140px;margin:0 auto;padding:0 24px}
+  .grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+  /* NAV (same as the home page) */
+  nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);
+    background:rgba(10,14,26,.72);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:66px}
+  .brand{font-weight:800;font-size:1.15rem;letter-spacing:.3px;white-space:nowrap}
+  .brand span{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--grad);margin-right:9px;transform:translateY(1px)}
+  .navlinks{display:flex;gap:22px;font-weight:600;font-size:.95rem}
+  .navlinks a{color:var(--muted);transition:color .2s;white-space:nowrap}
+  .navlinks a:hover{color:var(--text)}
+  .navlinks a.active{color:var(--text);box-shadow:0 2px 0 var(--cyan)}
+  .menu-btn{display:none;background:none;border:0;color:var(--text);font-size:1.6rem;cursor:pointer}
+
+  /* PAGE HEADER */
+  header{position:relative;padding:74px 0 40px;overflow:hidden}
+  .blob{position:absolute;border-radius:50%;filter:blur(90px);z-index:0}
+  .b1{width:460px;height:460px;background:#7c5cff;top:-260px;right:-120px;opacity:.42}
+  .b2{width:340px;height:340px;background:#22d3ee;top:-220px;left:-140px;opacity:.22}
+  header .wrap{position:relative;z-index:1}
+  .kicker{color:var(--cyan);font-weight:700;letter-spacing:2px;text-transform:uppercase;font-size:.78rem}
+  h1{font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.05;font-weight:800;margin:12px 0 14px;letter-spacing:-1.2px}
+  .lead{font-size:clamp(1rem,1.8vw,1.15rem);color:var(--muted);max-width:660px}
+  .asof{display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:6px 14px;border:1px solid var(--line);
+    border-radius:999px;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.02)}
+  .asof b{color:var(--text);font-weight:600}
+
+  section{padding:26px 0 56px;position:relative}
+  h2{font-size:clamp(1.6rem,3.4vw,2.2rem);font-weight:800;letter-spacing:-.8px;margin:8px 0 10px}
+  .sec-sub{color:var(--muted);max-width:660px;margin-bottom:26px}
+  .btn{padding:14px 28px;border-radius:12px;font-weight:700;font-size:1rem;cursor:pointer;border:0;transition:transform .15s,box-shadow .2s;display:inline-block}
+  .btn-p{background:var(--grad);color:#08101f;box-shadow:0 10px 30px -8px rgba(124,92,255,.6)}
+  .btn-p:hover{transform:translateY(-2px)}
+
+  /* SUMMARY TILES */
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:44px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+  .tile h3{font-size:1.75rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  .tile p{font-size:.84rem;color:var(--muted);margin-top:6px}
+
+  /* PORTFOLIO TABLES */
+  .group{margin-bottom:40px}
+  .group-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  .group-head h3{font-size:1.3rem;font-weight:800;letter-spacing:-.3px}
+  .group-head span{color:var(--muted);font-size:.86rem}
+  .tcard{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  table.pt{width:100%;border-collapse:collapse;font-size:.93rem;table-layout:fixed}
+  /* fixed column widths so the columns line up from one table to the next */
+  .pt.open th:nth-child(1){width:25%}.pt.open th:nth-child(2){width:13%}.pt.open th:nth-child(3){width:11%}.pt.open th:nth-child(4){width:12%}
+  .pt.open th:nth-child(5){width:9%}.pt.open th:nth-child(6){width:10%}.pt.open th:nth-child(7){width:20%}
+  .pt.closed th:nth-child(1){width:30%}.pt.closed th:nth-child(2),.pt.closed th:nth-child(4){width:15%}
+  .pt.closed th:nth-child(3),.pt.closed th:nth-child(5){width:14%}.pt.closed th:nth-child(6){width:12%}
+  .pt th,.pt td{text-align:left;padding:15px 18px;border-bottom:1px solid var(--line);vertical-align:top}
+  .pt th{color:var(--muted);font-size:.74rem;letter-spacing:1px;text-transform:uppercase;font-weight:700;
+    background:rgba(255,255,255,.02);white-space:nowrap}
+  .pt tbody tr:last-child td{border-bottom:0}
+  .pt tbody tr{transition:background .15s}
+  .pt tbody tr:hover{background:rgba(124,92,255,.06)}
+  .pt td.num,.pt th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pt td.inv{font-weight:700}
+  .pt td.inv a{color:#9fdcff;text-decoration:underline;text-decoration-color:rgba(34,211,238,.45);text-underline-offset:3px}
+  .pt td.inv a:hover{color:#fff;text-decoration-color:var(--cyan)}
+  .pt td.inv .tk{color:var(--muted);font-weight:600}
+  .pt td.notes{color:var(--muted);font-size:.88rem}
+  .up{color:var(--green);font-weight:700}
+  .dn{color:var(--red);font-weight:700}
+  .flat{color:var(--muted);font-weight:700}
+
+  .cash-row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+    background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 22px;margin-bottom:18px}
+  .cash-row .c-l{display:flex;align-items:center;gap:14px}
+  .cash-dot{width:14px;height:14px;border-radius:4px;background:#c8d6e5;flex:none}
+  .cash-row b{font-size:1.05rem}
+  .cash-row small{display:block;color:var(--muted);font-size:.84rem}
+  .cash-row .c-r{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .bar{height:10px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);overflow:hidden;display:flex;margin:0 0 14px}
+  .bar i{display:block;height:100%}
+  .foot-note{font-size:.82rem;color:var(--muted);border-left:3px solid var(--gold);padding:6px 0 6px 14px;margin-top:8px;max-width:820px}
+
+  /* CLOSED */
+  .closed-stats{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:22px;color:var(--muted);font-size:.92rem}
+  .closed-stats b{color:var(--text);font-size:1.15rem;font-variant-numeric:tabular-nums;margin-right:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{display:inline-flex;align-items:baseline;gap:8px;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;font-size:.86rem;font-variant-numeric:tabular-nums}
+  .chip b{font-weight:700}
+  .chip em{font-style:normal;color:var(--muted);font-size:.76rem}
+
+  /* DISCLOSURE + FOOTER */
+  .disc{background:linear-gradient(160deg,#1a1327,#0e1424);border:1px solid #3a2b52;border-radius:20px;padding:30px 34px}
+  .disc h4{color:var(--gold);font-size:1.05rem;margin-bottom:10px}
+  .disc p{color:#c7b8d8;font-size:.9rem}
+  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:.85rem;text-align:center}
+  .last-updated{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.02)}
+  .lu-dot{width:7px;height:7px;border-radius:50%;background:#3ddc84;animation:lu-pulse 2s infinite}
+  @keyframes lu-pulse{0%{box-shadow:0 0 0 0 rgba(61,220,132,.55)}70%{box-shadow:0 0 0 8px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
+
+  /* LOCK (same gate as the home page) */
+  .lock-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:44px 34px;max-width:420px;margin:10px auto 40px;text-align:center}
+  .lock-icon{width:52px;height:52px;border-radius:14px;background:var(--grad);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:1.5rem}
+  .lock-card h4{font-size:1.1rem;font-weight:800;margin-bottom:8px}
+  .lock-card p{color:var(--muted);font-size:.86rem;margin-bottom:22px}
+  .lock-form{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .lock-input{flex:1;min-width:180px;background:var(--bg2);border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:10px;font-size:.95rem;font-family:inherit}
+  .lock-input:focus{outline:none;border-color:var(--cyan)}
+  .lock-err{color:var(--red);font-size:.82rem;margin-top:14px;display:none}
+  .lock-err.show{display:block}
+
+  @media(max-width:1180px){
+    .navlinks{display:none;position:absolute;top:66px;left:0;right:0;flex-direction:column;background:var(--bg2);padding:20px 24px;border-bottom:1px solid var(--line);gap:18px}
+    .navlinks.show{display:flex}
+    .navlinks a.active{box-shadow:none;color:var(--cyan)}
+    .menu-btn{display:block}
+  }
+  @media(max-width:900px){
+    .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .tile{padding:16px}
+    .tile h3{font-size:1.5rem}
+  }
+  @media(max-width:760px){
+    header{padding:52px 0 28px}
+    .disc{padding:24px 20px}
+  }
+  @media(max-width:1040px){
+    /* each table row becomes a stacked card */
+    .pt thead{display:none}
+    .pt,.pt tbody,.pt tr,.pt td{display:block;width:100%}
+    .pt tr{padding:14px 16px;border-bottom:1px solid var(--line)}
+    .pt tbody tr:last-child{border-bottom:0}
+    .pt td{display:flex;justify-content:space-between;gap:16px;padding:4px 0;border:0;text-align:right}
+    .pt td::before{content:attr(data-label);color:var(--muted);font-size:.8rem;text-align:left;flex:none}
+    .pt td.inv{display:block;text-align:left;font-size:1rem;margin-bottom:6px}
+    .pt td.inv::before{content:none}
+    .pt td.notes:empty{display:none}
+  }
+
+
+  /* UPDATES PAGE */
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:34px}
+  .filt{font:inherit;font-size:.86rem;font-weight:600;color:var(--muted);background:var(--card);border:1px solid var(--line);
+    border-radius:999px;padding:7px 14px;cursor:pointer;display:inline-flex;align-items:baseline;gap:8px}
+  .filt b{font-weight:700;font-size:.78rem;opacity:.75;font-variant-numeric:tabular-nums}
+  .filt:hover{border-color:var(--cyan)}
+  .filt[aria-pressed="true"]{background:var(--cyan);border-color:var(--cyan);color:#fff}
+  .month{margin-bottom:44px}
+  .month-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-bottom:12px;margin-bottom:4px;
+    border-bottom:2px solid var(--line)}
+  .month-head h2{font-size:1.35rem;margin:0;letter-spacing:-.3px}
+  .month-head span{color:var(--muted);font-size:.86rem}
+  .upd-item{display:grid;grid-template-columns:118px minmax(0,1fr);gap:26px;padding:22px 0;border-bottom:1px solid var(--line)}
+  .month .upd-item:last-child{border-bottom:none}
+  .upd-date{color:var(--cyan);font-weight:700;font-size:.82rem;padding-top:3px;letter-spacing:.2px}
+  .upd-tag{display:inline-block;font-size:.68rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--violet);
+    background:rgba(124,92,255,.12);padding:3px 9px;border-radius:6px;margin-bottom:8px}
+  .upd-tag.alert{color:var(--red);background:rgba(197,48,61,.1)}
+  .upd-body h4{font-size:1.05rem;font-weight:800;margin-bottom:6px}
+  .upd-body p{color:var(--muted);font-size:.92rem}
+  .upd-feed{max-width:860px}
+  .upd-msg{color:var(--muted);padding:26px 0}
+  .upd-msg a{color:var(--cyan);text-decoration:underline}
+  @media(max-width:760px){
+    .upd-item{grid-template-columns:1fr;gap:6px}
+  }
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="index.html"><span></span>Honest Screens</a>
+    <div class="navlinks" id="nav">
+      <a href="index.html#stats-section">Stats</a>
+      <a href="portfolio.html">Portfolio</a>
+      <a href="index.html#research">Research</a>
+      <a href="index.html#about">About</a>
+      <a href="index.html#trusted-by">Trusted by</a>
+      <a href="index.html#updates">Updates</a>
+      <a href="index.html#method">Method</a>
+      <a href="index.html#learn">Learn</a>
+      <a href="index.html#community">Community</a>
+      <a href="index.html#contact">Contact</a>
+      <a href="index.html#signup">Sign Up</a>
+    </div>
+    <button class="menu-btn" aria-label="Menu" onclick="document.getElementById('nav').classList.toggle('show')">☰</button>
+  </div>
+</nav>
+<script src="menu.js"></script>
+
+<header>
+  <div class="blob b1"></div><div class="blob b2"></div>
+  <div class="wrap">
+    <div class="kicker">Updates</div>
+    <h1>Portfolio &amp; research <span class="grad-text">log</span></h1>
+    <p class="lead">A running, dated log of every trade, screen and position change — the same log that feeds the Discord server. New entries appear here automatically as they're posted; nothing below is edited after the fact.</p>
+    <div class="asof" id="logSpan" style="display:none"></div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+
+    <div class="lock-card" id="updatesLock">
+      <div class="lock-icon">&#128274;</div>
+      <h4>The trade-by-trade log is password-protected</h4>
+      <p>This is limited to people I've shared access with. Enter the password to view it.</p>
+      <div class="lock-form">
+        <input type="password" class="lock-input" id="updatesPwInput" placeholder="Password" autocomplete="off" onkeydown="if(event.key==='Enter')checkLock()">
+        <button class="btn btn-p" style="padding:12px 22px" onclick="checkLock()">Unlock</button>
+      </div>
+      <div class="lock-err" id="updatesErr">Incorrect password.</div>
+    </div>
+
+    <div id="updatesContent" data-nosnippet style="display:none">
+      <div class="filters" id="filters" role="group" aria-label="Show one kind of update"></div>
+      <div class="upd-feed" id="feed"><p class="upd-msg">Loading the log&hellip;</p></div>
+    </div>
+
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="disc">
+      <h4>Important disclosure</h4>
+      <p>This website is for informational and educational purposes only. It is not investment advice, a recommendation, or a solicitation to buy or sell any security, and it is not personalized to your situation. I am not a registered investment adviser or broker-dealer. This is a tracked model portfolio; past performance does not predict future results, and any position can fall suddenly and substantially, including to zero. Always do your own research and consider consulting a licensed financial professional before making any investment decision.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 7:52 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('yr').textContent=new Date().getFullYear();
+
+  /* ================= THE LOG =================
+     The entries are not kept in this file. They are read from the "var updates=[...]" list in
+     index.html, so a new update only ever has to be added in one place (the home page), and
+     it shows up here by itself. */
+  var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var updates=null, activeTag='';
+  function fmtDate(ds){var p=ds.split('-');return MONTHS[+p[1]-1].slice(0,3)+' '+(+p[2])+', '+p[0];}
+  function isAlert(tag){return /alert/i.test(tag);}
+  function fail(){
+    document.getElementById('filters').innerHTML='';
+    document.getElementById('feed').innerHTML='<p class="upd-msg">The log could not be loaded just now. It is also on the <a href="index.html#updates">home page</a>.</p>';
+  }
+  function load(){
+    if(updates) return;
+    fetch('index.html').then(function(r){ if(!r.ok) throw new Error('http'); return r.text(); }).then(function(t){
+      var i=t.indexOf('var updates=['); if(i<0) throw new Error('missing');
+      var j=t.indexOf('\n];',i); if(j<0) throw new Error('missing end');
+      var list=JSON.parse(t.slice(i+12,j+2));
+      list=list.filter(function(u){return u&&u.date&&u.title;});
+      // newest first; entries on the same day keep the order they have on the home page
+      list=list.map(function(u,k){return {u:u,k:k};}).sort(function(a,b){return a.u.date<b.u.date?1:a.u.date>b.u.date?-1:a.k-b.k;}).map(function(x){return x.u;});
+      if(!list.length) throw new Error('empty');
+      updates=list; drawFilters(); draw();
+    }).catch(fail);
+  }
+  function drawFilters(){
+    var counts={}, order=[];
+    updates.forEach(function(u){ if(!counts[u.tag]){counts[u.tag]=0;order.push(u.tag);} counts[u.tag]++; });
+    order.sort(function(a,b){return counts[b]-counts[a];});
+    var h='<button type="button" class="filt" data-tag="" aria-pressed="true">All <b>'+updates.length+'</b></button>';
+    order.forEach(function(t){ h+='<button type="button" class="filt" data-tag="'+t.replace(/"/g,'&quot;')+'" aria-pressed="false">'+t+' <b>'+counts[t]+'</b></button>'; });
+    var box=document.getElementById('filters'); box.innerHTML=h;
+    box.onclick=function(e){
+      var b=e.target.closest?e.target.closest('.filt'):null; if(!b) return;
+      activeTag=b.getAttribute('data-tag');
+      Array.prototype.forEach.call(box.querySelectorAll('.filt'),function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});
+      draw();
+    };
+    var span=document.getElementById('logSpan');
+    span.innerHTML='<b>'+updates.length+'</b> entries, from <b>'+fmtDate(updates[updates.length-1].date)+'</b> to <b>'+fmtDate(updates[0].date)+'</b>';
+    span.style.display='';
+  }
+  function draw(){
+    var list=updates.filter(function(u){return !activeTag||u.tag===activeTag;});
+    var h='', month='', n=0, open=false;
+    list.forEach(function(u,i){
+      var m=u.date.slice(0,7);
+      if(m!==month){
+        if(open) h+='</div>';
+        month=m; n=list.filter(function(x){return x.date.slice(0,7)===m;}).length;
+        var p=m.split('-');
+        h+='<div class="month"><div class="month-head"><h2>'+MONTHS[+p[1]-1]+' '+p[0]+'</h2><span>'+n+(n===1?' entry':' entries')+'</span></div>';
+        open=true;
+      }
+      h+='<div class="upd-item"><div class="upd-date">'+fmtDate(u.date)+'</div><div class="upd-body"><span class="upd-tag'+(isAlert(u.tag)?' alert':'')+'">'+u.tag+'</span><h4>'+u.title+'</h4><p>'+(u.body||'')+'</p></div></div>';
+    });
+    if(open) h+='</div>';
+    document.getElementById('feed').innerHTML=h||'<p class="upd-msg">No entries of that kind.</p>';
+  }
+
+  // ---- password gate: same hash and same remembered-unlock key as the home page ----
+  var SENSITIVE_HASH='aa05fc69e203da92c20e2bc5843f771b3de8b88294e27fe9247450c421ba3c35';
+  var UNLOCK_KEY='hsr_unlocked_v1';
+  function sha256Hex(str){
+    var enc=new TextEncoder().encode(str);
+    return crypto.subtle.digest('SHA-256',enc).then(function(buf){
+      return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2)}).join('');
+    });
+  }
+  function applyUnlockState(){
+    var unlocked=false;
+    try{ unlocked=localStorage.getItem(UNLOCK_KEY)==='1'; }catch(e){}
+    if(unlocked){
+      document.getElementById('updatesContent').style.display='';
+      document.getElementById('updatesLock').style.display='none';
+      load();
+    }
+  }
+  function checkLock(){
+    var input=document.getElementById('updatesPwInput');
+    sha256Hex(input.value).then(function(hash){
+      if(hash===SENSITIVE_HASH){
+        try{ localStorage.setItem(UNLOCK_KEY,'1'); }catch(e){}
+        document.getElementById('updatesErr').classList.remove('show');
+        document.getElementById('updatesContent').style.display='';
+        document.getElementById('updatesLock').style.display='none';
+        load();
+      }else{
+        document.getElementById('updatesErr').classList.add('show');
+        input.value='';
+        input.focus();
+      }
+    });
+  }
+  applyUnlockState();
+</script>
+</body>
+</html>
