@@ -1,0 +1,32 @@
+name: Update institutional ownership
+
+# Reads the SEC's quarterly Form 13F data sets and works out, for each open position, how many institutions
+# hold it and how many added to or cut their holdings. Runs once a week; it only does the heavy work
+# (about 500 MB of downloads) when the SEC has posted a new quarter or a stock has been added.
+
+on:
+  schedule:
+    - cron: '45 12 * * 1'   # Mondays, 12:45 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: institutions
+  cancel-in-progress: false
+
+jobs:
+  institutions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Update institutional ownership
+        env:
+          SEC_CONTACT: ${{ vars.SEC_CONTACT }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node scripts/build-institutions.mjs
