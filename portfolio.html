@@ -253,7 +253,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 7:19 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 10:50 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -264,27 +264,12 @@
      w    = share of the whole book in % (cash included)
      open = first open price, last = latest close
      rep  = id of the research report on the home page (optional)                        */
-  var AS_OF='Dec 18, 2026';
-  var TOTAL_GAIN=49.03;   // same "total tracked gain" figure as the home page
-  var CASH=60.75;
-  var GROUPS=[
-    {name:'Core holdings', note:'The two original core names still held', rows:[
-      {n:'Salesforce',s:'CRM',d:'Jul 8, 2026',open:166.58,last:157.66,w:13.66,c:'#7c5cff',notes:'Original core holding. Added Nov 30 at $196.11.'},
-      {n:'ON Semiconductor',s:'ON',d:'May 11, 2026',open:59.29,last:71.80,w:1.21,c:'#22d3ee',notes:'Original core holding.'}
-    ]},
-    {name:'New buys', note:'Opened Nov 30, 2026', rows:[
-      {n:'JD.com',s:'JD',d:'Nov 30, 2026',open:26.82,last:26.27,w:5.17,c:'#e17055',notes:'New position.'},
-      {n:'Micron Technology',s:'MU',d:'Nov 30, 2026',open:700.80,last:806.37,w:5.17,c:'#74b9ff',notes:'New position.'},
-      {n:'SK hynix',s:'SKHY',d:'Nov 30, 2026',open:130.03,last:132.26,w:5.17,c:'#55efc4',notes:'New position.'}
-    ]},
-    {name:'GuruFocus screen picks', note:'Opened Sep 4, 2026', rows:[
-      {n:'DLocal',s:'DLO',d:'Sep 4, 2026',open:15.58,last:12.86,w:5.91,c:'#10ac84',rep:'dlo',notes:'Halved Nov 27. Added Nov 30 at $12.90.'},
-      {n:'NVIDIA',s:'NVDA',d:'Sep 4, 2026',open:230.79,last:141.22,w:0.74,c:'#4b7bec',rep:'nvda',notes:'Halved Nov 27.'},
-      {n:'Adobe',s:'ADBE',d:'Sep 4, 2026',open:267.95,last:205.09,w:0.74,c:'#f78fb3',rep:'adbe',notes:'Halved Nov 27.'},
-      {n:'Broadcom',s:'AVGO',d:'Sep 4, 2026',open:355.02,last:391.05,w:0.74,c:'#a55eea',rep:'avgo',notes:'Halved Nov 27.'},
-      {n:'Global Partners LP',s:'GLP',d:'Sep 4, 2026',open:52.70,last:43.59,w:0.74,c:'#576574',rep:'glp',notes:'Halved Nov 27.'}
-    ]}
-  ];
+  // The open positions and the book figures are no longer in this file. members.js reads them
+  // from the database for a signed-in member and then calls render().
+  var AS_OF = '';
+  var TOTAL_GAIN = 0;
+  var CASH = 0;
+  var GROUPS = [];
   // closed positions with full entry/exit detail
   var CLOSED=[
     {n:'ADP',s:'ADP',d:'Sep 4, 2026',open:279.29,x:'Nov 30, 2026',close:314.74,rep:'adp'},
@@ -439,5 +424,6 @@
 </script>
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
+<script src="members.js"></script>
 </body>
 </html>

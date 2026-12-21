@@ -338,7 +338,7 @@
         <div class="lock-err" id="holdingsErr">Incorrect password.</div>
       </div>
       <div id="holdingsContent" data-nosnippet style="display:none">
-        <p class="sec-sub" style="margin-bottom:30px">Updated Nov 30, 2026. Bought three new names -- JD ($26.82), MU ($700.80) and SKHY ($130.03) -- and added to DLO ($12.90) and CRM ($196.11). Fully sold thirteen positions at the Nov 30 close: ADP, APP, CODA and RELX (from the Sep 4, 2026 group), the seven names added Nov 27, 2026 (SMP, EBF, PEBO, VVX, EEFT, EXLS and QLYS), and two of the original core names, ECHO and SKM. The sale proceeds plus 15 points of the book taken from cash were split equally across the five buys (about 5.17 points of the book each). Cash is now 60.75% of the book (it was 75.75%, based on the last cash figures in the research log from Jun 1, 2026), with 39.25% invested across 10 holdings. The pie shows each holding as a share of the whole book, cash included, adding up to 100%: CRM 13.66%, DLO 5.91%, JD, MU and SKHY 5.17% each, ON 1.21%, and NVDA, ADBE, AVGO and GLP about 0.74% each. Click the stock slices, or the button under the pie, for an enlarged pie of just the stocks. MLKN was closed earlier at +7.05% and is no longer held. Pulled from the tracked research log further down this page — not a live brokerage feed, and not investment advice.</p>
+        <p class="sec-sub" id="holdingsNote" style="margin-bottom:30px"></p>
         <div class="pie-wrap">
           <div class="pie-col">
             <div class="pie" id="pieChart" role="button" tabindex="0"></div>
@@ -671,7 +671,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 9:55 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 10:50 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -948,22 +948,8 @@
   // ---- live portfolio pie chart ----
   // Current stock holdings as a share of the invested book (these add up to 100). Update this array when the concentration changes —
   // the pie slices and legend percentages recompute automatically.
-  var portfolio=[
-    {ticker:'CRM',weight:34.79,color:'#7c5cff'},
-    {ticker:'DLO',weight:15.05,color:'#10ac84'},
-    {ticker:'JD',weight:13.17,color:'#e17055'},
-    {ticker:'MU',weight:13.17,color:'#74b9ff'},
-    {ticker:'SKHY',weight:13.17,color:'#55efc4'},
-    {ticker:'ON',weight:3.09,color:'#22d3ee'},
-    {ticker:'NVDA',weight:1.89,color:'#4b7bec'},
-    {ticker:'ADBE',weight:1.89,color:'#f78fb3'},
-    {ticker:'AVGO',weight:1.89,color:'#a55eea'},
-    {ticker:'GLP',weight:1.89,color:'#576574'}
-  ];
-  // Share of the whole book held in cash. Taken from the last cash figures in the research log
-  // (Jun 1, 2026: $687.11 theoretical cash pile against a $907.11 valuation = 75.75%), less the 15 points of the
-  // book deployed into the Nov 30, 2026 buys.
-  var cashPct=60.75;
+  var portfolio = [];   // the holdings now live in the database; members.js loads them for signed-in members
+  var cashPct = 0;
   var cashColor='#94a3b8';
   var pieView='book'; // 'book' = cash + stocks, 'stocks' = enlarged pie of the stocks only
   function fmtPct(w){return (+w.toFixed(3))+'%';}

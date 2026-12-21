@@ -530,7 +530,8 @@
   }
 
   function message(html){document.getElementById('stockBody').innerHTML='<div class="state">'+html+'</div>'}
-  function getJSON(url){return fetch(url,{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})}
+  // The figures are no longer in data files. members.js reads them from the database for a signed-in member.
+  function getJSON(url){return new Promise(function(res,rej){function go(){window.HSData.getJSON(url).then(res,rej)} if(window.HSData)go(); else document.addEventListener('hs-data-ready',go,{once:true});})}
 
   function load(){
     var t=(location.hash||'').replace(/^#/,'').toUpperCase();
@@ -544,7 +545,8 @@
         message(list.length?'<h3>Choose a holding</h3><p>'+list.map(function(s){return '<a class="pill" href="stock.html#'+esc(s.t)+'">'+esc(s.name||s.t)+' ('+esc(s.t)+')</a>'}).join(' ')+'</p>':'<h3>No holding selected</h3><p>Open this page from a stock name on the <a href="portfolio.html">portfolio</a>.</p>');
         return;
       }
-      getJSON('data/stocks/'+t+'.json').then(function(d){render(d,idx)}).catch(function(){
+      getJSON('data/stocks/'+t+'.json').then(function(d){render(d,idx)}).catch(function(e){
+        if(e&&e.message==='signin') return;
         var held=list.some(function(s){return s.t===t});
         message('<h3>'+esc(t)+': no summary yet</h3><p>'+(held||!list.length?'Summaries are built automatically once a day for every open position. A newly added stock appears after the next update.':'This stock is not one of the current holdings, so it has no summary page.')+'</p><p><a class="pill" href="https://www.gurufocus.com/stock/'+encodeURIComponent(t)+'/summary" target="_blank" rel="noopener">View '+esc(t)+' on GuruFocus &#8599;</a></p>');
       });
@@ -595,5 +597,6 @@
 </script>
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
+<script src="members.js"></script>
 </body>
 </html>

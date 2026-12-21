@@ -224,9 +224,9 @@
     var count = document.getElementById('hsCount');
     drawFoot(foot, isOpen);
     if (isOpen) {
-      if (holdings && holdings.length) {
+      if (holdings && holdings.length && auth.signedIn) {
         box.innerHTML = holdings.map(function (s) {
-          return '<a href="stock.html#' + esc(s.t) + '" data-stock="' + esc(s.t) + '" title="' + esc(tidy(s.name) || s.t) + '"><b>' + esc(s.t) + '</b>' + esc(tidy(s.name)) + '</a>';
+          return '<a href="stock.html#' + esc(s.t) + '" data-stock="' + esc(s.t) + '" title="' + esc(s.name || s.t) + '"><b>' + esc(s.t) + '</b>' + esc(s.name || '') + '</a>';
         }).join('');
         count.textContent = holdings.length;
         count.hidden = false;
@@ -242,13 +242,11 @@
     spy();
   }
   function loadHoldings() {
-    if (holdings || !window.fetch) return;
-    fetch('data/stocks/index.json', { cache: 'no-cache' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (d && d.stocks && d.stocks.length) { holdings = d.stocks; drawMembers(); }
-      })
-      .catch(function () {});
+    // the list comes from the database (members.js), for a signed-in member
+    if (holdings || !window.HSData || !auth.signedIn) return;
+    window.HSData.holdings().then(function (list) {
+      if (list && list.length) { holdings = list; drawMembers(); }
+    }).catch(function () {});
   }
   function check() {
     var now = unlocked();
@@ -271,6 +269,7 @@
       var su = side.querySelector('a[data-sec="signup"]');
       if (su) { su.setAttribute('href', 'signup.html'); su.removeAttribute('data-sec'); su.setAttribute('data-page', 'signup.html'); }
     }
+    if (!auth.signedIn) holdings = null;
     wasUnlocked = unlocked();
     drawMembers();
     if (wasUnlocked) loadHoldings();

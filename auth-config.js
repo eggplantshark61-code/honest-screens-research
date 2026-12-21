@@ -7,5 +7,5 @@ window.HS_AUTH = {
   url: 'https://ozbizrdsqnflozzcnxwz.supabase.co',   // Supabase project URL (public)
   key: 'sb_publishable_ocWWUf4vhrdUUGXZbvntfA_SIvVasfk',   // Supabase publishable key (public)
   turnstile: '0x4AAAAAAG5y1rxxv3IfFBK4',   // Cloudflare Turnstile site key (public)
-  sharedPassword: true   // true keeps the old shared password working during the changeover
+  sharedPassword: false  // the members' content now comes from the database, so the old shared password opens nothing
 };

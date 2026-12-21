@@ -193,7 +193,7 @@
     <div class="page-head">
       <div class="kicker">Admin</div>
       <h1>Admin</h1>
-      <p>Approve sign-ups and set each member's plan and dates, post to the updates log, and see who has been signing in. Only your admin account can open this page.</p>
+      <p>Approve sign-ups, post to the updates log, keep the portfolio current, and see who has been signing in. Only your admin account can open this page.</p>
     </div>
     <div class="msg" id="msg" role="alert"></div>
     <div id="adm" hidden>
@@ -201,6 +201,7 @@
       <div class="adm-tabs" role="tablist">
         <button class="adm-tab" type="button" role="tab" id="tabMembers" aria-selected="true">Members</button>
         <button class="adm-tab" type="button" role="tab" id="tabUpdates" aria-selected="false">Updates</button>
+        <button class="adm-tab" type="button" role="tab" id="tabPortfolio" aria-selected="false">Portfolio</button>
         <button class="adm-tab" type="button" role="tab" id="tabActivity" aria-selected="false">Activity</button>
         <button class="adm-tab" type="button" id="reload" style="margin-left:auto">Reload</button>
       </div>
@@ -240,6 +241,32 @@
         <div id="updList"></div>
         <button class="adm-tab" type="button" id="updMore" hidden>Show all entries</button>
       </div>
+      <div id="portfolioTab" hidden>
+        <div class="msg" id="pfMsg" role="alert"></div>
+        <div class="post-form">
+          <h3>Update prices</h3>
+          <div class="pf-prices" id="pfPrices"></div>
+          <div class="post-actions" style="margin-top:14px">
+            <div class="fld" style="margin:0"><label for="pfAsOf">Prices as of</label><input class="inp" id="pfAsOf" type="date" style="max-width:190px"></div>
+            <button class="btn btn-p" type="button" id="pfSavePrices">Save prices</button>
+            <span class="post-hint">Recent price and Return update for members straight away.</span>
+          </div>
+        </div>
+        <div class="post-form">
+          <h3>Book figures</h3>
+          <div class="pf-grid">
+            <div class="fld"><label for="pfCash">Cash, % of the book</label><input class="inp" id="pfCash" type="number" step="0.01" min="0" max="100"></div>
+            <div class="fld"><label for="pfGain">Total tracked gain, %</label><input class="inp" id="pfGain" type="number" step="0.01"></div>
+            <div class="fld pf-wide"><span class="lbl">Book check</span><div class="pf-total" id="pfTotal"></div></div>
+          </div>
+          <div class="fld"><label for="pfNote">Note shown above the holdings chart on the home page</label><textarea class="inp" id="pfNote" maxlength="2000" style="min-height:110px"></textarea></div>
+          <div class="post-actions"><button class="btn btn-p" type="button" id="pfSaveBook">Save book figures</button></div>
+        </div>
+        <div class="group-head"><h3>Open positions</h3><span id="pfCount"></span></div>
+        <div id="pfList"></div>
+        <div class="post-form" id="pfAdd"><h3>Add a position</h3><div id="pfAddForm"></div>
+          <div class="post-actions"><button class="btn btn-p" type="button" id="pfAddGo">Add position</button><span class="post-hint">Its summary page fills in after the next morning update.</span></div></div>
+      </div>
       <div id="activity" hidden></div>
     </div>
   </div>
@@ -247,13 +274,14 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 9:55 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 10:50 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
 <script src="supabase.js"></script>
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
+<script src="members.js"></script>
 <script>
   document.getElementById('yr').textContent=new Date().getFullYear();
 
@@ -403,8 +431,8 @@
       drawTiles(); drawMembers(); drawActivity(); $('adm').hidden=false;
       if(!editing) resetForm();
       HS.client.rpc('discord_status').then(function(r){ channels=(r&&!r.error&&r.data)||[]; drawChannels(); },function(){ drawChannels(); });
-      loadUpdates();
-      if(location.hash==='#updates') tab('updates'); else if(location.hash==='#activity') tab('activity');
+      loadUpdates(); loadPortfolio();
+      if(location.hash==='#updates') tab('updates'); else if(location.hash==='#activity') tab('activity'); else if(location.hash==='#portfolio') tab('portfolio');
     }).catch(function(err){ show($('msg'),'err','The member list could not be loaded. '+HS.explain(err)); });
   }
   // ---------------- updates log ----------------
@@ -501,8 +529,111 @@
     }).catch(function(err){ show($('postMsg'),'err',HS.explain(err)); }).then(function(){ posting=false; $('postGo').disabled=false; });
   });
 
+  // ---------------- portfolio ----------------
+  var pf={settings:null,open:[]};
+  var PF_FIELDS=[['ticker','Ticker','text'],['name','Name','text'],['group_name','Group','text'],['group_note','Group note','text'],
+    ['opened_on','Open date','date'],['open_price','Open price','number'],['last_price','Recent price','number'],['weight','Weight, % of book','number'],
+    ['color','Chart colour','color'],['report_id','Report id (optional)','text'],['sort','Order','number'],['notes','Notes','text']];
+  function num(v){var n=parseFloat(v);return isFinite(n)?n:null;}
+  function pfForm(box,values,lockTicker){
+    box.textContent=''; var grid=el('div','pf-grid'), inputs={};
+    PF_FIELDS.forEach(function(f){
+      var w=el('div','fld'+(f[0]==='notes'?' pf-wide':'')), l=el('label','',f[1]), i=el('input','inp'); i.type=f[2];
+      i.id='pf'+Math.random().toString(36).slice(2); l.htmlFor=i.id;
+      if(f[2]==='number'){ i.step=f[0]==='sort'?'1':'0.0001'; if(f[0]!=='sort') i.min='0'; }
+      var v=values[f[0]]; i.value=(v===null||v===undefined)?'':(f[2]==='number'?String(+v):String(v));
+      if(f[0]==='ticker'&&lockTicker){ i.readOnly=true; i.style.background='var(--soft)'; }
+      if(f[0]==='ticker') i.addEventListener('input',function(){ i.value=i.value.toUpperCase(); });
+      w.appendChild(l); w.appendChild(i); grid.appendChild(w); inputs[f[0]]=i;
+    });
+    box.appendChild(grid);
+    return function read(){
+      var r={ticker:inputs.ticker.value.trim().toUpperCase(),name:inputs.name.value.trim(),group_name:inputs.group_name.value.trim(),group_note:inputs.group_note.value.trim(),
+        opened_on:inputs.opened_on.value,open_price:num(inputs.open_price.value),last_price:num(inputs.last_price.value),weight:num(inputs.weight.value),
+        color:inputs.color.value,report_id:inputs.report_id.value.trim().toLowerCase()||null,sort:Math.round(num(inputs.sort.value)||0),notes:inputs.notes.value.trim()};
+      if(!/^[A-Z][A-Z.\-]{0,7}$/.test(r.ticker)) return {bad:'The ticker should be 1 to 8 capital letters.'};
+      if(!r.name) return {bad:'Give the position a name.'};
+      if(!r.group_name) return {bad:'Give it a group, such as New buys.'};
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(r.opened_on)) return {bad:'Pick the open date.'};
+      if(!(r.open_price>0)||!(r.last_price>0)) return {bad:'Both prices have to be above zero.'};
+      if(r.weight===null||r.weight<0||r.weight>100) return {bad:'The weight has to be between 0 and 100.'};
+      if(r.report_id&&!/^[a-z0-9_\-]{1,40}$/.test(r.report_id)) return {bad:'The report id can only use lowercase letters, numbers, - and _.'};
+      return {row:r};
+    };
+  }
+  function pfDone(text){ if(window.HSData) window.HSData.clear(); return loadPortfolio().then(function(){ show($('pfMsg'),'ok',text); $('pfMsg').scrollIntoView({block:'nearest'}); }); }
+  function pfFail(err){ show($('pfMsg'),'err',/positions_one_open_per_ticker|duplicate key/.test((err&&err.message)||'')?'That stock is already an open position.':HS.explain(err)); $('pfMsg').scrollIntoView({block:'nearest'}); }
+  function drawPortfolio(){
+    var s=pf.settings||{};
+    $('pfAsOf').value=s.as_of||HS.today(); $('pfCash').value=s.cash_pct!=null?String(+s.cash_pct):''; $('pfGain').value=s.total_gain!=null?String(+s.total_gain):''; $('pfNote').value=s.holdings_note||'';
+    var prices=$('pfPrices'); prices.textContent='';
+    pf.open.forEach(function(r){ var w=el('label','pf-price'), b=el('b','',r.ticker), i=el('input','inp'); i.type='number'; i.step='0.0001'; i.min='0'; i.value=String(+r.last_price); i.setAttribute('data-id',r.id); i.setAttribute('data-was',String(+r.last_price)); w.appendChild(b); w.appendChild(i); prices.appendChild(w); });
+    bookCheck();
+    $('pfCount').textContent=pf.open.length+(pf.open.length===1?' position':' positions');
+    var list=$('pfList'); list.textContent='';
+    pf.open.forEach(function(r){
+      var card=el('div','mem'), top=el('div','mem-top'), who=el('div'); who.appendChild(el('h3','',r.name+' ('+r.ticker+')')); who.appendChild(el('p','',r.group_name+' \u00b7 '+(+r.weight).toFixed(2)+'% of the book \u00b7 opened '+HS.fmtDate(r.opened_on)));
+      top.appendChild(who); var ret=(r.last_price/r.open_price-1)*100; top.appendChild(el('span','badge '+(ret>=0?'active':'expired'),(ret>=0?'+':'')+ret.toFixed(2)+'%')); card.appendChild(top);
+      var details=el('details','pf-edit'); details.appendChild(el('summary','','Edit or close'));
+      var formBox=el('div'); details.appendChild(formBox); var read=pfForm(formBox,r,true);
+      var actions=el('div','mem-actions');
+      function btn(text,cls,fn){ var b=el('button','btn '+cls,text); b.type='button'; b.addEventListener('click',fn); actions.appendChild(b); return b; }
+      btn('Save changes','btn-p',function(){ var x=read(); if(x.bad){ pfFail({message:x.bad}); return; } delete x.row.ticker;
+        HS.client.from('positions').update(x.row).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return pfDone('Saved '+r.ticker+'.'); }).catch(pfFail); });
+      var closeBox=el('span','pf-close'); closeBox.hidden=true;
+      var cd=el('input','inp'); cd.type='date'; cd.value=HS.today(); cd.setAttribute('aria-label','Close date');
+      var cp=el('input','inp'); cp.type='number'; cp.step='0.0001'; cp.min='0'; cp.placeholder='Close price'; cp.value=String(+r.last_price); cp.setAttribute('aria-label','Close price');
+      var cgo=el('button','btn btn-d','Confirm close'); cgo.type='button';
+      cgo.addEventListener('click',function(){ var price=num(cp.value); if(!/^\d{4}-\d{2}-\d{2}$/.test(cd.value)||!(price>0)){ pfFail({message:'Closing needs a date and a price above zero.'}); return; }
+        HS.client.from('positions').update({status:'closed',closed_on:cd.value,close_price:price,weight:0}).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'};
+          return pfDone('Closed '+r.ticker+'. It now shows under closed positions. Remember to move its weight into cash or other positions.'); }).catch(pfFail); });
+      closeBox.appendChild(cd); closeBox.appendChild(cp); closeBox.appendChild(cgo);
+      btn('Close position\u2026','btn-s',function(){ closeBox.hidden=!closeBox.hidden; });
+      var del=btn('Delete','btn-d',function(){ if(del.getAttribute('data-armed')!=='1'){ del.setAttribute('data-armed','1'); del.textContent='Click again to delete for good'; setTimeout(function(){ del.removeAttribute('data-armed'); del.textContent='Delete'; },4000); return; }
+        HS.client.from('positions').delete().eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; return pfDone('Deleted '+r.ticker+'. Use this only for a mistake; a real exit should be closed instead.'); }).catch(pfFail); });
+      actions.appendChild(closeBox); details.appendChild(actions); card.appendChild(details); list.appendChild(card);
+    });
+    if(!pf.open.length) list.appendChild(el('p','empty','There are no open positions.'));
+  }
+  var readAdd=null;
+  function bookCheck(){
+    var inv=pf.open.reduce(function(a,r){return a+(+r.weight);},0), cash=num($('pfCash').value)||0, tot=inv+cash, box=$('pfTotal');
+    box.textContent='Positions '+inv.toFixed(2)+'% + cash '+cash.toFixed(2)+'% = '+tot.toFixed(2)+'%'+(Math.abs(tot-100)>0.05?'. This should come to 100%.':'');
+    box.className='pf-total'+(Math.abs(tot-100)>0.05?' off':'');
+  }
+  $('pfCash').addEventListener('input',bookCheck);
+  function loadPortfolio(){
+    return Promise.all([HS.client.from('positions').select('*').eq('status','open').order('sort',{ascending:true}).order('id',{ascending:true}), HS.client.from('portfolio_settings').select('*').limit(1)]).then(function(res){
+      if(res[0].error) throw res[0].error; if(res[1].error) throw res[1].error;
+      pf.open=res[0].data||[]; pf.settings=(res[1].data||[])[0]||null; drawPortfolio();
+      var last=pf.open[pf.open.length-1];
+      readAdd=pfForm($('pfAddForm'),{ticker:'',name:'',group_name:last?last.group_name:'New buys',group_note:'',opened_on:HS.today(),open_price:'',last_price:'',weight:'',color:'#4b7bec',report_id:'',sort:last?(+last.sort+10):10,notes:''},false);
+    }).catch(function(err){ show($('pfMsg'),'err','The portfolio could not be loaded. '+HS.explain(err)); });
+  }
+  $('pfSavePrices').addEventListener('click',function(){
+    var inputs=Array.prototype.slice.call($('pfPrices').querySelectorAll('input')), changed=[], bad=false;
+    inputs.forEach(function(i){ var v=num(i.value); if(!(v>0)) bad=true; else if(String(v)!==i.getAttribute('data-was')) changed.push({id:+i.getAttribute('data-id'),price:v}); });
+    if(bad){ pfFail({message:'Every price has to be above zero.'}); return; }
+    var asOf=$('pfAsOf').value; if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf)){ pfFail({message:'Pick the date the prices are from.'}); return; }
+    $('pfSavePrices').disabled=true;
+    var chain=Promise.resolve();
+    changed.forEach(function(c){ chain=chain.then(function(){ return HS.client.from('positions').update({last_price:c.price}).eq('id',c.id).select('id').then(function(res){ if(res.error) throw res.error; }); }); });
+    chain.then(function(){ return HS.client.from('portfolio_settings').update({as_of:asOf}).eq('id',true).select('id').then(function(res){ if(res.error) throw res.error; }); })
+      .then(function(){ return pfDone('Saved '+changed.length+(changed.length===1?' price':' prices')+', as of '+HS.fmtDate(asOf)+'.'); }).catch(pfFail).then(function(){ $('pfSavePrices').disabled=false; });
+  });
+  $('pfSaveBook').addEventListener('click',function(){
+    var cash=num($('pfCash').value), gain=num($('pfGain').value);
+    if(cash===null||cash<0||cash>100||gain===null){ pfFail({message:'Enter the cash share (0 to 100) and the total tracked gain.'}); return; }
+    HS.client.from('portfolio_settings').update({cash_pct:cash,total_gain:gain,holdings_note:$('pfNote').value.trim()}).eq('id',true).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return pfDone('Saved the book figures.'); }).catch(pfFail);
+  });
+  $('pfAddGo').addEventListener('click',function(){
+    var x=readAdd(); if(x.bad){ pfFail({message:x.bad}); return; }
+    HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return pfDone('Added '+x.row.ticker+'. Check that the weights and cash still come to 100%.'); }).catch(pfFail);
+  });
+
   function tab(which){
-    $('members').hidden=which!=='members'; $('activity').hidden=which!=='activity'; $('updatesTab').hidden=which!=='updates';
+    $('members').hidden=which!=='members'; $('activity').hidden=which!=='activity'; $('updatesTab').hidden=which!=='updates'; $('portfolioTab').hidden=which!=='portfolio';
+    $('tabPortfolio').setAttribute('aria-selected',which==='portfolio'?'true':'false');
     $('tabMembers').setAttribute('aria-selected',which==='members'?'true':'false');
     $('tabUpdates').setAttribute('aria-selected',which==='updates'?'true':'false');
     $('tabActivity').setAttribute('aria-selected',which==='activity'?'true':'false');
@@ -511,6 +642,7 @@
   $('tabMembers').addEventListener('click',function(){ tab('members'); });
   $('tabUpdates').addEventListener('click',function(){ tab('updates'); });
   $('tabActivity').addEventListener('click',function(){ tab('activity'); });
+  $('tabPortfolio').addEventListener('click',function(){ tab('portfolio'); });
   $('reload').addEventListener('click',function(){ load(); });
   HS.ready.then(function(){
     if(!HS.configured){ show($('msg'),'info','Sign-in is not switched on yet.'); return; }
