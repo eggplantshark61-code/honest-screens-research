@@ -314,6 +314,7 @@ import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { prepareReports } from './build-research.mjs';
+import { updateInsiders } from './build-insiders.mjs';
 
 // Listed share = this many ordinary shares, for foreign companies that report in US dollars.
 // Leave a foreign ticker out and its price-based ratios are simply not shown.
@@ -413,6 +414,9 @@ async function main() {
     // research reports that are waiting: gather their figures and filings, then hand them to the writer
     try { await prepareReports({ db, get, getText, cikOf, built, raw, buildStock, series, TAGS }); }
     catch (e) { console.error('Research step skipped: ' + e.message); }
+    // insider buys and sells, from Form 4 filings
+    try { await updateInsiders({ db, getText, raw }); }
+    catch (e) { console.error('Insider step skipped: ' + e.message); }
     return;   // the database was just used, so no separate ping is needed
   }
   const held = new Set(rows.map((r) => r.t + '.json'));
