@@ -313,6 +313,7 @@ export function buildStock(meta, facts, subs) {
 import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { prepareReports } from './build-research.mjs';
 
 // Listed share = this many ordinary shares, for foreign companies that report in US dollars.
 // Leave a foreign ticker out and its price-based ratios are simply not shown.
@@ -337,6 +338,16 @@ async function main() {
   const contact = (process.env.SEC_CONTACT || '').trim();
   if (!/@/.test(contact)) throw new Error('Set SEC_CONTACT to a contact email. The SEC asks automated visitors to identify themselves.');
   const headers = { 'User-Agent': 'HonestScreens daily holdings summary (' + contact + ')', 'Accept-Encoding': 'gzip, deflate' };
+  const getText = async (url) => {
+    for (let i = 0; i < 3; i++) {
+      const r = await fetch(url, { headers });
+      if (r.ok) return r.text();
+      if (r.status === 404) return '';
+      await new Promise((res) => setTimeout(res, 1500 * (i + 1)));
+    }
+    throw new Error('SEC request failed: ' + url);
+  };
+  const built = {}, raw = {};   // what this run worked out, kept for the research step
   const get = async (url) => {
     for (let i = 0; i < 4; i++) {
       const r = await fetch(url, { headers });
@@ -380,11 +391,13 @@ async function main() {
         const subs = await get('https://data.sec.gov/submissions/CIK' + id + '.json');
         const facts = (await get('https://data.sec.gov/api/xbrl/companyfacts/CIK' + id + '.json')) || { facts: {} };
         data = buildStock(meta, facts, subs);
+        raw[row.t] = { facts, subs };
       }
     } catch (e) {
       // keep yesterday's file for this stock rather than publishing a broken one
       console.error(row.t + ': ' + e.message); index.stocks.push({ t: row.t, name: row.n, ok: false }); continue;
     }
+    built[row.t] = data;
     if (db) await db.saveSummary(row.t, data, !data.noData);
     else await writeFile(path.join(dir, row.t + '.json'), JSON.stringify(data) + '\n');
     index.stocks.push({ t: row.t, name: data.name, ok: !data.noData });
@@ -397,6 +410,9 @@ async function main() {
     const old = await readdir(dir).catch(() => []);
     for (const f of old) if (f.endsWith('.json')) await unlink(path.join(dir, f));
     if (old.length) console.log('Removed ' + old.filter((f) => f.endsWith('.json')).length + ' old data files from data/stocks.');
+    // research reports that are waiting: gather their figures and filings, then hand them to the writer
+    try { await prepareReports({ db, get, getText, cikOf, built, raw, buildStock, series, TAGS }); }
+    catch (e) { console.error('Research step skipped: ' + e.message); }
     return;   // the database was just used, so no separate ping is needed
   }
   const held = new Set(rows.map((r) => r.t + '.json'));
@@ -416,6 +432,7 @@ export function database(url, secret, fetchFn = fetch) {
   };
   const short = (iso) => { const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; const p = String(iso).slice(0, 10).split('-'); return M[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; };
   return {
+    call,
     async positions() {
       const pos = await call('GET', 'positions?status=eq.open&select=ticker,name,group_name,opened_on,open_price,last_price,weight,report_id,notes&order=sort.asc,id.asc');
       const set = await call('GET', 'portfolio_settings?select=as_of&limit=1');
@@ -458,3 +475,4 @@ export async function pingDatabase(root, fetchFn = fetch) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => { console.error(e.message); process.exit(1); });
 }
+export { series, TAGS };
