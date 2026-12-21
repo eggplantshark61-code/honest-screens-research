@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Admin — Honest Screens</title>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="referrer" content="no-referrer" />
+<meta name="theme-color" content="#ffffff" />
+<link rel="icon" href="favicon.ico" sizes="any" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<style>
+  :root{
+    --bg:#0a0e1a; --bg2:#0f1424; --card:#141a2e; --line:#232b45;
+    --text:#e8ecf6; --muted:#98a2c0; --violet:#7c5cff; --cyan:#22d3ee;
+    --lime:#b6f34a; --gold:#ffcf5c; --red:#ff6b6b; --green:#41d693;
+    --grad:linear-gradient(120deg,#7c5cff 0%,#22d3ee 55%,#b6f34a 100%);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1140px;margin:0 auto;padding:0 24px}
+  .grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+  /* NAV (same as the home page) */
+  nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);
+    background:rgba(10,14,26,.72);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:66px}
+  .brand{font-weight:800;font-size:1.15rem;letter-spacing:.3px;white-space:nowrap}
+  .brand span{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--grad);margin-right:9px;transform:translateY(1px)}
+  .navlinks{display:flex;gap:22px;font-weight:600;font-size:.95rem}
+  .navlinks a{color:var(--muted);transition:color .2s;white-space:nowrap}
+  .navlinks a:hover{color:var(--text)}
+  .navlinks a.active{color:var(--text);box-shadow:0 2px 0 var(--cyan)}
+  .menu-btn{display:none;background:none;border:0;color:var(--text);font-size:1.6rem;cursor:pointer}
+
+  /* PAGE HEADER */
+  header{position:relative;padding:74px 0 40px;overflow:hidden}
+  .blob{position:absolute;border-radius:50%;filter:blur(90px);z-index:0}
+  .b1{width:460px;height:460px;background:#7c5cff;top:-260px;right:-120px;opacity:.42}
+  .b2{width:340px;height:340px;background:#22d3ee;top:-220px;left:-140px;opacity:.22}
+  header .wrap{position:relative;z-index:1}
+  .kicker{color:var(--cyan);font-weight:700;letter-spacing:2px;text-transform:uppercase;font-size:.78rem}
+  h1{font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.05;font-weight:800;margin:12px 0 14px;letter-spacing:-1.2px}
+  .lead{font-size:clamp(1rem,1.8vw,1.15rem);color:var(--muted);max-width:660px}
+  .asof{display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:6px 14px;border:1px solid var(--line);
+    border-radius:999px;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.02)}
+  .asof b{color:var(--text);font-weight:600}
+
+  section{padding:26px 0 56px;position:relative}
+  h2{font-size:clamp(1.6rem,3.4vw,2.2rem);font-weight:800;letter-spacing:-.8px;margin:8px 0 10px}
+  .sec-sub{color:var(--muted);max-width:660px;margin-bottom:26px}
+  .btn{padding:14px 28px;border-radius:12px;font-weight:700;font-size:1rem;cursor:pointer;border:0;transition:transform .15s,box-shadow .2s;display:inline-block}
+  .btn-p{background:var(--grad);color:#08101f;box-shadow:0 10px 30px -8px rgba(124,92,255,.6)}
+  .btn-p:hover{transform:translateY(-2px)}
+
+  /* SUMMARY TILES */
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:44px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+  .tile h3{font-size:1.75rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  .tile p{font-size:.84rem;color:var(--muted);margin-top:6px}
+
+  /* PORTFOLIO TABLES */
+  .group{margin-bottom:40px}
+  .group-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  .group-head h3{font-size:1.3rem;font-weight:800;letter-spacing:-.3px}
+  .group-head span{color:var(--muted);font-size:.86rem}
+  .tcard{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  table.pt{width:100%;border-collapse:collapse;font-size:.93rem;table-layout:fixed}
+  /* fixed column widths so the columns line up from one table to the next */
+  .pt.open th:nth-child(1){width:25%}.pt.open th:nth-child(2){width:13%}.pt.open th:nth-child(3){width:11%}.pt.open th:nth-child(4){width:12%}
+  .pt.open th:nth-child(5){width:9%}.pt.open th:nth-child(6){width:10%}.pt.open th:nth-child(7){width:20%}
+  .pt.closed th:nth-child(1){width:30%}.pt.closed th:nth-child(2),.pt.closed th:nth-child(4){width:15%}
+  .pt.closed th:nth-child(3),.pt.closed th:nth-child(5){width:14%}.pt.closed th:nth-child(6){width:12%}
+  .pt th,.pt td{text-align:left;padding:15px 18px;border-bottom:1px solid var(--line);vertical-align:top}
+  .pt th{color:var(--muted);font-size:.74rem;letter-spacing:1px;text-transform:uppercase;font-weight:700;
+    background:rgba(255,255,255,.02);white-space:nowrap}
+  .pt tbody tr:last-child td{border-bottom:0}
+  .pt tbody tr{transition:background .15s}
+  .pt tbody tr:hover{background:rgba(124,92,255,.06)}
+  .pt td.num,.pt th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pt td.inv{font-weight:700}
+  .pt td.inv a{color:#9fdcff;text-decoration:underline;text-decoration-color:rgba(34,211,238,.45);text-underline-offset:3px}
+  .pt td.inv a:hover{color:#fff;text-decoration-color:var(--cyan)}
+  .pt td.inv .tk{color:var(--muted);font-weight:600}
+  .pt td.notes{color:var(--muted);font-size:.88rem}
+  .up{color:var(--green);font-weight:700}
+  .dn{color:var(--red);font-weight:700}
+  .flat{color:var(--muted);font-weight:700}
+
+  .cash-row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+    background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 22px;margin-bottom:18px}
+  .cash-row .c-l{display:flex;align-items:center;gap:14px}
+  .cash-dot{width:14px;height:14px;border-radius:4px;background:#c8d6e5;flex:none}
+  .cash-row b{font-size:1.05rem}
+  .cash-row small{display:block;color:var(--muted);font-size:.84rem}
+  .cash-row .c-r{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .bar{height:10px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);overflow:hidden;display:flex;margin:0 0 14px}
+  .bar i{display:block;height:100%}
+  .foot-note{font-size:.82rem;color:var(--muted);border-left:3px solid var(--gold);padding:6px 0 6px 14px;margin-top:8px;max-width:820px}
+
+  /* CLOSED */
+  .closed-stats{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:22px;color:var(--muted);font-size:.92rem}
+  .closed-stats b{color:var(--text);font-size:1.15rem;font-variant-numeric:tabular-nums;margin-right:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{display:inline-flex;align-items:baseline;gap:8px;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;font-size:.86rem;font-variant-numeric:tabular-nums}
+  .chip b{font-weight:700}
+  .chip em{font-style:normal;color:var(--muted);font-size:.76rem}
+
+  /* DISCLOSURE + FOOTER */
+  .disc{background:linear-gradient(160deg,#1a1327,#0e1424);border:1px solid #3a2b52;border-radius:20px;padding:30px 34px}
+  .disc h4{color:var(--gold);font-size:1.05rem;margin-bottom:10px}
+  .disc p{color:#c7b8d8;font-size:.9rem}
+  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:.85rem;text-align:center}
+  .last-updated{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.02)}
+  .lu-dot{width:7px;height:7px;border-radius:50%;background:#3ddc84;animation:lu-pulse 2s infinite}
+  @keyframes lu-pulse{0%{box-shadow:0 0 0 0 rgba(61,220,132,.55)}70%{box-shadow:0 0 0 8px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
+
+  /* LOCK (same gate as the home page) */
+  .lock-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:44px 34px;max-width:420px;margin:10px auto 40px;text-align:center}
+  .lock-icon{width:52px;height:52px;border-radius:14px;background:var(--grad);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:1.5rem}
+  .lock-card h4{font-size:1.1rem;font-weight:800;margin-bottom:8px}
+  .lock-card p{color:var(--muted);font-size:.86rem;margin-bottom:22px}
+  .lock-form{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .lock-input{flex:1;min-width:180px;background:var(--bg2);border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:10px;font-size:.95rem;font-family:inherit}
+  .lock-input:focus{outline:none;border-color:var(--cyan)}
+  .lock-err{color:var(--red);font-size:.82rem;margin-top:14px;display:none}
+  .lock-err.show{display:block}
+
+  @media(max-width:1180px){
+    .navlinks{display:none;position:absolute;top:66px;left:0;right:0;flex-direction:column;background:var(--bg2);padding:20px 24px;border-bottom:1px solid var(--line);gap:18px}
+    .navlinks.show{display:flex}
+    .navlinks a.active{box-shadow:none;color:var(--cyan)}
+    .menu-btn{display:block}
+  }
+  @media(max-width:900px){
+    .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .tile{padding:16px}
+    .tile h3{font-size:1.5rem}
+  }
+  @media(max-width:760px){
+    header{padding:52px 0 28px}
+    .disc{padding:24px 20px}
+  }
+  @media(max-width:1040px){
+    /* each table row becomes a stacked card */
+    .pt thead{display:none}
+    .pt,.pt tbody,.pt tr,.pt td{display:block;width:100%}
+    .pt tr{padding:14px 16px;border-bottom:1px solid var(--line)}
+    .pt tbody tr:last-child{border-bottom:0}
+    .pt td{display:flex;justify-content:space-between;gap:16px;padding:4px 0;border:0;text-align:right}
+    .pt td::before{content:attr(data-label);color:var(--muted);font-size:.8rem;text-align:left;flex:none}
+    .pt td.inv{display:block;text-align:left;font-size:1rem;margin-bottom:6px}
+    .pt td.inv::before{content:none}
+    .pt td.notes:empty{display:none}
+  }
+
+  .auth-sec{padding:64px 0 70px}
+  .page-head{margin-bottom:26px}
+  .page-head h1{font-size:clamp(1.9rem,4vw,2.6rem);margin:8px 0 8px}
+  .page-head p{color:var(--muted);max-width:640px}
+
+  /* research tab */
+  .rs-why{margin:8px 0 0;padding:10px 14px;border-radius:10px;background:#fdecec;color:#8a1c1c;font-size:.9rem}
+  .rs-checks{margin:12px 0 16px;padding:12px 16px;border-radius:10px;background:#fff6e0;border:1px solid #ecd9a6;color:#5c3b02;font-size:.88rem}
+  .rs-checks ul{margin:8px 0 0;padding-left:1.1em}.rs-checks li{margin-bottom:5px;line-height:1.45}
+  .rs-cover{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin:16px 0}
+  .rs-cover img,.rs-nocover{width:150px;height:200px;border-radius:10px;object-fit:cover;border:1px solid #cdd8ea;flex:none}
+  .rs-nocover{display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;font-size:.82rem;color:#5c6e99;background:#f1f4f9}
+  .rs-cover>div:last-child{flex:1;min-width:220px}.rs-prompt{font-size:.86rem;line-height:1.45;color:#212531;background:#f1f4f9;border-radius:8px;padding:8px 12px;margin:4px 0 0}
+  .rs-label{display:block;margin:18px 0 8px}
+  .rb{border:1px solid #cdd8ea;border-radius:10px;margin-bottom:8px;background:#fff}
+  .rb-head{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#f1f4f9;border-radius:10px 10px 0 0;font-size:.8rem;color:#4a5777}
+  .rb-head b{margin-right:auto;font-weight:700}
+  .rb-ctl{font:inherit;font-size:.78rem;padding:3px 9px;border-radius:7px;border:1px solid #cdd8ea;background:#fff;color:#212531;cursor:pointer}
+  .rb-ctl:hover{background:#eaeef5}
+  .rb-body{padding:10px;display:grid;gap:8px}
+  .rb-body textarea.inp{min-height:0;line-height:1.5;resize:vertical}
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="index.html"><span></span>Honest Screens</a>
+    <div class="navlinks" id="nav">
+      <a href="index.html#stats-section">Stats</a>
+      <a href="portfolio.html">Portfolio</a>
+      <a href="index.html#research">Research</a>
+      <a href="index.html#about">About</a>
+      <a href="index.html#trusted-by">Trusted by</a>
+      <a href="index.html#updates">Updates</a>
+      <a href="index.html#method">Method</a>
+      <a href="index.html#learn">Learn</a>
+      <a href="index.html#community">Community</a>
+      <a href="index.html#contact">Contact</a>
+      <a href="index.html#signup">Sign Up</a>
+    </div>
+    <button class="menu-btn" aria-label="Menu" onclick="document.getElementById('nav').classList.toggle('show')">☰</button>
+  </div>
+</nav>
+<script src="menu.js"></script>
+
+<section class="auth-sec">
+  <div class="wrap">
+    <div class="page-head">
+      <div class="kicker">Admin</div>
+      <h1>Admin</h1>
+      <p>Approve sign-ups, post to the updates log, keep the portfolio current, and see who has been signing in. Only your admin account can open this page.</p>
+    </div>
+    <div class="msg" id="msg" role="alert"></div>
+    <div id="adm" hidden>
+      <div class="adm-tiles" id="tiles"></div>
+      <div class="adm-tabs" role="tablist">
+        <button class="adm-tab" type="button" role="tab" id="tabMembers" aria-selected="true">Members</button>
+        <button class="adm-tab" type="button" role="tab" id="tabUpdates" aria-selected="false">Updates</button>
+        <button class="adm-tab" type="button" role="tab" id="tabPortfolio" aria-selected="false">Portfolio</button>
+        <button class="adm-tab" type="button" role="tab" id="tabResearch" aria-selected="false">Research</button>
+        <button class="adm-tab" type="button" role="tab" id="tabActivity" aria-selected="false">Activity</button>
+        <button class="adm-tab" type="button" id="reload" style="margin-left:auto">Reload</button>
+      </div>
+      <div id="members"></div>
+      <div id="updatesTab" hidden>
+        <form class="post-form" id="postForm" novalidate>
+          <h3 id="postHead">Post an update</h3>
+          <div class="msg" id="postMsg" role="alert"></div>
+          <div class="post-grid">
+            <div class="fld"><label for="uDate">Date</label><input class="inp" id="uDate" type="date" required></div>
+            <div class="fld"><label for="uTag">Kind</label>
+              <select class="inp" id="uTag">
+                <option>Trade</option><option>Sell alert</option><option>Research report</option>
+                <option>Screen run</option><option>Site note</option><option>Update</option>
+              </select></div>
+            <div class="fld"><label for="uTitle">Headline</label><input class="inp" id="uTitle" type="text" maxlength="300" required></div>
+          </div>
+          <div class="fld" style="margin-top:14px"><label for="uBody">Details</label><textarea class="inp" id="uBody" maxlength="19000"></textarea><small>Plain text. Line breaks are kept.</small></div>
+          <div class="fld" id="annWrap"><label for="uAnn">Announce on Discord</label>
+            <select class="inp" id="uAnn" style="max-width:340px">
+              <option value="none">Do not announce</option>
+              <option value="buys">Buys channel</option>
+              <option value="sells">Sells channel</option>
+              <option value="buys_sells">Buys and sells channels</option>
+              <option value="reports">Reports channel</option>
+              <option value="position_changes">Position changes channel</option>
+              <option value="general">General channel</option>
+            </select>
+            <small id="annHint"></small></div>
+          <div class="post-actions">
+            <button class="btn btn-p" type="submit" id="postGo">Post update</button>
+            <button class="btn btn-s" type="button" id="postCancel" hidden>Cancel editing</button>
+            <span class="post-hint" id="postHint">Members see it straight away.</span>
+          </div>
+        </form>
+        <div class="group-head"><h3>In the log</h3><span id="updCount"></span></div>
+        <div id="updList"></div>
+        <button class="adm-tab" type="button" id="updMore" hidden>Show all entries</button>
+      </div>
+      <div id="portfolioTab" hidden>
+        <div class="msg" id="pfMsg" role="alert"></div>
+        <div class="post-form">
+          <h3>Update prices</h3>
+          <div class="pf-prices" id="pfPrices"></div>
+          <div class="post-actions" style="margin-top:14px">
+            <div class="fld" style="margin:0"><label for="pfAsOf">Prices as of</label><input class="inp" id="pfAsOf" type="date" style="max-width:190px"></div>
+            <button class="btn btn-p" type="button" id="pfSavePrices">Save prices</button>
+            <span class="post-hint">Recent price and Return update for members straight away.</span>
+          </div>
+        </div>
+        <div class="post-form">
+          <h3>Book figures</h3>
+          <div class="pf-grid">
+            <div class="fld"><label for="pfCash">Cash, % of the book</label><input class="inp" id="pfCash" type="number" step="0.01" min="0" max="100"></div>
+            <div class="fld"><label for="pfGain">Total tracked gain, %</label><input class="inp" id="pfGain" type="number" step="0.01"></div>
+            <div class="fld pf-wide"><span class="lbl">Book check</span><div class="pf-total" id="pfTotal"></div></div>
+          </div>
+          <div class="fld"><label for="pfNote">Note shown above the holdings chart on the home page</label><textarea class="inp" id="pfNote" maxlength="2000" style="min-height:110px"></textarea></div>
+          <div class="post-actions"><button class="btn btn-p" type="button" id="pfSaveBook">Save book figures</button></div>
+        </div>
+        <div class="group-head"><h3>Open positions</h3><span id="pfCount"></span></div>
+        <div id="pfList"></div>
+        <div class="post-form" id="pfAdd"><h3>Add a position</h3>
+          <p class="post-hint" style="margin:0 0 12px">The weight is a share of the whole book, stocks plus cash together. A new position is paid for out of cash, so cash goes down by the same amount.</p><div id="pfAddForm"></div>
+          <p style="margin:10px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddFromCash" checked> Take this weight out of cash</label> <span class="post-hint" id="pfAddHint"></span></p>
+          <p style="margin:6px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddResearch" checked> Start a research draft for this stock</label> <span class="post-hint">It appears under Research when it is written.</span></p>
+          <p style="margin:6px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddAnnounce" checked> Announce on Discord</label> <span class="post-hint">The post says only &ldquo;Position bought&rdquo;. The stock is never named.</span></p>
+          <div class="post-actions"><button class="btn btn-p" type="button" id="pfAddGo">Add position</button><span class="post-hint">Its summary page fills in after the next morning update.</span></div></div>
+      </div>
+      <div id="researchTab" hidden>
+        <div class="msg" id="rsMsg" role="alert"></div>
+        <div class="pf-total" id="rsWriter"></div>
+        <div class="post-form">
+          <h3>Start a report</h3>
+          <p class="post-hint" style="margin:0 0 12px">The stock has to be an open position, because the figures come from its holding summary. The draft is written for you and waits here; nothing is published until you say so.</p>
+          <div class="pf-grid">
+            <div class="fld"><label for="rsTicker">Ticker</label><input class="inp" id="rsTicker" type="text" maxlength="8" autocomplete="off" style="text-transform:uppercase"></div>
+            <div class="fld"><label for="rsPeers">Compare with (optional)</label><input class="inp" id="rsPeers" type="text" maxlength="60" placeholder="Up to five tickers, for example V, MA"></div>
+            <div class="fld"><label for="rsAudience">Who can read it</label><select class="inp" id="rsAudience"><option value="members">Members only</option><option value="public">Everyone (public)</option></select></div>
+            <div class="fld pf-wide"><label for="rsTheme">Theme or angle (optional)</label><input class="inp" id="rsTheme" type="text" maxlength="300" placeholder="One line, for example: the shift from cash to digital payments"></div>
+          </div>
+          <div class="fld"><label for="rsNotes">Notes for the writer (optional)</label><textarea class="inp" id="rsNotes" maxlength="3000" style="min-height:80px" placeholder="What you think is driving the numbers, or anything the report should cover"></textarea></div>
+          <div class="post-actions"><button class="btn btn-p" type="button" id="rsGo">Start the report</button><span class="post-hint">Leave "Compare with" empty to compare against your other holdings in the same industry.</span></div>
+        </div>
+        <div class="group-head"><h3>Reports</h3><span><span id="rsCount"></span> <button class="btn btn-s" type="button" id="rsRefresh" style="padding:6px 14px;font-size:.84rem;margin-left:10px">Refresh</button></span></div>
+        <div id="rsList"></div>
+      </div>
+      <div id="activity" hidden></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 21, 2026 · 12:35 AM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+  </div>
+</footer>
+
+<script src="supabase.js"></script>
+<script src="auth-config.js"></script>
+<script src="auth.js"></script>
+<script src="members.js"></script>
+<script>
+  document.getElementById('yr').textContent=new Date().getFullYear();
+
+  var HS=window.HSAuth;
+  function $(id){return document.getElementById(id);}
+  function show(el,kind,text){el.className='msg show '+kind;el.textContent=text;}
+  function hide(el){el.className='msg';el.textContent='';}
+  function busyBtn(b,on,label){b.disabled=on;if(label)b.textContent=label;}
+
+  var PLAN={'6mo':'6 months','1yr':'1 year'};
+  var rows=[], signins=[];
+  function pad(n){return ('0'+n).slice(-2);}
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+  // add whole months to a YYYY-MM-DD date, without time zones getting involved
+  function addMonths(iso,n){
+    var p=iso.split('-'), y=+p[0], m=+p[1]-1+n, d=+p[2];
+    y+=Math.floor(m/12); m=((m%12)+12)%12;
+    var last=new Date(y,m+1,0).getDate(); if(d>last) d=last;
+    return y+'-'+pad(m+1)+'-'+pad(d);
+  }
+  function planEnd(start,plan){ return !start?'':plan==='6mo'?addMonths(start,6):plan==='1yr'?addMonths(start,12):''; }
+  function when(ts){ if(!ts) return '\u2014'; var d=new Date(ts); return isNaN(d)?'\u2014':d.toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}); }
+  function state(r){
+    if(r.role==='admin') return {key:'admin',label:'Admin'};
+    if(r.status==='pending') return {key:'pending',label:'Waiting for approval'};
+    if(r.status==='removed') return {key:'removed',label:'Access removed'};
+    var t=HS.today();
+    if(!r.starts_on||!r.expires_on) return {key:'pending',label:'Dates not set'};
+    if(t<r.starts_on) return {key:'early',label:'Starts '+HS.fmtDate(r.starts_on)};
+    if(t>r.expires_on) return {key:'expired',label:'Ended '+HS.fmtDate(r.expires_on)};
+    return {key:'active',label:'Active until '+HS.fmtDate(r.expires_on)};
+  }
+  function daysLeft(r){ return Math.round((Date.parse(r.expires_on+'T00:00:00')-Date.parse(HS.today()+'T00:00:00'))/86400000); }
+
+  function drawTiles(){
+    var n={pending:0,active:0,soon:0,ended:0};
+    rows.forEach(function(r){ var s=state(r).key;
+      if(s==='pending') n.pending++; else if(s==='active'){ n.active++; if(daysLeft(r)<=30) n.soon++; } else if(s==='expired'||s==='removed') n.ended++; });
+    var box=$('tiles'); box.textContent='';
+    [[n.pending,'Waiting for approval'],[n.active,'Active members'],[n.soon,'Ending within 30 days'],[n.ended,'Ended or removed']].forEach(function(t){
+      var d=el('div','adm-tile'); d.appendChild(el('b','',String(t[0]))); d.appendChild(el('span','',t[1])); box.appendChild(d); });
+  }
+  function order(r){ var s=state(r).key; return s==='pending'?0:s==='active'?1:s==='early'?2:s==='expired'?3:s==='removed'?4:5; }
+
+  function memberCard(r){
+    var s=state(r), card=el('div','mem'+(s.key==='pending'?' pending':''));
+    var top=el('div','mem-top'), who=el('div');
+    who.appendChild(el('h3','',r.full_name||'(no name given)')); who.appendChild(el('p','',r.email));
+    top.appendChild(who); top.appendChild(el('span','badge '+s.key,s.label)); card.appendChild(top);
+    if(r.role==='admin'){
+      card.appendChild(el('p','empty','This is an admin account. It always has full access, and its role can only be changed in the database.'));
+      return card;
+    }
+    if(r.requested_plan||r.request_note){
+      var ask=el('div','mem-ask');
+      ask.appendChild(el('b','','Asked for: '+(r.requested_plan?PLAN[r.requested_plan]:'no plan chosen')));
+      if(r.request_note) ask.appendChild(document.createTextNode('\n'+r.request_note));
+      card.appendChild(ask);
+    }
+    var grid=el('div','mem-grid');
+    function field(label,input){ var f=el('div','fld'), l=el('label','',label); var id='f'+Math.random().toString(36).slice(2); input.id=id; l.htmlFor=id; f.appendChild(l); f.appendChild(input); grid.appendChild(f); return input; }
+    function select(opts,val){ var x=el('select','inp'); opts.forEach(function(o){ var op=el('option','',o[1]); op.value=o[0]; x.appendChild(op); }); x.value=val||''; return x; }
+    function dateInput(val){ var x=el('input','inp'); x.type='date'; x.value=val||''; return x; }
+    var fStatus=field('Status',select([['pending','Waiting'],['active','Active'],['removed','Removed']],r.status));
+    var fPlan=field('Plan',select([['','Not set'],['6mo','6 months'],['1yr','1 year']],r.plan));
+    var fStart=field('Start date',dateInput(r.starts_on));
+    var fEnd=field('End date',dateInput(r.expires_on));
+    card.appendChild(grid);
+    var noteF=el('div','fld'), noteL=el('label','','Your note (members never see this)'), note=el('input','inp'); note.type='text'; note.maxLength=500; note.value=r.admin_note||'';
+    note.id='n'+Math.random().toString(36).slice(2); noteL.htmlFor=note.id; noteF.appendChild(noteL); noteF.appendChild(note); noteF.style.marginBottom='14px'; card.appendChild(noteF);
+
+    // the end date follows the plan and the start date until you type your own
+    var auto=!r.expires_on||r.expires_on===planEnd(r.starts_on,r.plan);
+    function refill(){ if(auto){ fEnd.value=planEnd(fStart.value,fPlan.value); } }
+    fPlan.addEventListener('change',refill); fStart.addEventListener('change',refill);
+    fEnd.addEventListener('change',function(){ auto=!fEnd.value||fEnd.value===planEnd(fStart.value,fPlan.value); });
+
+    var actions=el('div','mem-actions'), status=el('span','');
+    function save(){
+      var p={status:fStatus.value,plan:fPlan.value||null,starts_on:fStart.value||null,expires_on:fEnd.value||null,admin_note:note.value.trim()};
+      if(p.status==='active'){
+        if(!p.plan||!p.starts_on||!p.expires_on){ status.className='failed'; status.textContent='An active member needs a plan, a start date and an end date.'; return; }
+      }
+      if(p.starts_on&&p.expires_on&&p.expires_on<p.starts_on){ status.className='failed'; status.textContent='The end date is before the start date.'; return; }
+      if(p.status==='active'&&!r.approved_at) p.approved_at=new Date().toISOString();
+      status.className=''; status.textContent='Saving\u2026';
+      Array.prototype.forEach.call(actions.querySelectorAll('button'),function(b){b.disabled=true;});
+      HS.client.from('profiles').update(p).eq('id',r.id).select().then(function(res){
+        if(res.error) throw res.error;
+        if(!res.data||!res.data.length) throw {message:'Nothing was saved. Your sign-in may have run out; reload the page.'};
+        var i=rows.indexOf(r); rows[i]=res.data[0];
+        drawTiles(); drawMembers('Saved '+(rows[i].full_name||rows[i].email)+'.');
+      }).catch(function(err){
+        status.className='failed'; status.textContent=HS.explain(err);
+        Array.prototype.forEach.call(actions.querySelectorAll('button'),function(b){b.disabled=false;});
+      });
+    }
+    function button(text,cls,fn){ var b=el('button','btn '+cls,text); b.type='button'; b.addEventListener('click',fn); actions.appendChild(b); return b; }
+    if(r.status==='pending'){
+      button('Approve','btn-p',function(){
+        fStatus.value='active';
+        if(!fPlan.value) fPlan.value=r.requested_plan||'1yr';
+        if(!fStart.value) fStart.value=HS.today();
+        if(!fEnd.value){ auto=true; refill(); }
+        save();
+      });
+    }
+    button('Save changes',r.status==='pending'?'btn-s':'btn-p',save);
+    if(r.status==='active') button('Remove access','btn-d',function(){ fStatus.value='removed'; save(); });
+    if(r.status==='removed') button('Restore','btn-s',function(){ fStatus.value='active'; save(); });
+    actions.appendChild(status);
+    actions.appendChild(el('span','mem-meta','Signed up '+when(r.created_at)+' \u00b7 last seen '+when(r.last_seen_at)));
+    card.appendChild(actions);
+    return card;
+  }
+  function drawMembers(note){
+    var box=$('members'); box.textContent='';
+    if(note){ var m=el('div','msg show ok',note); box.appendChild(m); setTimeout(function(){ if(m.parentNode) m.parentNode.removeChild(m); },4000); }
+    if(!rows.length){ box.appendChild(el('p','empty','No one has signed up yet.')); return; }
+    rows.slice().sort(function(a,b){ var d=order(a)-order(b); if(d) return d;
+      if(state(a).key==='active') return a.expires_on<b.expires_on?-1:1;
+      return a.created_at<b.created_at?1:-1; }).forEach(function(r){ box.appendChild(memberCard(r)); });
+  }
+  function drawActivity(){
+    var box=$('activity'); box.textContent='';
+    var count={}, last={};
+    signins.forEach(function(s){ count[s.user_id]=(count[s.user_id]||0)+1; if(!last[s.user_id]) last[s.user_id]=s.at; });
+    var wrap=el('div','tcard'), t=el('table','act'), head=el('tr');
+    ['Member','Last seen on the site','Last sign-in','Sign-ins'].forEach(function(h){ head.appendChild(el('th','',h)); });
+    t.appendChild(head);
+    rows.slice().sort(function(a,b){ return (b.last_seen_at||'')<(a.last_seen_at||'')?-1:1; }).forEach(function(r){
+      var tr=el('tr'), who=el('td'); who.appendChild(el('b','',r.full_name||r.email)); if(r.full_name){ who.appendChild(el('br')); who.appendChild(document.createTextNode(r.email)); }
+      tr.appendChild(who); tr.appendChild(el('td','',when(r.last_seen_at))); tr.appendChild(el('td','',when(last[r.id]))); tr.appendChild(el('td','',String(count[r.id]||0)));
+      t.appendChild(tr);
+    });
+    wrap.appendChild(t); box.appendChild(wrap);
+    box.appendChild(el('p','empty','Sign-ins are counted from the most recent '+signins.length+' on record. "Last seen" updates when a signed-in member opens a page.'));
+  }
+  function load(){
+    hide($('msg'));
+    return Promise.all([
+      HS.client.from('profiles').select('*').order('created_at',{ascending:false}),
+      HS.client.from('sign_ins').select('user_id,at').order('at',{ascending:false}).limit(500)
+    ]).then(function(res){
+      if(res[0].error) throw res[0].error;
+      rows=res[0].data||[]; signins=(res[1]&&res[1].data)||[];
+      drawTiles(); drawMembers(); drawActivity(); $('adm').hidden=false;
+      if(!editing) resetForm();
+      HS.client.rpc('discord_status').then(function(r){ channels=(r&&!r.error&&r.data)||[]; drawChannels(); },function(){ drawChannels(); });
+      loadUpdates(); loadPortfolio();
+      if(location.hash==='#updates') tab('updates'); else if(location.hash==='#activity') tab('activity'); else if(location.hash==='#portfolio') tab('portfolio'); else if(location.hash==='#research') tab('research');
+    }).catch(function(err){ show($('msg'),'err','The member list could not be loaded. '+HS.explain(err)); });
+  }
+  // ---------------- updates log ----------------
+  var ups=[], editing=null, showAll=false, annTouched=false, channels=[];
+  var CHANNEL={buys:'Buys',sells:'Sells',reports:'Reports',position_changes:'Position changes',general:'General'};
+  var ANN={none:'not announced',buys:'Buys',sells:'Sells',buys_sells:'Buys and sells',reports:'Reports',position_changes:'Position changes',general:'General'};
+  function guessAnnounce(){
+    var tag=$('uTag').value, t=$('uTitle').value;
+    if(tag==='Sell alert') return 'sells';
+    if(tag==='Research report') return 'reports';
+    if(tag==='Trade'){ var sell=/sold|trimmed|exit|sell|closed|covered/i.test(t), buy=/added|bought|buy|opened/i.test(t);
+      return sell&&!buy?'sells':buy&&!sell?'buys':'buys_sells'; }
+    return 'none';
+  }
+  function suggest(){ if(!annTouched&&!editing) $('uAnn').value=guessAnnounce(); }
+  $('uTag').addEventListener('change',suggest); $('uTitle').addEventListener('input',suggest);
+  $('uAnn').addEventListener('change',function(){ annTouched=true; });
+  function resetForm(){
+    editing=null; annTouched=false;
+    $('uDate').value=HS.today(); $('uTag').value='Trade'; $('uTitle').value=''; $('uBody').value=''; $('uAnn').value=guessAnnounce();
+    $('postHead').textContent='Post an update'; $('postGo').textContent='Post update'; $('postCancel').hidden=true; $('annWrap').hidden=false;
+    $('postHint').textContent='Members see it straight away.';
+  }
+  function drawChannels(){
+    var h=$('annHint'); h.textContent='';
+    if(!channels.length){ h.textContent='No Discord channel is connected yet, so nothing will be announced. Run discord-webhooks.sql in Supabase to connect them.'; return; }
+    h.appendChild(document.createTextNode('Connected: '));
+    Object.keys(CHANNEL).forEach(function(k){ h.appendChild(el('span','chan '+(channels.indexOf(k)>-1?'on':'off'),CHANNEL[k]+(channels.indexOf(k)>-1?'':' (not connected)'))); });    h.appendChild(el('span','ann-warn',' The headline is shown in the Discord post, and anyone in the server can read it, so leave the stock out of the headline if it should stay with members.'));
+  }
+  function drawUpdates(){
+    var box=$('updList'); box.textContent='';
+    $('updCount').textContent=ups.length+(ups.length===1?' entry':' entries');
+    var list=showAll?ups:ups.slice(0,15);
+    list.forEach(function(u){
+      var row=el('div','upd-row'+(editing&&editing.id===u.id?' editing':'')), left=el('div');
+      var h=el('h4'); h.appendChild(HS.safeHtml(u.title)); left.appendChild(h);
+      left.appendChild(el('p','',HS.fmtDate(u.date)+' \u00b7 '+u.tag+' \u00b7 Discord: '+(u.announce==='none'?'not announced':(ANN[u.announce]||u.announce)+(u.announced_at?' (sent)':' (not sent)'))));
+      row.appendChild(left);
+      var btns=el('div','row-btns');
+      var e=el('button','btn btn-s','Edit'); e.type='button';
+      e.addEventListener('click',function(){
+        editing=u; $('uDate').value=u.date; $('uTitle').value=HS.htmlToText(u.title); $('uBody').value=HS.htmlToText(u.body);
+        if(!Array.prototype.some.call($('uTag').options,function(o){return o.value===u.tag;})){ var o=el('option','',u.tag); $('uTag').appendChild(o); }
+        $('uTag').value=u.tag; $('annWrap').hidden=true;
+        $('postHead').textContent='Edit this entry'; $('postGo').textContent='Save changes'; $('postCancel').hidden=false;
+        $('postHint').textContent='Editing never announces again.'; hide($('postMsg')); drawUpdates();
+        $('postForm').scrollIntoView({block:'start'});
+      });
+      btns.appendChild(e);
+      var d=el('button','btn btn-d','Delete'); d.type='button'; var armed=false;
+      d.addEventListener('click',function(){
+        if(!armed){ armed=true; d.textContent='Click again to delete for good'; setTimeout(function(){ armed=false; d.textContent='Delete'; },4000); return; }
+        d.disabled=true;
+        HS.client.from('updates').delete().eq('id',u.id).select('id').then(function(res){
+          if(res.error) throw res.error;
+          if(!res.data||!res.data.length) throw {message:'Nothing was deleted. Reload the page and try again.'};
+          if(editing&&editing.id===u.id) resetForm();
+          return loadUpdates('Deleted.');
+        }).catch(function(err){ d.disabled=false; show($('postMsg'),'err',HS.explain(err)); });
+      });
+      btns.appendChild(d); row.appendChild(btns); box.appendChild(row);
+    });
+    if(!ups.length) box.appendChild(el('p','empty','Nothing has been posted yet.'));
+    $('updMore').hidden=showAll||ups.length<=15;
+  }
+  function loadUpdates(note){
+    return HS.client.from('updates').select('id,date,tag,title,body,announce,announced_at').order('date',{ascending:false}).order('sort_key',{ascending:false}).then(function(res){
+      if(res.error) throw res.error;
+      ups=res.data||[]; drawUpdates();
+      if(note) show($('postMsg'),'ok',note);
+    }).catch(function(err){ show($('postMsg'),'err','The log could not be loaded. '+HS.explain(err)); });
+  }
+  $('updMore').addEventListener('click',function(){ showAll=true; drawUpdates(); });
+  $('postCancel').addEventListener('click',function(){ resetForm(); hide($('postMsg')); drawUpdates(); });
+  var posting=false;
+  $('postForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    if(posting) return;
+    var row={date:$('uDate').value,tag:$('uTag').value,title:HS.textToHtml($('uTitle').value.trim()),body:HS.textToHtml($('uBody').value.trim())};
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(row.date)){ show($('postMsg'),'err','Pick a date.'); return; }
+    if(!row.title){ show($('postMsg'),'err','Write a headline.'); return; }
+    if(row.title.length>300){ show($('postMsg'),'err','The headline is too long.'); return; }
+    posting=true; $('postGo').disabled=true; hide($('postMsg'));
+    var q, done;
+    if(editing){ q=HS.client.from('updates').update(row).eq('id',editing.id).select('id'); done='Saved your changes.'; }
+    else { row.announce=$('uAnn').value; q=HS.client.from('updates').insert(row).select('id');
+      done=row.announce==='none'?'Posted. It was not announced on Discord.':'Posted. The Discord announcement is on its way if that channel is connected.'; }
+    q.then(function(res){
+      if(res.error) throw res.error;
+      if(!res.data||!res.data.length) throw {message:'Nothing was saved. Your sign-in may have run out; reload the page.'};
+      resetForm();
+      // the announcement is recorded a moment after the post, so wait briefly before reloading the list
+      return new Promise(function(r){ setTimeout(r,700); }).then(function(){ return loadUpdates(done); });
+    }).catch(function(err){ show($('postMsg'),'err',HS.explain(err)); }).then(function(){ posting=false; $('postGo').disabled=false; });
+  });
+
+  // ---------------- portfolio ----------------
+  var pf={settings:null,open:[]};
+  var PF_FIELDS=[['ticker','Ticker','text'],['name','Name','text'],['group_name','Group','text'],['group_note','Group note','text'],
+    ['opened_on','Open date','date'],['open_price','Open price','number'],['last_price','Recent price','number'],['weight','Weight, % of the whole book','number'],
+    ['color','Chart colour','color'],['report_id','Report id (optional)','text'],['sort','Order','number'],['notes','Notes','text']];
+  function num(v){var n=parseFloat(v);return isFinite(n)?n:null;}
+  function pfForm(box,values,lockTicker){
+    box.textContent=''; var grid=el('div','pf-grid'), inputs={};
+    PF_FIELDS.forEach(function(f){
+      var w=el('div','fld'+(f[0]==='notes'?' pf-wide':'')), l=el('label','',f[1]), i=el('input','inp'); i.type=f[2];
+      i.id='pf'+Math.random().toString(36).slice(2); l.htmlFor=i.id;
+      if(f[2]==='number'){ i.step=f[0]==='sort'?'1':'0.0001'; if(f[0]!=='sort') i.min='0'; }
+      var v=values[f[0]]; i.value=(v===null||v===undefined)?'':(f[2]==='number'?String(+v):String(v));
+      if(f[0]==='ticker'&&lockTicker){ i.readOnly=true; i.style.background='var(--soft)'; }
+      if(f[0]==='ticker') i.addEventListener('input',function(){ i.value=i.value.toUpperCase(); });
+      w.appendChild(l); w.appendChild(i); grid.appendChild(w); inputs[f[0]]=i;
+    });
+    box.appendChild(grid);
+    read.inputs=inputs; return read;
+    function read(){
+      var r={ticker:inputs.ticker.value.trim().toUpperCase(),name:inputs.name.value.trim(),group_name:inputs.group_name.value.trim(),group_note:inputs.group_note.value.trim(),
+        opened_on:inputs.opened_on.value,open_price:num(inputs.open_price.value),last_price:num(inputs.last_price.value),weight:num(inputs.weight.value),
+        color:inputs.color.value,report_id:inputs.report_id.value.trim().toLowerCase()||null,sort:Math.round(num(inputs.sort.value)||0),notes:inputs.notes.value.trim()};
+      if(!/^[A-Z][A-Z.\-]{0,7}$/.test(r.ticker)) return {bad:'The ticker should be 1 to 8 capital letters.'};
+      if(!r.name) return {bad:'Give the position a name.'};
+      if(!r.group_name) return {bad:'Give it a group, such as New buys.'};
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(r.opened_on)) return {bad:'Pick the open date.'};
+      if(!(r.open_price>0)||!(r.last_price>0)) return {bad:'Both prices have to be above zero.'};
+      if(r.weight===null||r.weight<0||r.weight>100) return {bad:'The weight has to be between 0 and 100.'};
+      if(r.report_id&&!/^[a-z0-9_\-]{1,40}$/.test(r.report_id)) return {bad:'The report id can only use lowercase letters, numbers, - and _.'};
+      return {row:r};
+    }
+  }
+  // Weights are a share of the whole book (stocks plus cash), so a change in a position's weight comes out of, or goes back into, cash.
+  function cashNow(){ return pf.settings&&pf.settings.cash_pct!=null?+pf.settings.cash_pct:0; }
+  function r2(n){ return Math.round(n*100)/100; }
+  function pct(n){ return r2(n).toFixed(2)+'%'; }
+  function moveCash(delta){ var next=r2(cashNow()+delta); if(next<0) next=0;
+    return HS.client.from('portfolio_settings').update({cash_pct:next}).eq('id',true).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'not saved'}; return next; }); }
+  // after a position change: move the cash, then report. If the cash step fails the position is already saved, so say what to set by hand.
+  function settle(delta,useCash,text,tail){
+    tail=tail||'';
+    if(!useCash||!delta) return pfDone(text+(delta?' Cash was left as it is, so check that the weights and cash still come to 100%.':'')+tail);
+    var want=r2(cashNow()+delta);
+    return moveCash(delta).then(function(next){ return pfDone(text+' Cash is now '+pct(next)+' of the book.'+tail); },
+      function(){ return pfDone(text+' The cash figure could not be updated, so set cash to '+pct(want)+' under Book figures.'+tail); });
+  }
+  // A Discord note for a trade. Only the kind of change is sent (buy, sell, add, trim); the stock, price and weight never leave this page.
+  // It always answers with a sentence for the status line and never stops the save.
+  var TRADE_SAID={buy:'Position bought',sell:'Position sold',add:'Position increased',trim:'Position reduced'};
+  function announceTrade(kind,on){
+    if(!on||!TRADE_SAID[kind]) return Promise.resolve('');
+    return HS.client.rpc('announce_trade',{p_kind:kind}).then(function(res){
+      if(res.error){ return /announce_trade|schema cache|PGRST202/i.test((res.error.message||'')+' '+(res.error.code||''))?' Discord: nothing was posted. Run supabase-step6-announce.sql in Supabase to switch this on.':' Discord: the note could not be sent.'; }
+      var a=String(res.data||'');
+      if(a.indexOf('sent:')===0) return ' Discord: \u201c'+TRADE_SAID[kind]+'\u201d was posted.';
+      if(a.indexOf('no_channel:')===0) return ' Discord: nothing was posted, because the '+a.slice(11).replace(/_/g,' ')+' channel is not connected.';
+      return ' Discord: the note could not be sent.';
+    },function(){ return ' Discord: the note could not be sent.'; });
+  }
+  function announceBox(){ var l=cashBox('Announce on Discord (never names the stock)'); l.className='pf-annopt'; l.style.marginLeft='14px'; return l; }
+  function cashBox(text){ var l=el('label','pf-cashopt'), c=el('input'); c.type='checkbox'; c.checked=true; l.style.cssText='display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer'; l.appendChild(c); l.appendChild(document.createTextNode(text)); l.box=c; return l; }
+  function pfDone(text){ if(window.HSData) window.HSData.clear(); return loadPortfolio().then(function(){ show($('pfMsg'),'ok',text); $('pfMsg').scrollIntoView({block:'nearest'}); }); }
+  function pfFail(err){ show($('pfMsg'),'err',/positions_one_open_per_ticker|duplicate key/.test((err&&err.message)||'')?'That stock is already an open position.':HS.explain(err)); $('pfMsg').scrollIntoView({block:'nearest'}); }
+  function drawPortfolio(){
+    var s=pf.settings||{};
+    $('pfAsOf').value=s.as_of||HS.today(); $('pfCash').value=s.cash_pct!=null?String(+s.cash_pct):''; $('pfGain').value=s.total_gain!=null?String(+s.total_gain):''; $('pfNote').value=s.holdings_note||'';
+    var prices=$('pfPrices'); prices.textContent='';
+    pf.open.forEach(function(r){ var w=el('label','pf-price'), b=el('b','',r.ticker), i=el('input','inp'); i.type='number'; i.step='0.0001'; i.min='0'; i.value=String(+r.last_price); i.setAttribute('data-id',r.id); i.setAttribute('data-was',String(+r.last_price)); w.appendChild(b); w.appendChild(i); prices.appendChild(w); });
+    bookCheck();
+    $('pfCount').textContent=pf.open.length+(pf.open.length===1?' position':' positions');
+    var list=$('pfList'); list.textContent='';
+    pf.open.forEach(function(r){
+      var card=el('div','mem'), top=el('div','mem-top'), who=el('div'); who.appendChild(el('h3','',r.name+' ('+r.ticker+')')); who.appendChild(el('p','',r.group_name+' \u00b7 '+(+r.weight).toFixed(2)+'% of the book \u00b7 opened '+HS.fmtDate(r.opened_on)));
+      top.appendChild(who); var ret=(r.last_price/r.open_price-1)*100; top.appendChild(el('span','badge '+(ret>=0?'active':'expired'),(ret>=0?'+':'')+ret.toFixed(2)+'%')); card.appendChild(top);
+      var details=el('details','pf-edit'); details.appendChild(el('summary','','Edit or close'));
+      var formBox=el('div'); details.appendChild(formBox); var read=pfForm(formBox,r,true);
+      var actions=el('div','mem-actions');
+      function btn(text,cls,fn){ var b=el('button','btn '+cls,text); b.type='button'; b.addEventListener('click',fn); actions.appendChild(b); return b; }
+      var useCash=cashBox('Move weight changes to or from cash'), tell=announceBox();
+      btn('Save changes','btn-p',function(){ var x=read(); if(x.bad){ pfFail({message:x.bad}); return; } delete x.row.ticker;
+        var diff=r2(x.row.weight-(+r.weight)), viaCash=useCash.box.checked;
+        if(viaCash&&diff>cashNow()+0.005){ pfFail({message:'Cash is '+pct(cashNow())+' of the book, so it cannot cover raising '+r.ticker+' by '+pct(diff)+'. Lower the weight, trim another position first, or untick the cash box.'}); return; }
+        HS.client.from('positions').update(x.row).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return announceTrade(diff>0?'add':'trim',tell.box.checked&&diff!==0).then(function(note){ return settle(-diff,viaCash,'Saved '+r.ticker+'.',note); }); }).catch(pfFail); });
+      var closeBox=el('span','pf-close'); closeBox.hidden=true;
+      var cd=el('input','inp'); cd.type='date'; cd.value=HS.today(); cd.setAttribute('aria-label','Close date');
+      var cp=el('input','inp'); cp.type='number'; cp.step='0.0001'; cp.min='0'; cp.placeholder='Close price'; cp.value=String(+r.last_price); cp.setAttribute('aria-label','Close price');
+      var cgo=el('button','btn btn-d','Confirm close'); cgo.type='button';
+      cgo.addEventListener('click',function(){ var price=num(cp.value); if(!/^\d{4}-\d{2}-\d{2}$/.test(cd.value)||!(price>0)){ pfFail({message:'Closing needs a date and a price above zero.'}); return; }
+        HS.client.from('positions').update({status:'closed',closed_on:cd.value,close_price:price,weight:0}).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'};
+          return announceTrade('sell',tell.box.checked).then(function(note){ return settle(+r.weight,useCash.box.checked,'Closed '+r.ticker+'. It now shows under closed positions.'+(useCash.box.checked&&+r.weight?' Its '+pct(+r.weight)+' went back to cash.':''),note); }); }).catch(pfFail); });
+      closeBox.appendChild(cd); closeBox.appendChild(cp); closeBox.appendChild(cgo);
+      btn('Close position\u2026','btn-s',function(){ closeBox.hidden=!closeBox.hidden; });
+      var del=btn('Delete','btn-d',function(){ if(del.getAttribute('data-armed')!=='1'){ del.setAttribute('data-armed','1'); del.textContent='Click again to delete for good'; setTimeout(function(){ del.removeAttribute('data-armed'); del.textContent='Delete'; },4000); return; }
+        HS.client.from('positions').delete().eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; return settle(+r.weight,useCash.box.checked,'Deleted '+r.ticker+'. Use this only for a mistake; a real exit should be closed instead.'+(useCash.box.checked&&+r.weight?' Its '+pct(+r.weight)+' went back to cash.':'')); }).catch(pfFail); });
+      actions.appendChild(closeBox); actions.appendChild(useCash); actions.appendChild(tell); details.appendChild(actions); card.appendChild(details); list.appendChild(card);
+    });
+    if(!pf.open.length) list.appendChild(el('p','empty','There are no open positions.'));
+  }
+  var readAdd=null;
+  function bookCheck(){
+    var inv=pf.open.reduce(function(a,r){return a+(+r.weight);},0), cash=num($('pfCash').value)||0, tot=inv+cash, box=$('pfTotal');
+    box.textContent='Positions '+inv.toFixed(2)+'% + cash '+cash.toFixed(2)+'% = '+tot.toFixed(2)+'%'+(Math.abs(tot-100)>0.05?'. This should come to 100%.':'');
+    box.className='pf-total'+(Math.abs(tot-100)>0.05?' off':'');
+  }
+  $('pfCash').addEventListener('input',bookCheck);
+  function loadPortfolio(){
+    return Promise.all([HS.client.from('positions').select('*').eq('status','open').order('sort',{ascending:true}).order('id',{ascending:true}), HS.client.from('portfolio_settings').select('*').limit(1)]).then(function(res){
+      if(res[0].error) throw res[0].error; if(res[1].error) throw res[1].error;
+      pf.open=res[0].data||[]; pf.settings=(res[1].data||[])[0]||null; drawPortfolio();
+      var last=pf.open[pf.open.length-1];
+      readAdd=pfForm($('pfAddForm'),{ticker:'',name:'',group_name:last?last.group_name:'New buys',group_note:'',opened_on:HS.today(),open_price:'',last_price:'',weight:'',color:'#4b7bec',report_id:'',sort:last?(+last.sort+10):10,notes:''},false);
+      readAdd.inputs.weight.addEventListener('input',addHint); addHint();
+    }).catch(function(err){ show($('pfMsg'),'err','The portfolio could not be loaded. '+HS.explain(err)); });
+  }
+  $('pfSavePrices').addEventListener('click',function(){
+    var inputs=Array.prototype.slice.call($('pfPrices').querySelectorAll('input')), changed=[], bad=false;
+    inputs.forEach(function(i){ var v=num(i.value); if(!(v>0)) bad=true; else if(String(v)!==i.getAttribute('data-was')) changed.push({id:+i.getAttribute('data-id'),price:v}); });
+    if(bad){ pfFail({message:'Every price has to be above zero.'}); return; }
+    var asOf=$('pfAsOf').value; if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf)){ pfFail({message:'Pick the date the prices are from.'}); return; }
+    $('pfSavePrices').disabled=true;
+    var chain=Promise.resolve();
+    changed.forEach(function(c){ chain=chain.then(function(){ return HS.client.from('positions').update({last_price:c.price}).eq('id',c.id).select('id').then(function(res){ if(res.error) throw res.error; }); }); });
+    chain.then(function(){ return HS.client.from('portfolio_settings').update({as_of:asOf}).eq('id',true).select('id').then(function(res){ if(res.error) throw res.error; }); })
+      .then(function(){ return pfDone('Saved '+changed.length+(changed.length===1?' price':' prices')+', as of '+HS.fmtDate(asOf)+'.'); }).catch(pfFail).then(function(){ $('pfSavePrices').disabled=false; });
+  });
+  $('pfSaveBook').addEventListener('click',function(){
+    var cash=num($('pfCash').value), gain=num($('pfGain').value);
+    if(cash===null||cash<0||cash>100||gain===null){ pfFail({message:'Enter the cash share (0 to 100) and the total tracked gain.'}); return; }
+    HS.client.from('portfolio_settings').update({cash_pct:cash,total_gain:gain,holdings_note:$('pfNote').value.trim()}).eq('id',true).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return pfDone('Saved the book figures.'); }).catch(pfFail);
+  });
+  function addHint(){
+    var w=readAdd?num(readAdd.inputs.weight.value):null, on=$('pfAddFromCash').checked, h=$('pfAddHint');
+    if(!on){ h.textContent='Cash stays at '+pct(cashNow())+'. Lower other positions yourself so the book still comes to 100%.'; return; }
+    if(!(w>0)){ h.textContent='Cash is '+pct(cashNow())+' of the book now.'; return; }
+    h.textContent=w>cashNow()+0.005?'Cash is only '+pct(cashNow())+', which does not cover '+pct(w)+'.':'Cash goes from '+pct(cashNow())+' to '+pct(cashNow()-w)+'.';
+  }
+  $('pfAddFromCash').addEventListener('change',addHint);
+  $('pfAddGo').addEventListener('click',function(){
+    var x=readAdd(); if(x.bad){ pfFail({message:x.bad}); return; }
+    var w=x.row.weight, viaCash=$('pfAddFromCash').checked;
+    if(viaCash&&w>cashNow()+0.005){ pfFail({message:'Cash is '+pct(cashNow())+' of the book, so it cannot cover a '+pct(w)+' position. Lower the weight, trim or close another position first, or untick the cash box.'}); return; }
+    HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; var said='Added '+x.row.ticker+' at '+pct(w)+' of the book.';
+      var tellIt=$('pfAddAnnounce').checked;
+      var first=!$('pfAddResearch').checked?Promise.resolve(said):startReport(x.row.ticker).then(function(){ return said+' A research draft has been requested.'; },function(e){ return said+' The research draft could not be started ('+(/already being prepared/.test((e&&e.message)||'')?'one is already being prepared':'the research tables may not be set up yet')+').'; });
+      return first.then(function(text){
+        if(tellIt&&!(w>0)) return settle(-w,viaCash,text,' Discord: nothing was posted, because the weight is 0%.');
+        return announceTrade('buy',tellIt).then(function(note){ return settle(-w,viaCash,text,note); }); }); }).catch(pfFail);
+  });
+
+  // ---------------- research ----------------
+  var rs = { list: [], work: {}, timer: null, open: {} };
+  var RS_STATUS = {
+    queued: ['pending', 'Waiting for figures', 'The figures and filings are gathered by the "Update holding summaries" job: at the next morning update, or within a few minutes if the writer is connected.'],
+    ready: ['early', 'Waiting for the writer', 'The figures and filings are in. The writer (n8n) has been told and should pick it up shortly.'],
+    drafting: ['early', 'Being written', 'The writer is working on the draft. This usually takes a few minutes.'],
+    draft: ['admin', 'Draft', 'Written and waiting for you. Read it, fix what needs fixing, then publish.'],
+    published: ['active', 'Published', ''],
+    failed: ['expired', 'Could not be written', '']
+  };
+  var RS_CHARTS = [['quarter', 'Latest quarter against a year earlier'], ['revenue', 'Revenue by fiscal year'], ['profit', 'Net income and free cash flow'], ['margins', 'Margins'], ['peers', 'Peer comparison'], ['fairvalue', 'Market value against fair value']];
+  var RS_COVER = /^[a-z0-9][a-z0-9\-]{2,79}(-[0-9]{1,14})?\.(png|jpg|jpeg|webp)$/;
+  function rsMsg(kind, text) { show($('rsMsg'), kind, text); $('rsMsg').scrollIntoView({ block: 'nearest' }); }
+  function rsFail(err) { rsMsg('err', /start_report|rewrite_report|research_status|relation .*reports|schema cache/i.test((err && err.message) || '') ? 'The research tables are not set up yet. Run supabase-step3-research.sql in Supabase first.' : HS.explain(err)); }
+  function coverUrl(path) { return path && RS_COVER.test(path) ? String(window.HS_AUTH.url).replace(/\/$/, '') + '/storage/v1/object/public/report-covers/' + path : null; }
+
+  // one row of the text editor
+  function blockRow(b, list) {
+    var row = el('div', 'rb'), head = el('div', 'rb-head'), body = el('div', 'rb-body');
+    var names = { h: 'Heading', p: 'Paragraph', box: 'Tinted box', stats: 'Number tiles', chart: 'Chart' };
+    head.appendChild(el('b', '', names[b.t] || b.t));
+    function ctl(text, title, fn) { var x = el('button', 'rb-ctl', text); x.type = 'button'; x.title = title; x.addEventListener('click', fn); head.appendChild(x); }
+    ctl('\u2191', 'Move up', function () { var p = row.previousElementSibling; if (p) list.insertBefore(row, p); });
+    ctl('\u2193', 'Move down', function () { var n = row.nextElementSibling; if (n) list.insertBefore(n, row); });
+    ctl('Remove', 'Remove this part', function () { list.removeChild(row); });
+    function inp(value, ph, max) { var i = el('input', 'inp'); i.type = 'text'; i.value = value || ''; i.placeholder = ph; i.maxLength = max; i.setAttribute('aria-label', ph); body.appendChild(i); return i; }
+    function area(value, ph, rows) { var a = el('textarea', 'inp'); a.value = value || ''; a.placeholder = ph; a.rows = rows; a.setAttribute('aria-label', ph); body.appendChild(a); return a; }
+    var read;
+    if (b.t === 'h') { var h = inp(b.text, 'Heading', 120); read = function () { return h.value.trim() ? { t: 'h', text: h.value.trim() } : null; }; }
+    else if (b.t === 'p') { var lead = inp(b.b, 'Bold lead-in (optional)', 80), tx = area(b.text, 'Paragraph', 4); read = function () { var t = tx.value.replace(/\s+/g, ' ').trim(); if (!t) return null; return lead.value.trim() ? { t: 'p', b: lead.value.trim(), text: t } : { t: 'p', text: t }; }; }
+    else if (b.t === 'chart') { var sel = el('select', 'inp'); RS_CHARTS.forEach(function (c) { var o = el('option', '', c[1]); o.value = c[0]; sel.appendChild(o); }); sel.value = b.id || 'revenue'; sel.setAttribute('aria-label', 'Chart'); body.appendChild(sel); body.appendChild(el('p', 'post-hint', 'Drawn from the SEC figures. A chart with no figures behind it is left out of the page.')); read = function () { return { t: 'chart', id: sel.value }; }; }
+    else if (b.t === 'stats') {
+      var lines = (b.items || []).map(function (i) { return i.n + ' | ' + i.label; }).join('\n');
+      var st = area(lines, 'One tile per line: number | what it is', 4), src = inp(b.source, 'Where the numbers come from', 200);
+      read = function () { var items = st.value.split('\n').map(function (l) { var k = l.indexOf('|'); return k < 0 ? null : { n: l.slice(0, k).trim().slice(0, 14), label: l.slice(k + 1).trim().slice(0, 140) }; }).filter(function (i) { return i && i.n && i.label; }).slice(0, 4); return items.length ? { t: 'stats', items: items, source: src.value.trim() } : null; };
+    } else if (b.t === 'box') {
+      var ttl = inp(b.title, 'Box title', 90), asItems = !!(b.items && b.items.length);
+      var text = asItems ? b.items.map(function (i) { return (i.b ? i.b + ' ' : '') + i.text; }).join('\n') : (b.paragraphs || []).join('\n');
+      var bx = area(text, asItems ? 'One point per line. Text before the first colon is shown in bold.' : 'One paragraph per line', 5);
+      read = function () {
+        var ls = bx.value.split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean), out = { t: 'box', title: ttl.value.trim() };
+        if (!ls.length) return null;
+        if (asItems) out.items = ls.slice(0, 8).map(function (l) { var k = l.indexOf(':'); return k > 0 && k <= 60 ? { b: l.slice(0, k + 1), text: l.slice(k + 1).trim() } : { b: '', text: l }; }); else out.paragraphs = ls.slice(0, 6);
+        return out;
+      };
+    } else { read = function () { return null; }; }
+    row.appendChild(head); row.appendChild(body); row.read = read; return row;
+  }
+
+  function reportCard(r) {
+    var w = rs.work[r.id] || {}, meta = RS_STATUS[r.status] || ['pending', r.status, ''];
+    var card = el('div', 'mem'), top = el('div', 'mem-top'), who = el('div');
+    who.appendChild(el('h3', '', (r.title || 'Report on ' + r.ticker) + ' (' + r.ticker + ')'));
+    who.appendChild(el('p', '', 'Started ' + HS.fmtDate(String(r.created_at).slice(0, 10)) + ' \u00b7 ' + (r.audience === 'public' ? 'Public' : 'Members only') + (r.published_at ? ' \u00b7 published ' + HS.fmtDate(String(r.published_at).slice(0, 10)) : '')));
+    top.appendChild(who); top.appendChild(el('span', 'badge ' + meta[0], meta[1])); card.appendChild(top);
+    if (r.status === 'failed') card.appendChild(el('p', 'rs-why', w.error || 'No reason was recorded.'));
+    else if (meta[2]) card.appendChild(el('p', 'post-hint', meta[2]));
+    var actions = el('div', 'mem-actions');
+    function btn(text, cls, fn) { var b = el('button', 'btn ' + cls, text); b.type = 'button'; b.addEventListener('click', fn); actions.appendChild(b); return b; }
+    function call(p, done) { return p.then(function (res) { if (res.error) throw res.error; return loadResearch(done); }).catch(rsFail); }
+    var editable = r.status === 'draft' || r.status === 'published';
+    if (editable) {
+      var details = el('details', 'pf-edit'); if (rs.open[r.id]) details.open = true;
+      details.addEventListener('toggle', function () { rs.open[r.id] = details.open; });
+      details.appendChild(el('summary', '', r.status === 'draft' ? 'Edit the draft' : 'Edit'));
+      // things to check
+      if (w.checks && w.checks.length) { var ck = el('div', 'rs-checks'); ck.appendChild(el('b', '', 'Check before publishing (' + w.checks.length + ')')); var ul = el('ul'); w.checks.forEach(function (c) { ul.appendChild(el('li', '', c)); }); ck.appendChild(ul); details.appendChild(ck); }
+      var grid = el('div', 'pf-grid'), f = {};
+      [['title', 'Title', 'text', 140], ['subtitle', 'Subtitle', 'text', 200], ['kind', 'Label on the band', 'text', 40], ['author', 'Author', 'text', 80], ['report_date', 'Date', 'date', 10]].forEach(function (d) {
+        var box = el('div', 'fld' + (d[0] === 'subtitle' ? ' pf-wide' : '')), l = el('label', '', d[1]), i = el('input', 'inp'); i.type = d[2]; i.maxLength = d[3]; i.value = r[d[0]] || ''; i.id = 'rs' + r.id + d[0]; l.htmlFor = i.id; box.appendChild(l); box.appendChild(i); grid.appendChild(box); f[d[0]] = i; });
+      var ab = el('div', 'fld'), al = el('label', '', 'Who can read it'), as = el('select', 'inp'); as.id = 'rs' + r.id + 'aud'; al.htmlFor = as.id;
+      [['members', 'Members only'], ['public', 'Everyone (public)']].forEach(function (o) { var x = el('option', '', o[1]); x.value = o[0]; as.appendChild(x); }); as.value = r.audience; ab.appendChild(al); ab.appendChild(as); grid.appendChild(ab);
+      details.appendChild(grid);
+      // cover image
+      var cv = el('div', 'rs-cover'), url = coverUrl(r.cover_path);
+      if (url) { var im = el('img'); im.src = url; im.alt = 'Cover image'; cv.appendChild(im); } else cv.appendChild(el('div', 'rs-nocover', 'No cover image yet'));
+      var side = el('div'); side.appendChild(el('b', '', 'Cover image'));
+      side.appendChild(el('p', 'post-hint', 'A tall picture works best (for example 1024 by 1536). PNG, JPG or WebP, up to 6 MB.'));
+      var file = el('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp'; file.setAttribute('aria-label', 'Choose a cover image'); side.appendChild(file);
+      if (w.cover_prompt) { side.appendChild(el('p', 'post-hint', 'Idea for the picture, if you make your own in ChatGPT:')); side.appendChild(el('p', 'rs-prompt', w.cover_prompt)); }
+      file.addEventListener('change', function () {
+        var fl = file.files && file.files[0]; if (!fl) return;
+        var ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[fl.type];
+        if (!ext) { rsMsg('err', 'Choose a PNG, JPG or WebP picture.'); return; }
+        if (fl.size > 6 * 1024 * 1024) { rsMsg('err', 'That picture is over 6 MB. Save a smaller copy and try again.'); return; }
+        var path = r.slug + '-' + Date.now() + '.' + ext; file.disabled = true;
+        HS.client.storage.from('report-covers').upload(path, fl, { contentType: fl.type, upsert: false }).then(function (res) { if (res.error) throw res.error;
+          return HS.client.from('reports').update({ cover_path: path }).eq('id', r.id).select('id'); }).then(function (res) { if (res.error) throw res.error; return loadResearch('Cover image saved.'); }).catch(function (e) { file.disabled = false; rsFail(e); });
+      });
+      cv.appendChild(side); details.appendChild(cv);
+      // text
+      details.appendChild(el('b', 'rs-label', 'The report, part by part'));
+      var list = el('div', 'rb-list'); (r.blocks || []).forEach(function (b) { if (b && RS_STATUS && /^(h|p|box|stats|chart)$/.test(b.t)) list.appendChild(blockRow(b, list)); }); details.appendChild(list);
+      var addRow = el('div', 'post-actions'), addSel = el('select', 'inp'); addSel.style.maxWidth = '220px'; addSel.setAttribute('aria-label', 'Kind of part to add');
+      [['p', 'Paragraph'], ['h', 'Heading'], ['chart', 'Chart'], ['box', 'Tinted box'], ['stats', 'Number tiles']].forEach(function (o) { var x = el('option', '', o[1]); x.value = o[0]; addSel.appendChild(x); });
+      var addBtn = el('button', 'btn btn-s', 'Add at the end'); addBtn.type = 'button'; addBtn.addEventListener('click', function () { var t = addSel.value, nb = t === 'box' ? { t: 'box', title: '', paragraphs: [''] } : t === 'stats' ? { t: 'stats', items: [], source: '' } : { t: t }; var nr = blockRow(nb, list); list.appendChild(nr); nr.scrollIntoView({ block: 'center' }); });
+      addRow.appendChild(addSel); addRow.appendChild(addBtn); addRow.appendChild(el('span', 'post-hint', 'Use the arrows on a part to move it up.')); details.appendChild(addRow);
+      var read = function () {
+        var blocks = Array.prototype.map.call(list.children, function (row) { return row.read(); }).filter(Boolean);
+        var row = { title: f.title.value.trim(), subtitle: f.subtitle.value.trim(), kind: f.kind.value.trim() || 'Special report', author: f.author.value.trim() || 'Nathan Jimenez', report_date: f.report_date.value, audience: as.value, blocks: blocks };
+        if (!row.title) return { bad: 'Give the report a title.' };
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(row.report_date)) return { bad: 'Pick the report date.' };
+        if (!blocks.length) return { bad: 'The report has no text.' };
+        return { row: row };
+      };
+      var save = function (extra, done) { var x = read(); if (x.bad) { rsMsg('err', x.bad); return; } if (extra) for (var k in extra) x.row[k] = extra[k];
+        call(HS.client.from('reports').update(x.row).eq('id', r.id).select('id'), done); };
+      btn('Save changes', 'btn-p', function () { save(null, 'Saved.'); });
+      var pv = el('a', 'btn btn-s', 'Preview'); pv.href = 'report.html#' + r.slug; pv.target = '_blank'; pv.rel = 'noopener'; actions.appendChild(pv);
+      if (r.status === 'draft') btn('Save and publish', 'btn-p', function () { save({ status: 'published' }, 'Published. It is now listed under Research on the home page.'); });
+      else btn('Unpublish', 'btn-s', function () { call(HS.client.from('reports').update({ status: 'draft' }).eq('id', r.id).select('id'), 'Unpublished. It is a draft again and only you can see it.'); });
+      card.appendChild(details);
+    }
+    if (r.status === 'failed' || r.status === 'draft') btn(r.status === 'failed' ? 'Try again' : 'Write it again', 'btn-s', function (e) {
+      var b = e.currentTarget; if (r.status === 'draft' && b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Click again: this replaces the draft'; setTimeout(function () { b.removeAttribute('data-armed'); b.textContent = 'Write it again'; }, 4000); return; }
+      call(HS.client.rpc('rewrite_report', { p_id: r.id }), 'Asked for the report on ' + r.ticker + ' to be written again.'); });
+    if (r.status !== 'published') { var del = btn('Delete', 'btn-d', function () { if (del.getAttribute('data-armed') !== '1') { del.setAttribute('data-armed', '1'); del.textContent = 'Click again to delete for good'; setTimeout(function () { del.removeAttribute('data-armed'); del.textContent = 'Delete'; }, 4000); return; }
+      call(HS.client.from('reports').delete().eq('id', r.id).select('id'), 'Deleted the report on ' + r.ticker + '.'); }); }
+    card.appendChild(actions);
+    return card;
+  }
+  function drawResearch() {
+    var list = $('rsList'); list.textContent = '';
+    rs.list.forEach(function (r) { list.appendChild(reportCard(r)); });
+    if (!rs.list.length) list.appendChild(el('p', 'empty', 'No reports yet. Start one above, or add a position with the research box ticked.'));
+    $('rsCount').textContent = rs.list.length + (rs.list.length === 1 ? ' report' : ' reports');
+    var waiting = rs.list.some(function (r) { return r.status === 'queued' || r.status === 'ready' || r.status === 'drafting'; });
+    clearTimeout(rs.timer);
+    // while something is being prepared, look again every 20 seconds, unless a draft is open for editing
+    if (waiting) rsPoll();
+  }
+  function rsEditing() { return Object.keys(rs.open).some(function (k) { return rs.open[k]; }); }
+  function rsPoll() { clearTimeout(rs.timer); rs.timer = setTimeout(function () { if (!$('researchTab').hidden && !document.hidden && !rsEditing()) loadResearch(); else rsPoll(); }, 20000); }
+  function loadResearch(note) {
+    return Promise.all([HS.client.from('reports').select('id,slug,ticker,status,audience,kind,title,subtitle,author,report_date,blocks,cover_path,created_at,published_at').order('id', { ascending: false }),
+      HS.client.from('report_work').select('report_id,theme,writer_notes,peer_tickers,checks,cover_prompt,error'), HS.client.rpc('research_status')]).then(function (res) {
+      if (res[0].error) throw res[0].error; if (res[1].error) throw res[1].error;
+      rs.list = res[0].data || []; rs.work = {}; (res[1].data || []).forEach(function (w) { rs.work[w.report_id] = w; });
+      var st = res[2] && !res[2].error ? res[2].data : null, on = !!(st && st.writer_connected), box = $('rsWriter');
+      box.textContent = on ? 'Writer connected: drafts are written automatically.' : 'Writer not connected yet. Reports will wait as "Waiting for the writer" until the n8n workflow is set up and research-hook.sql has been run.';
+      box.className = 'pf-total' + (on ? '' : ' off');
+      drawResearch(); if (note) rsMsg('ok', note);
+    }).catch(function (err) { $('rsWriter').textContent = ''; rsFail(err); });
+  }
+  function startReport(ticker, theme, notes, peers, audience) {
+    return HS.client.rpc('start_report', { p_ticker: ticker, p_theme: theme || '', p_notes: notes || '', p_peers: peers || [], p_audience: audience || 'members' }).then(function (res) { if (res.error) throw res.error; return res.data; });
+  }
+  $('rsGo').addEventListener('click', function () {
+    var t = $('rsTicker').value.trim().toUpperCase();
+    if (!/^[A-Z][A-Z.\-]{0,7}$/.test(t)) { rsMsg('err', 'Enter the ticker of the stock the report is about.'); return; }
+    var peers = $('rsPeers').value.toUpperCase().split(/[^A-Z.\-]+/).filter(function (x) { return /^[A-Z][A-Z.\-]{0,7}$/.test(x); }).slice(0, 5);
+    $('rsGo').disabled = true;
+    startReport(t, $('rsTheme').value.trim(), $('rsNotes').value.trim(), peers, $('rsAudience').value).then(function () {
+      $('rsTicker').value = ''; $('rsPeers').value = ''; $('rsTheme').value = ''; $('rsNotes').value = '';
+      return loadResearch('Started a report on ' + t + '. It will appear below as a draft when it is written.');
+    }).catch(rsFail).then(function () { $('rsGo').disabled = false; });
+  });
+  $('rsRefresh').addEventListener('click', function () { loadResearch(); });
+
+  function tab(which){
+    $('members').hidden=which!=='members'; $('activity').hidden=which!=='activity'; $('updatesTab').hidden=which!=='updates'; $('portfolioTab').hidden=which!=='portfolio'; $('researchTab').hidden=which!=='research';
+    $('tabResearch').setAttribute('aria-selected',which==='research'?'true':'false'); if(which==='research'&&!rsEditing()) loadResearch();
+    $('tabPortfolio').setAttribute('aria-selected',which==='portfolio'?'true':'false');
+    $('tabMembers').setAttribute('aria-selected',which==='members'?'true':'false');
+    $('tabUpdates').setAttribute('aria-selected',which==='updates'?'true':'false');
+    $('tabActivity').setAttribute('aria-selected',which==='activity'?'true':'false');
+    try{ history.replaceState(null,'',which==='members'?'admin.html':'admin.html#'+which); }catch(e){}
+  }
+  $('tabMembers').addEventListener('click',function(){ tab('members'); });
+  $('tabUpdates').addEventListener('click',function(){ tab('updates'); });
+  $('tabActivity').addEventListener('click',function(){ tab('activity'); });
+  $('tabPortfolio').addEventListener('click',function(){ tab('portfolio'); });
+  $('tabResearch').addEventListener('click',function(){ tab('research'); });
+  $('reload').addEventListener('click',function(){ load(); });
+  HS.ready.then(function(){
+    if(!HS.configured){ show($('msg'),'info','Sign-in is not switched on yet.'); return; }
+    if(!HS.session){ location.replace('login.html?next=admin.html'); return; }
+    if(!HS.account||HS.account.role!=='admin'){ show($('msg'),'err','This page is only for the site admin.'); return; }
+    load();
+  });
+</script>
+</body>
+</html>
