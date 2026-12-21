@@ -5,7 +5,9 @@
    database only hands it to a signed-in member whose plan is active (or to the admin):
      - the updates log (home page)
      - the open positions and book figures (home page chart, Portfolio page, side menu)
-     - the stock summaries (holding summary pages) */
+     - the stock summaries (holding summary pages)
+   Research reports are listed here too. The database hands public reports to anyone and
+   members' reports to members only. */
 (function () {
   'use strict';
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -90,7 +92,26 @@
       });
     });
   }
+  // Published research reports this visitor may read (public ones for everyone, the rest for members).
+  var SLUG = /^[a-z0-9][a-z0-9\-]{2,79}$/, COVER = /^[a-z0-9][a-z0-9\-]{2,79}(-[0-9]{1,14})?\.(png|jpg|jpeg|webp)$/;
+  var repCache = { key: null, p: null };
+  function reports() {
+    var HS = auth(), cfg = window.HS_AUTH || {}; if (!HS || !HS.configured || !cfg.url || !cfg.key) return Promise.resolve([]);
+    var key = userId() || 'anon';
+    if (repCache.key !== key) { repCache.key = key; repCache.p = null; }
+    if (!repCache.p) {
+      var cols = 'slug,ticker,title,subtitle,kind,audience,report_date,cover_path';
+      // a signed-in visitor asks through their session; anyone else asks with the site's public key and gets public reports only
+      var ask = HS.client ? HS.client.from('reports').select(cols).eq('status', 'published').order('report_date', { ascending: false }).order('id', { ascending: false }).then(function (res) { if (res.error) throw res.error; return res.data || []; })
+        : fetch(String(cfg.url).replace(/\/$/, '') + '/rest/v1/reports?select=' + cols + '&status=eq.published&order=report_date.desc,id.desc', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key } }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+      repCache.p = ask.then(function (rows) { return (rows || []).filter(function (r) { return r && SLUG.test(r.slug); }); })
+        .catch(function () { repCache.p = null; return []; });
+    }
+    return repCache.p;
+  }
+  function reportFor(list, ticker) { for (var i = 0; i < list.length; i++) if (list[i].ticker === ticker) return 'report.html#' + list[i].slug; return undefined; }
   window.HSData = {
+    reports: reports,
     portfolio: portfolio,
     getJSON: getJSON,
     holdings: function () { return portfolio().then(function (p) { return p.open.map(function (r) { return { t: r.ticker, name: r.name }; }); }); },
@@ -185,17 +206,17 @@
     }
     if (portfolioFor === userId()) return;
     portfolioFor = userId();
-    portfolio().then(function (p) {
-      var order = [], byName = {};
+    Promise.all([portfolio(), reports()]).then(function (both) {
+      var p = both[0], reps = both[1], order = [], byName = {};
       p.open.forEach(function (r) {
         if (!byName[r.group_name]) { byName[r.group_name] = { name: esc(r.group_name), note: esc(r.group_note), rows: [] }; order.push(byName[r.group_name]); }
         if (!byName[r.group_name].note && r.group_note) byName[r.group_name].note = esc(r.group_note);
-        byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +r.open_price, last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, notes: esc(r.notes) });
+        byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +r.open_price, last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), notes: esc(r.notes) });
       });
       window.GROUPS = order;
       if (p.settings) { window.AS_OF = shortDate(p.settings.as_of); window.CASH = +p.settings.cash_pct; window.TOTAL_GAIN = +p.settings.total_gain; }
       if (closedStatic === null) closedStatic = (window.CLOSED || []).slice();
-      window.CLOSED = p.closed.map(function (r) { return { n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +r.open_price, x: shortDate(r.closed_on), close: +r.close_price, rep: r.report_id || undefined }; }).concat(closedStatic);
+      window.CLOSED = p.closed.map(function (r) { return { n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +r.open_price, x: shortDate(r.closed_on), close: +r.close_price, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker) }; }).concat(closedStatic);
       window.render();
       if (p.closed.length) {
         var count = document.getElementById('closedCount'), head = count && count.previousElementSibling;
@@ -217,9 +238,38 @@
     }
   }
 
+  // ------------------------------------------------------------------ home page: special reports
+  var reportsFor = null;
+  function homeReports() {
+    var sec = document.getElementById('research'); if (!sec) return;
+    var key = userId() || 'anon'; if (reportsFor === key) return; reportsFor = key;
+    reports().then(function (list) {
+      var old = document.getElementById('hsReports'); if (old) old.parentNode.removeChild(old);
+      if (!list.length) return;
+      var HS = auth(), base = String(window.HS_AUTH && window.HS_AUTH.url || '').replace(/\/$/, '');
+      var box = el('div', 'hs-reports'); box.id = 'hsReports';
+      box.appendChild(el('h3', '', 'Special reports'));
+      var grid = el('div', 'hs-reports-grid');
+      list.slice(0, 12).forEach(function (r) {
+        var a = el('a', 'hs-report'); a.href = 'report.html#' + r.slug;
+        var art = el('div', 'hs-report-art');
+        if (r.cover_path && COVER.test(r.cover_path) && base) { var im = el('img'); im.src = base + '/storage/v1/object/public/report-covers/' + r.cover_path; im.alt = ''; im.loading = 'lazy'; art.appendChild(im); }
+        a.appendChild(art);
+        var t = el('div', 'hs-report-text');
+        t.appendChild(el('span', 'hs-report-kind', (r.kind || 'Special report') + ' \u00b7 ' + shortDate(r.report_date) + (r.audience === 'members' ? ' \u00b7 Members' : '')));
+        t.appendChild(el('b', '', r.title || r.ticker));
+        if (r.subtitle) t.appendChild(el('span', 'hs-report-sub', r.subtitle));
+        a.appendChild(t); grid.appendChild(a);
+      });
+      box.appendChild(grid);
+      var wrap = sec.querySelector('.wrap') || sec, first = wrap.querySelector('.reveal');
+      if (first && first.nextSibling) wrap.insertBefore(box, first.nextSibling); else wrap.appendChild(box);
+    });
+  }
+
   function run() {
     if (!auth() || !auth().checked) return;
-    homeUpdates(); homeHoldings(); portfolioPage(); stockPage();
+    homeUpdates(); homeHoldings(); homeReports(); portfolioPage(); stockPage();
     setTimeout(stockPage, 900);   // after the page's own loader has had its say
   }
   document.addEventListener('hs-auth', run);

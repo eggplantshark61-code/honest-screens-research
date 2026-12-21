@@ -162,6 +162,23 @@
   .page-head{margin-bottom:26px}
   .page-head h1{font-size:clamp(1.9rem,4vw,2.6rem);margin:8px 0 8px}
   .page-head p{color:var(--muted);max-width:640px}
+
+  /* research tab */
+  .rs-why{margin:8px 0 0;padding:10px 14px;border-radius:10px;background:#fdecec;color:#8a1c1c;font-size:.9rem}
+  .rs-checks{margin:12px 0 16px;padding:12px 16px;border-radius:10px;background:#fff6e0;border:1px solid #ecd9a6;color:#5c3b02;font-size:.88rem}
+  .rs-checks ul{margin:8px 0 0;padding-left:1.1em}.rs-checks li{margin-bottom:5px;line-height:1.45}
+  .rs-cover{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin:16px 0}
+  .rs-cover img,.rs-nocover{width:150px;height:200px;border-radius:10px;object-fit:cover;border:1px solid #cdd8ea;flex:none}
+  .rs-nocover{display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;font-size:.82rem;color:#5c6e99;background:#f1f4f9}
+  .rs-cover>div:last-child{flex:1;min-width:220px}.rs-prompt{font-size:.86rem;line-height:1.45;color:#212531;background:#f1f4f9;border-radius:8px;padding:8px 12px;margin:4px 0 0}
+  .rs-label{display:block;margin:18px 0 8px}
+  .rb{border:1px solid #cdd8ea;border-radius:10px;margin-bottom:8px;background:#fff}
+  .rb-head{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#f1f4f9;border-radius:10px 10px 0 0;font-size:.8rem;color:#4a5777}
+  .rb-head b{margin-right:auto;font-weight:700}
+  .rb-ctl{font:inherit;font-size:.78rem;padding:3px 9px;border-radius:7px;border:1px solid #cdd8ea;background:#fff;color:#212531;cursor:pointer}
+  .rb-ctl:hover{background:#eaeef5}
+  .rb-body{padding:10px;display:grid;gap:8px}
+  .rb-body textarea.inp{min-height:0;line-height:1.5;resize:vertical}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -202,6 +219,7 @@
         <button class="adm-tab" type="button" role="tab" id="tabMembers" aria-selected="true">Members</button>
         <button class="adm-tab" type="button" role="tab" id="tabUpdates" aria-selected="false">Updates</button>
         <button class="adm-tab" type="button" role="tab" id="tabPortfolio" aria-selected="false">Portfolio</button>
+        <button class="adm-tab" type="button" role="tab" id="tabResearch" aria-selected="false">Research</button>
         <button class="adm-tab" type="button" role="tab" id="tabActivity" aria-selected="false">Activity</button>
         <button class="adm-tab" type="button" id="reload" style="margin-left:auto">Reload</button>
       </div>
@@ -267,7 +285,26 @@
         <div class="post-form" id="pfAdd"><h3>Add a position</h3>
           <p class="post-hint" style="margin:0 0 12px">The weight is a share of the whole book, stocks plus cash together. A new position is paid for out of cash, so cash goes down by the same amount.</p><div id="pfAddForm"></div>
           <p style="margin:10px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddFromCash" checked> Take this weight out of cash</label> <span class="post-hint" id="pfAddHint"></span></p>
+          <p style="margin:6px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddResearch" checked> Start a research draft for this stock</label> <span class="post-hint">It appears under Research when it is written.</span></p>
           <div class="post-actions"><button class="btn btn-p" type="button" id="pfAddGo">Add position</button><span class="post-hint">Its summary page fills in after the next morning update.</span></div></div>
+      </div>
+      <div id="researchTab" hidden>
+        <div class="msg" id="rsMsg" role="alert"></div>
+        <div class="pf-total" id="rsWriter"></div>
+        <div class="post-form">
+          <h3>Start a report</h3>
+          <p class="post-hint" style="margin:0 0 12px">The stock has to be an open position, because the figures come from its holding summary. The draft is written for you and waits here; nothing is published until you say so.</p>
+          <div class="pf-grid">
+            <div class="fld"><label for="rsTicker">Ticker</label><input class="inp" id="rsTicker" type="text" maxlength="8" autocomplete="off" style="text-transform:uppercase"></div>
+            <div class="fld"><label for="rsPeers">Compare with (optional)</label><input class="inp" id="rsPeers" type="text" maxlength="60" placeholder="Up to five tickers, for example V, MA"></div>
+            <div class="fld"><label for="rsAudience">Who can read it</label><select class="inp" id="rsAudience"><option value="members">Members only</option><option value="public">Everyone (public)</option></select></div>
+            <div class="fld pf-wide"><label for="rsTheme">Theme or angle (optional)</label><input class="inp" id="rsTheme" type="text" maxlength="300" placeholder="One line, for example: the shift from cash to digital payments"></div>
+          </div>
+          <div class="fld"><label for="rsNotes">Notes for the writer (optional)</label><textarea class="inp" id="rsNotes" maxlength="3000" style="min-height:80px" placeholder="What you think is driving the numbers, or anything the report should cover"></textarea></div>
+          <div class="post-actions"><button class="btn btn-p" type="button" id="rsGo">Start the report</button><span class="post-hint">Leave "Compare with" empty to compare against your other holdings in the same industry.</span></div>
+        </div>
+        <div class="group-head"><h3>Reports</h3><span><span id="rsCount"></span> <button class="btn btn-s" type="button" id="rsRefresh" style="padding:6px 14px;font-size:.84rem;margin-left:10px">Refresh</button></span></div>
+        <div id="rsList"></div>
       </div>
       <div id="activity" hidden></div>
     </div>
@@ -276,7 +313,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 11:59 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 21, 2026 · 12:35 AM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -434,7 +471,7 @@
       if(!editing) resetForm();
       HS.client.rpc('discord_status').then(function(r){ channels=(r&&!r.error&&r.data)||[]; drawChannels(); },function(){ drawChannels(); });
       loadUpdates(); loadPortfolio();
-      if(location.hash==='#updates') tab('updates'); else if(location.hash==='#activity') tab('activity'); else if(location.hash==='#portfolio') tab('portfolio');
+      if(location.hash==='#updates') tab('updates'); else if(location.hash==='#activity') tab('activity'); else if(location.hash==='#portfolio') tab('portfolio'); else if(location.hash==='#research') tab('research');
     }).catch(function(err){ show($('msg'),'err','The member list could not be loaded. '+HS.explain(err)); });
   }
   // ---------------- updates log ----------------
@@ -658,11 +695,174 @@
     var x=readAdd(); if(x.bad){ pfFail({message:x.bad}); return; }
     var w=x.row.weight, viaCash=$('pfAddFromCash').checked;
     if(viaCash&&w>cashNow()+0.005){ pfFail({message:'Cash is '+pct(cashNow())+' of the book, so it cannot cover a '+pct(w)+' position. Lower the weight, trim or close another position first, or untick the cash box.'}); return; }
-    HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return settle(-w,viaCash,'Added '+x.row.ticker+' at '+pct(w)+' of the book.'); }).catch(pfFail);
+    HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; var said='Added '+x.row.ticker+' at '+pct(w)+' of the book.';
+      if(!$('pfAddResearch').checked) return settle(-w,viaCash,said);
+      return startReport(x.row.ticker).then(function(){ return said+' A research draft has been requested.'; },function(e){ return said+' The research draft could not be started ('+(/already being prepared/.test((e&&e.message)||'')?'one is already being prepared':'the research tables may not be set up yet')+').'; })
+        .then(function(text){ return settle(-w,viaCash,text); }); }).catch(pfFail);
   });
 
+  // ---------------- research ----------------
+  var rs = { list: [], work: {}, timer: null, open: {} };
+  var RS_STATUS = {
+    queued: ['pending', 'Waiting for figures', 'The figures and filings are gathered by the "Update holding summaries" job: at the next morning update, or within a few minutes if the writer is connected.'],
+    ready: ['early', 'Waiting for the writer', 'The figures and filings are in. The writer (n8n) has been told and should pick it up shortly.'],
+    drafting: ['early', 'Being written', 'The writer is working on the draft. This usually takes a few minutes.'],
+    draft: ['admin', 'Draft', 'Written and waiting for you. Read it, fix what needs fixing, then publish.'],
+    published: ['active', 'Published', ''],
+    failed: ['expired', 'Could not be written', '']
+  };
+  var RS_CHARTS = [['quarter', 'Latest quarter against a year earlier'], ['revenue', 'Revenue by fiscal year'], ['profit', 'Net income and free cash flow'], ['margins', 'Margins'], ['peers', 'Peer comparison'], ['fairvalue', 'Market value against fair value']];
+  var RS_COVER = /^[a-z0-9][a-z0-9\-]{2,79}(-[0-9]{1,14})?\.(png|jpg|jpeg|webp)$/;
+  function rsMsg(kind, text) { show($('rsMsg'), kind, text); $('rsMsg').scrollIntoView({ block: 'nearest' }); }
+  function rsFail(err) { rsMsg('err', /start_report|rewrite_report|research_status|relation .*reports|schema cache/i.test((err && err.message) || '') ? 'The research tables are not set up yet. Run supabase-step3-research.sql in Supabase first.' : HS.explain(err)); }
+  function coverUrl(path) { return path && RS_COVER.test(path) ? String(window.HS_AUTH.url).replace(/\/$/, '') + '/storage/v1/object/public/report-covers/' + path : null; }
+
+  // one row of the text editor
+  function blockRow(b, list) {
+    var row = el('div', 'rb'), head = el('div', 'rb-head'), body = el('div', 'rb-body');
+    var names = { h: 'Heading', p: 'Paragraph', box: 'Tinted box', stats: 'Number tiles', chart: 'Chart' };
+    head.appendChild(el('b', '', names[b.t] || b.t));
+    function ctl(text, title, fn) { var x = el('button', 'rb-ctl', text); x.type = 'button'; x.title = title; x.addEventListener('click', fn); head.appendChild(x); }
+    ctl('\u2191', 'Move up', function () { var p = row.previousElementSibling; if (p) list.insertBefore(row, p); });
+    ctl('\u2193', 'Move down', function () { var n = row.nextElementSibling; if (n) list.insertBefore(n, row); });
+    ctl('Remove', 'Remove this part', function () { list.removeChild(row); });
+    function inp(value, ph, max) { var i = el('input', 'inp'); i.type = 'text'; i.value = value || ''; i.placeholder = ph; i.maxLength = max; i.setAttribute('aria-label', ph); body.appendChild(i); return i; }
+    function area(value, ph, rows) { var a = el('textarea', 'inp'); a.value = value || ''; a.placeholder = ph; a.rows = rows; a.setAttribute('aria-label', ph); body.appendChild(a); return a; }
+    var read;
+    if (b.t === 'h') { var h = inp(b.text, 'Heading', 120); read = function () { return h.value.trim() ? { t: 'h', text: h.value.trim() } : null; }; }
+    else if (b.t === 'p') { var lead = inp(b.b, 'Bold lead-in (optional)', 80), tx = area(b.text, 'Paragraph', 4); read = function () { var t = tx.value.replace(/\s+/g, ' ').trim(); if (!t) return null; return lead.value.trim() ? { t: 'p', b: lead.value.trim(), text: t } : { t: 'p', text: t }; }; }
+    else if (b.t === 'chart') { var sel = el('select', 'inp'); RS_CHARTS.forEach(function (c) { var o = el('option', '', c[1]); o.value = c[0]; sel.appendChild(o); }); sel.value = b.id || 'revenue'; sel.setAttribute('aria-label', 'Chart'); body.appendChild(sel); body.appendChild(el('p', 'post-hint', 'Drawn from the SEC figures. A chart with no figures behind it is left out of the page.')); read = function () { return { t: 'chart', id: sel.value }; }; }
+    else if (b.t === 'stats') {
+      var lines = (b.items || []).map(function (i) { return i.n + ' | ' + i.label; }).join('\n');
+      var st = area(lines, 'One tile per line: number | what it is', 4), src = inp(b.source, 'Where the numbers come from', 200);
+      read = function () { var items = st.value.split('\n').map(function (l) { var k = l.indexOf('|'); return k < 0 ? null : { n: l.slice(0, k).trim().slice(0, 14), label: l.slice(k + 1).trim().slice(0, 140) }; }).filter(function (i) { return i && i.n && i.label; }).slice(0, 4); return items.length ? { t: 'stats', items: items, source: src.value.trim() } : null; };
+    } else if (b.t === 'box') {
+      var ttl = inp(b.title, 'Box title', 90), asItems = !!(b.items && b.items.length);
+      var text = asItems ? b.items.map(function (i) { return (i.b ? i.b + ' ' : '') + i.text; }).join('\n') : (b.paragraphs || []).join('\n');
+      var bx = area(text, asItems ? 'One point per line. Text before the first colon is shown in bold.' : 'One paragraph per line', 5);
+      read = function () {
+        var ls = bx.value.split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean), out = { t: 'box', title: ttl.value.trim() };
+        if (!ls.length) return null;
+        if (asItems) out.items = ls.slice(0, 8).map(function (l) { var k = l.indexOf(':'); return k > 0 && k <= 60 ? { b: l.slice(0, k + 1), text: l.slice(k + 1).trim() } : { b: '', text: l }; }); else out.paragraphs = ls.slice(0, 6);
+        return out;
+      };
+    } else { read = function () { return null; }; }
+    row.appendChild(head); row.appendChild(body); row.read = read; return row;
+  }
+
+  function reportCard(r) {
+    var w = rs.work[r.id] || {}, meta = RS_STATUS[r.status] || ['pending', r.status, ''];
+    var card = el('div', 'mem'), top = el('div', 'mem-top'), who = el('div');
+    who.appendChild(el('h3', '', (r.title || 'Report on ' + r.ticker) + ' (' + r.ticker + ')'));
+    who.appendChild(el('p', '', 'Started ' + HS.fmtDate(String(r.created_at).slice(0, 10)) + ' \u00b7 ' + (r.audience === 'public' ? 'Public' : 'Members only') + (r.published_at ? ' \u00b7 published ' + HS.fmtDate(String(r.published_at).slice(0, 10)) : '')));
+    top.appendChild(who); top.appendChild(el('span', 'badge ' + meta[0], meta[1])); card.appendChild(top);
+    if (r.status === 'failed') card.appendChild(el('p', 'rs-why', w.error || 'No reason was recorded.'));
+    else if (meta[2]) card.appendChild(el('p', 'post-hint', meta[2]));
+    var actions = el('div', 'mem-actions');
+    function btn(text, cls, fn) { var b = el('button', 'btn ' + cls, text); b.type = 'button'; b.addEventListener('click', fn); actions.appendChild(b); return b; }
+    function call(p, done) { return p.then(function (res) { if (res.error) throw res.error; return loadResearch(done); }).catch(rsFail); }
+    var editable = r.status === 'draft' || r.status === 'published';
+    if (editable) {
+      var details = el('details', 'pf-edit'); if (rs.open[r.id]) details.open = true;
+      details.addEventListener('toggle', function () { rs.open[r.id] = details.open; });
+      details.appendChild(el('summary', '', r.status === 'draft' ? 'Edit the draft' : 'Edit'));
+      // things to check
+      if (w.checks && w.checks.length) { var ck = el('div', 'rs-checks'); ck.appendChild(el('b', '', 'Check before publishing (' + w.checks.length + ')')); var ul = el('ul'); w.checks.forEach(function (c) { ul.appendChild(el('li', '', c)); }); ck.appendChild(ul); details.appendChild(ck); }
+      var grid = el('div', 'pf-grid'), f = {};
+      [['title', 'Title', 'text', 140], ['subtitle', 'Subtitle', 'text', 200], ['kind', 'Label on the band', 'text', 40], ['author', 'Author', 'text', 80], ['report_date', 'Date', 'date', 10]].forEach(function (d) {
+        var box = el('div', 'fld' + (d[0] === 'subtitle' ? ' pf-wide' : '')), l = el('label', '', d[1]), i = el('input', 'inp'); i.type = d[2]; i.maxLength = d[3]; i.value = r[d[0]] || ''; i.id = 'rs' + r.id + d[0]; l.htmlFor = i.id; box.appendChild(l); box.appendChild(i); grid.appendChild(box); f[d[0]] = i; });
+      var ab = el('div', 'fld'), al = el('label', '', 'Who can read it'), as = el('select', 'inp'); as.id = 'rs' + r.id + 'aud'; al.htmlFor = as.id;
+      [['members', 'Members only'], ['public', 'Everyone (public)']].forEach(function (o) { var x = el('option', '', o[1]); x.value = o[0]; as.appendChild(x); }); as.value = r.audience; ab.appendChild(al); ab.appendChild(as); grid.appendChild(ab);
+      details.appendChild(grid);
+      // cover image
+      var cv = el('div', 'rs-cover'), url = coverUrl(r.cover_path);
+      if (url) { var im = el('img'); im.src = url; im.alt = 'Cover image'; cv.appendChild(im); } else cv.appendChild(el('div', 'rs-nocover', 'No cover image yet'));
+      var side = el('div'); side.appendChild(el('b', '', 'Cover image'));
+      side.appendChild(el('p', 'post-hint', 'A tall picture works best (for example 1024 by 1536). PNG, JPG or WebP, up to 6 MB.'));
+      var file = el('input'); file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp'; file.setAttribute('aria-label', 'Choose a cover image'); side.appendChild(file);
+      if (w.cover_prompt) { side.appendChild(el('p', 'post-hint', 'Idea for the picture, if you make your own in ChatGPT:')); side.appendChild(el('p', 'rs-prompt', w.cover_prompt)); }
+      file.addEventListener('change', function () {
+        var fl = file.files && file.files[0]; if (!fl) return;
+        var ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[fl.type];
+        if (!ext) { rsMsg('err', 'Choose a PNG, JPG or WebP picture.'); return; }
+        if (fl.size > 6 * 1024 * 1024) { rsMsg('err', 'That picture is over 6 MB. Save a smaller copy and try again.'); return; }
+        var path = r.slug + '-' + Date.now() + '.' + ext; file.disabled = true;
+        HS.client.storage.from('report-covers').upload(path, fl, { contentType: fl.type, upsert: false }).then(function (res) { if (res.error) throw res.error;
+          return HS.client.from('reports').update({ cover_path: path }).eq('id', r.id).select('id'); }).then(function (res) { if (res.error) throw res.error; return loadResearch('Cover image saved.'); }).catch(function (e) { file.disabled = false; rsFail(e); });
+      });
+      cv.appendChild(side); details.appendChild(cv);
+      // text
+      details.appendChild(el('b', 'rs-label', 'The report, part by part'));
+      var list = el('div', 'rb-list'); (r.blocks || []).forEach(function (b) { if (b && RS_STATUS && /^(h|p|box|stats|chart)$/.test(b.t)) list.appendChild(blockRow(b, list)); }); details.appendChild(list);
+      var addRow = el('div', 'post-actions'), addSel = el('select', 'inp'); addSel.style.maxWidth = '220px'; addSel.setAttribute('aria-label', 'Kind of part to add');
+      [['p', 'Paragraph'], ['h', 'Heading'], ['chart', 'Chart'], ['box', 'Tinted box'], ['stats', 'Number tiles']].forEach(function (o) { var x = el('option', '', o[1]); x.value = o[0]; addSel.appendChild(x); });
+      var addBtn = el('button', 'btn btn-s', 'Add at the end'); addBtn.type = 'button'; addBtn.addEventListener('click', function () { var t = addSel.value, nb = t === 'box' ? { t: 'box', title: '', paragraphs: [''] } : t === 'stats' ? { t: 'stats', items: [], source: '' } : { t: t }; var nr = blockRow(nb, list); list.appendChild(nr); nr.scrollIntoView({ block: 'center' }); });
+      addRow.appendChild(addSel); addRow.appendChild(addBtn); addRow.appendChild(el('span', 'post-hint', 'Use the arrows on a part to move it up.')); details.appendChild(addRow);
+      var read = function () {
+        var blocks = Array.prototype.map.call(list.children, function (row) { return row.read(); }).filter(Boolean);
+        var row = { title: f.title.value.trim(), subtitle: f.subtitle.value.trim(), kind: f.kind.value.trim() || 'Special report', author: f.author.value.trim() || 'Nathan Jimenez', report_date: f.report_date.value, audience: as.value, blocks: blocks };
+        if (!row.title) return { bad: 'Give the report a title.' };
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(row.report_date)) return { bad: 'Pick the report date.' };
+        if (!blocks.length) return { bad: 'The report has no text.' };
+        return { row: row };
+      };
+      var save = function (extra, done) { var x = read(); if (x.bad) { rsMsg('err', x.bad); return; } if (extra) for (var k in extra) x.row[k] = extra[k];
+        call(HS.client.from('reports').update(x.row).eq('id', r.id).select('id'), done); };
+      btn('Save changes', 'btn-p', function () { save(null, 'Saved.'); });
+      var pv = el('a', 'btn btn-s', 'Preview'); pv.href = 'report.html#' + r.slug; pv.target = '_blank'; pv.rel = 'noopener'; actions.appendChild(pv);
+      if (r.status === 'draft') btn('Save and publish', 'btn-p', function () { save({ status: 'published' }, 'Published. It is now listed under Research on the home page.'); });
+      else btn('Unpublish', 'btn-s', function () { call(HS.client.from('reports').update({ status: 'draft' }).eq('id', r.id).select('id'), 'Unpublished. It is a draft again and only you can see it.'); });
+      card.appendChild(details);
+    }
+    if (r.status === 'failed' || r.status === 'draft') btn(r.status === 'failed' ? 'Try again' : 'Write it again', 'btn-s', function (e) {
+      var b = e.currentTarget; if (r.status === 'draft' && b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Click again: this replaces the draft'; setTimeout(function () { b.removeAttribute('data-armed'); b.textContent = 'Write it again'; }, 4000); return; }
+      call(HS.client.rpc('rewrite_report', { p_id: r.id }), 'Asked for the report on ' + r.ticker + ' to be written again.'); });
+    if (r.status !== 'published') { var del = btn('Delete', 'btn-d', function () { if (del.getAttribute('data-armed') !== '1') { del.setAttribute('data-armed', '1'); del.textContent = 'Click again to delete for good'; setTimeout(function () { del.removeAttribute('data-armed'); del.textContent = 'Delete'; }, 4000); return; }
+      call(HS.client.from('reports').delete().eq('id', r.id).select('id'), 'Deleted the report on ' + r.ticker + '.'); }); }
+    card.appendChild(actions);
+    return card;
+  }
+  function drawResearch() {
+    var list = $('rsList'); list.textContent = '';
+    rs.list.forEach(function (r) { list.appendChild(reportCard(r)); });
+    if (!rs.list.length) list.appendChild(el('p', 'empty', 'No reports yet. Start one above, or add a position with the research box ticked.'));
+    $('rsCount').textContent = rs.list.length + (rs.list.length === 1 ? ' report' : ' reports');
+    var waiting = rs.list.some(function (r) { return r.status === 'queued' || r.status === 'ready' || r.status === 'drafting'; });
+    clearTimeout(rs.timer);
+    // while something is being prepared, look again every 20 seconds, unless a draft is open for editing
+    if (waiting) rsPoll();
+  }
+  function rsEditing() { return Object.keys(rs.open).some(function (k) { return rs.open[k]; }); }
+  function rsPoll() { clearTimeout(rs.timer); rs.timer = setTimeout(function () { if (!$('researchTab').hidden && !document.hidden && !rsEditing()) loadResearch(); else rsPoll(); }, 20000); }
+  function loadResearch(note) {
+    return Promise.all([HS.client.from('reports').select('id,slug,ticker,status,audience,kind,title,subtitle,author,report_date,blocks,cover_path,created_at,published_at').order('id', { ascending: false }),
+      HS.client.from('report_work').select('report_id,theme,writer_notes,peer_tickers,checks,cover_prompt,error'), HS.client.rpc('research_status')]).then(function (res) {
+      if (res[0].error) throw res[0].error; if (res[1].error) throw res[1].error;
+      rs.list = res[0].data || []; rs.work = {}; (res[1].data || []).forEach(function (w) { rs.work[w.report_id] = w; });
+      var st = res[2] && !res[2].error ? res[2].data : null, on = !!(st && st.writer_connected), box = $('rsWriter');
+      box.textContent = on ? 'Writer connected: drafts are written automatically.' : 'Writer not connected yet. Reports will wait as "Waiting for the writer" until the n8n workflow is set up and research-hook.sql has been run.';
+      box.className = 'pf-total' + (on ? '' : ' off');
+      drawResearch(); if (note) rsMsg('ok', note);
+    }).catch(function (err) { $('rsWriter').textContent = ''; rsFail(err); });
+  }
+  function startReport(ticker, theme, notes, peers, audience) {
+    return HS.client.rpc('start_report', { p_ticker: ticker, p_theme: theme || '', p_notes: notes || '', p_peers: peers || [], p_audience: audience || 'members' }).then(function (res) { if (res.error) throw res.error; return res.data; });
+  }
+  $('rsGo').addEventListener('click', function () {
+    var t = $('rsTicker').value.trim().toUpperCase();
+    if (!/^[A-Z][A-Z.\-]{0,7}$/.test(t)) { rsMsg('err', 'Enter the ticker of the stock the report is about.'); return; }
+    var peers = $('rsPeers').value.toUpperCase().split(/[^A-Z.\-]+/).filter(function (x) { return /^[A-Z][A-Z.\-]{0,7}$/.test(x); }).slice(0, 5);
+    $('rsGo').disabled = true;
+    startReport(t, $('rsTheme').value.trim(), $('rsNotes').value.trim(), peers, $('rsAudience').value).then(function () {
+      $('rsTicker').value = ''; $('rsPeers').value = ''; $('rsTheme').value = ''; $('rsNotes').value = '';
+      return loadResearch('Started a report on ' + t + '. It will appear below as a draft when it is written.');
+    }).catch(rsFail).then(function () { $('rsGo').disabled = false; });
+  });
+  $('rsRefresh').addEventListener('click', function () { loadResearch(); });
+
   function tab(which){
-    $('members').hidden=which!=='members'; $('activity').hidden=which!=='activity'; $('updatesTab').hidden=which!=='updates'; $('portfolioTab').hidden=which!=='portfolio';
+    $('members').hidden=which!=='members'; $('activity').hidden=which!=='activity'; $('updatesTab').hidden=which!=='updates'; $('portfolioTab').hidden=which!=='portfolio'; $('researchTab').hidden=which!=='research';
+    $('tabResearch').setAttribute('aria-selected',which==='research'?'true':'false'); if(which==='research'&&!rsEditing()) loadResearch();
     $('tabPortfolio').setAttribute('aria-selected',which==='portfolio'?'true':'false');
     $('tabMembers').setAttribute('aria-selected',which==='members'?'true':'false');
     $('tabUpdates').setAttribute('aria-selected',which==='updates'?'true':'false');
@@ -673,6 +873,7 @@
   $('tabUpdates').addEventListener('click',function(){ tab('updates'); });
   $('tabActivity').addEventListener('click',function(){ tab('activity'); });
   $('tabPortfolio').addEventListener('click',function(){ tab('portfolio'); });
+  $('tabResearch').addEventListener('click',function(){ tab('research'); });
   $('reload').addEventListener('click',function(){ load(); });
   HS.ready.then(function(){
     if(!HS.configured){ show($('msg'),'info','Sign-in is not switched on yet.'); return; }

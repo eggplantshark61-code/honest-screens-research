@@ -332,3 +332,17 @@ textarea.inp{min-height:92px;resize:vertical}
   .pf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pf-prices{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* research reports: list on the home page, link on the Portfolio page */
+.hs-reports{margin:8px 0 34px}
+.hs-reports h3{font-size:1.15rem;font-weight:800;margin:0 0 14px;color:#212531}
+.hs-reports-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.hs-report{display:flex;flex-direction:column;border:1px solid #cdd8ea;border-radius:14px;overflow:hidden;background:#fff;color:#212531;text-decoration:none;transition:box-shadow .2s,transform .15s}
+.hs-report:hover{box-shadow:0 14px 30px -18px rgba(23,42,110,.55);transform:translateY(-2px)}
+.hs-report-art{aspect-ratio:16/9;background:linear-gradient(160deg,#0b1437 0%,#172a6e 55%,#1d4ed8 100%);overflow:hidden}
+.hs-report-art img{width:100%;height:100%;object-fit:cover;display:block}
+.hs-report-text{display:flex;flex-direction:column;gap:5px;padding:14px 16px 16px}
+.hs-report-kind{font-size:.72rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#5c6e99}
+.hs-report-text b{font-size:1.08rem;line-height:1.25;font-weight:800;color:#172a6e}
+.hs-report-sub{font-size:.88rem;line-height:1.4;color:#4a5777}
+.rep-link{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#eaeef5;color:#1d4ed8!important;font-size:.72rem;font-weight:700;text-decoration:none;vertical-align:middle}

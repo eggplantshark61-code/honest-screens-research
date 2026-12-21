@@ -253,7 +253,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 10:50 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 21, 2026 · 12:35 AM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -317,7 +317,8 @@
   function invCell(r,open){
     var label=(r.n&&r.n!==r.s)?r.n+' <span class="tk">('+r.s+')</span>':r.s;
     // open positions link to their summary page (stock.html builds one for every stock in GROUPS)
-    if(open) label='<a href="stock.html#'+r.s+'" title="Open the holding summary">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
+    if(open) label='<a href="stock.html#'+r.s+'" title="Open the holding summary">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>'+(r.repUrl?' <a class="rep-link" href="'+r.repUrl+'" title="Open the research report">Report</a>':'');
+    else if(r.repUrl) label='<a href="'+r.repUrl+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
     else if(r.rep) label='<a href="index.html#report-'+r.rep+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
     return '<td class="inv" data-label="Investment">'+label+'</td>';
   }
