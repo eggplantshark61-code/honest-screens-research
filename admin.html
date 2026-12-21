@@ -264,7 +264,9 @@
         </div>
         <div class="group-head"><h3>Open positions</h3><span id="pfCount"></span></div>
         <div id="pfList"></div>
-        <div class="post-form" id="pfAdd"><h3>Add a position</h3><div id="pfAddForm"></div>
+        <div class="post-form" id="pfAdd"><h3>Add a position</h3>
+          <p class="post-hint" style="margin:0 0 12px">The weight is a share of the whole book, stocks plus cash together. A new position is paid for out of cash, so cash goes down by the same amount.</p><div id="pfAddForm"></div>
+          <p style="margin:10px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddFromCash" checked> Take this weight out of cash</label> <span class="post-hint" id="pfAddHint"></span></p>
           <div class="post-actions"><button class="btn btn-p" type="button" id="pfAddGo">Add position</button><span class="post-hint">Its summary page fills in after the next morning update.</span></div></div>
       </div>
       <div id="activity" hidden></div>
@@ -274,7 +276,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 10:50 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 11:59 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -532,7 +534,7 @@
   // ---------------- portfolio ----------------
   var pf={settings:null,open:[]};
   var PF_FIELDS=[['ticker','Ticker','text'],['name','Name','text'],['group_name','Group','text'],['group_note','Group note','text'],
-    ['opened_on','Open date','date'],['open_price','Open price','number'],['last_price','Recent price','number'],['weight','Weight, % of book','number'],
+    ['opened_on','Open date','date'],['open_price','Open price','number'],['last_price','Recent price','number'],['weight','Weight, % of the whole book','number'],
     ['color','Chart colour','color'],['report_id','Report id (optional)','text'],['sort','Order','number'],['notes','Notes','text']];
   function num(v){var n=parseFloat(v);return isFinite(n)?n:null;}
   function pfForm(box,values,lockTicker){
@@ -547,7 +549,8 @@
       w.appendChild(l); w.appendChild(i); grid.appendChild(w); inputs[f[0]]=i;
     });
     box.appendChild(grid);
-    return function read(){
+    read.inputs=inputs; return read;
+    function read(){
       var r={ticker:inputs.ticker.value.trim().toUpperCase(),name:inputs.name.value.trim(),group_name:inputs.group_name.value.trim(),group_note:inputs.group_note.value.trim(),
         opened_on:inputs.opened_on.value,open_price:num(inputs.open_price.value),last_price:num(inputs.last_price.value),weight:num(inputs.weight.value),
         color:inputs.color.value,report_id:inputs.report_id.value.trim().toLowerCase()||null,sort:Math.round(num(inputs.sort.value)||0),notes:inputs.notes.value.trim()};
@@ -559,8 +562,22 @@
       if(r.weight===null||r.weight<0||r.weight>100) return {bad:'The weight has to be between 0 and 100.'};
       if(r.report_id&&!/^[a-z0-9_\-]{1,40}$/.test(r.report_id)) return {bad:'The report id can only use lowercase letters, numbers, - and _.'};
       return {row:r};
-    };
+    }
   }
+  // Weights are a share of the whole book (stocks plus cash), so a change in a position's weight comes out of, or goes back into, cash.
+  function cashNow(){ return pf.settings&&pf.settings.cash_pct!=null?+pf.settings.cash_pct:0; }
+  function r2(n){ return Math.round(n*100)/100; }
+  function pct(n){ return r2(n).toFixed(2)+'%'; }
+  function moveCash(delta){ var next=r2(cashNow()+delta); if(next<0) next=0;
+    return HS.client.from('portfolio_settings').update({cash_pct:next}).eq('id',true).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'not saved'}; return next; }); }
+  // after a position change: move the cash, then report. If the cash step fails the position is already saved, so say what to set by hand.
+  function settle(delta,useCash,text){
+    if(!useCash||!delta) return pfDone(text+(delta?' Cash was left as it is, so check that the weights and cash still come to 100%.':''));
+    var want=r2(cashNow()+delta);
+    return moveCash(delta).then(function(next){ return pfDone(text+' Cash is now '+pct(next)+' of the book.'); },
+      function(){ return pfDone(text+' The cash figure could not be updated, so set cash to '+pct(want)+' under Book figures.'); });
+  }
+  function cashBox(text){ var l=el('label','pf-cashopt'), c=el('input'); c.type='checkbox'; c.checked=true; l.style.cssText='display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer'; l.appendChild(c); l.appendChild(document.createTextNode(text)); l.box=c; return l; }
   function pfDone(text){ if(window.HSData) window.HSData.clear(); return loadPortfolio().then(function(){ show($('pfMsg'),'ok',text); $('pfMsg').scrollIntoView({block:'nearest'}); }); }
   function pfFail(err){ show($('pfMsg'),'err',/positions_one_open_per_ticker|duplicate key/.test((err&&err.message)||'')?'That stock is already an open position.':HS.explain(err)); $('pfMsg').scrollIntoView({block:'nearest'}); }
   function drawPortfolio(){
@@ -578,20 +595,23 @@
       var formBox=el('div'); details.appendChild(formBox); var read=pfForm(formBox,r,true);
       var actions=el('div','mem-actions');
       function btn(text,cls,fn){ var b=el('button','btn '+cls,text); b.type='button'; b.addEventListener('click',fn); actions.appendChild(b); return b; }
+      var useCash=cashBox('Move weight changes to or from cash');
       btn('Save changes','btn-p',function(){ var x=read(); if(x.bad){ pfFail({message:x.bad}); return; } delete x.row.ticker;
-        HS.client.from('positions').update(x.row).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return pfDone('Saved '+r.ticker+'.'); }).catch(pfFail); });
+        var diff=r2(x.row.weight-(+r.weight)), viaCash=useCash.box.checked;
+        if(viaCash&&diff>cashNow()+0.005){ pfFail({message:'Cash is '+pct(cashNow())+' of the book, so it cannot cover raising '+r.ticker+' by '+pct(diff)+'. Lower the weight, trim another position first, or untick the cash box.'}); return; }
+        HS.client.from('positions').update(x.row).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return settle(-diff,viaCash,'Saved '+r.ticker+'.'); }).catch(pfFail); });
       var closeBox=el('span','pf-close'); closeBox.hidden=true;
       var cd=el('input','inp'); cd.type='date'; cd.value=HS.today(); cd.setAttribute('aria-label','Close date');
       var cp=el('input','inp'); cp.type='number'; cp.step='0.0001'; cp.min='0'; cp.placeholder='Close price'; cp.value=String(+r.last_price); cp.setAttribute('aria-label','Close price');
       var cgo=el('button','btn btn-d','Confirm close'); cgo.type='button';
       cgo.addEventListener('click',function(){ var price=num(cp.value); if(!/^\d{4}-\d{2}-\d{2}$/.test(cd.value)||!(price>0)){ pfFail({message:'Closing needs a date and a price above zero.'}); return; }
         HS.client.from('positions').update({status:'closed',closed_on:cd.value,close_price:price,weight:0}).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'};
-          return pfDone('Closed '+r.ticker+'. It now shows under closed positions. Remember to move its weight into cash or other positions.'); }).catch(pfFail); });
+          return settle(+r.weight,useCash.box.checked,'Closed '+r.ticker+'. It now shows under closed positions.'+(useCash.box.checked&&+r.weight?' Its '+pct(+r.weight)+' went back to cash.':'')); }).catch(pfFail); });
       closeBox.appendChild(cd); closeBox.appendChild(cp); closeBox.appendChild(cgo);
       btn('Close position\u2026','btn-s',function(){ closeBox.hidden=!closeBox.hidden; });
       var del=btn('Delete','btn-d',function(){ if(del.getAttribute('data-armed')!=='1'){ del.setAttribute('data-armed','1'); del.textContent='Click again to delete for good'; setTimeout(function(){ del.removeAttribute('data-armed'); del.textContent='Delete'; },4000); return; }
-        HS.client.from('positions').delete().eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; return pfDone('Deleted '+r.ticker+'. Use this only for a mistake; a real exit should be closed instead.'); }).catch(pfFail); });
-      actions.appendChild(closeBox); details.appendChild(actions); card.appendChild(details); list.appendChild(card);
+        HS.client.from('positions').delete().eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; return settle(+r.weight,useCash.box.checked,'Deleted '+r.ticker+'. Use this only for a mistake; a real exit should be closed instead.'+(useCash.box.checked&&+r.weight?' Its '+pct(+r.weight)+' went back to cash.':'')); }).catch(pfFail); });
+      actions.appendChild(closeBox); actions.appendChild(useCash); details.appendChild(actions); card.appendChild(details); list.appendChild(card);
     });
     if(!pf.open.length) list.appendChild(el('p','empty','There are no open positions.'));
   }
@@ -608,6 +628,7 @@
       pf.open=res[0].data||[]; pf.settings=(res[1].data||[])[0]||null; drawPortfolio();
       var last=pf.open[pf.open.length-1];
       readAdd=pfForm($('pfAddForm'),{ticker:'',name:'',group_name:last?last.group_name:'New buys',group_note:'',opened_on:HS.today(),open_price:'',last_price:'',weight:'',color:'#4b7bec',report_id:'',sort:last?(+last.sort+10):10,notes:''},false);
+      readAdd.inputs.weight.addEventListener('input',addHint); addHint();
     }).catch(function(err){ show($('pfMsg'),'err','The portfolio could not be loaded. '+HS.explain(err)); });
   }
   $('pfSavePrices').addEventListener('click',function(){
@@ -626,9 +647,18 @@
     if(cash===null||cash<0||cash>100||gain===null){ pfFail({message:'Enter the cash share (0 to 100) and the total tracked gain.'}); return; }
     HS.client.from('portfolio_settings').update({cash_pct:cash,total_gain:gain,holdings_note:$('pfNote').value.trim()}).eq('id',true).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return pfDone('Saved the book figures.'); }).catch(pfFail);
   });
+  function addHint(){
+    var w=readAdd?num(readAdd.inputs.weight.value):null, on=$('pfAddFromCash').checked, h=$('pfAddHint');
+    if(!on){ h.textContent='Cash stays at '+pct(cashNow())+'. Lower other positions yourself so the book still comes to 100%.'; return; }
+    if(!(w>0)){ h.textContent='Cash is '+pct(cashNow())+' of the book now.'; return; }
+    h.textContent=w>cashNow()+0.005?'Cash is only '+pct(cashNow())+', which does not cover '+pct(w)+'.':'Cash goes from '+pct(cashNow())+' to '+pct(cashNow()-w)+'.';
+  }
+  $('pfAddFromCash').addEventListener('change',addHint);
   $('pfAddGo').addEventListener('click',function(){
     var x=readAdd(); if(x.bad){ pfFail({message:x.bad}); return; }
-    HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return pfDone('Added '+x.row.ticker+'. Check that the weights and cash still come to 100%.'); }).catch(pfFail);
+    var w=x.row.weight, viaCash=$('pfAddFromCash').checked;
+    if(viaCash&&w>cashNow()+0.005){ pfFail({message:'Cash is '+pct(cashNow())+' of the book, so it cannot cover a '+pct(w)+' position. Lower the weight, trim or close another position first, or untick the cash box.'}); return; }
+    HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return settle(-w,viaCash,'Added '+x.row.ticker+' at '+pct(w)+' of the book.'); }).catch(pfFail);
   });
 
   function tab(which){
