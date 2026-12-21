@@ -77,7 +77,7 @@
         });
       }
       var t = m[1].toUpperCase();
-      return Promise.all([portfolio(), HS.client.from('stock_summaries').select('data').eq('ticker', t).limit(1)]).then(function (res) {
+      return Promise.all([portfolio(), HS.client.from('stock_summaries').select('data').eq('ticker', t).limit(1), priceStats(t)]).then(function (res) {
         if (res[1].error) throw res[1].error;
         var row = (res[1].data || [])[0];
         if (!row || !row.data) throw new Error('none');
@@ -86,8 +86,9 @@
           // position details always come from the live table, so an edit shows without waiting for the morning job
           d.pos = posForPage(p);
           d.price = +p.last_price;
-          if (res[0].settings) d.priceDate = shortDate(res[0].settings.as_of);
+          if (res[0].settings) d.priceDate = pricedLabel(res[0].settings);
         }
+        if (res[2] && res[2][t]) d.px = res[2][t];
         return d;
       });
     });
@@ -110,7 +111,34 @@
     return repCache.p;
   }
   function reportFor(list, ticker) { for (var i = 0; i < list.length; i++) if (list[i].ticker === ticker) return 'report.html#' + list[i].slug; return undefined; }
+  // the price-based scores the price job works out (absent until that job has run; never an error for the page)
+  function priceStats(ticker) {
+    var HS = auth(), q = HS.client.from('price_stats').select('ticker,data');
+    if (ticker) q = q.eq('ticker', ticker);
+    return q.then(function (res) { var by = {}; if (!res.error) (res.data || []).forEach(function (r) { by[r.ticker] = r.data; }); return by; }, function () { return {}; });
+  }
+  // "Dec 21, 2026" or, when the price job stamped a time today, "Dec 21, 2026, 2:37 PM ET"
+  function pricedLabel(settings) {
+    var label = shortDate(settings.as_of);
+    try { if (settings.priced_at) { var at = new Date(settings.priced_at); if (!isNaN(at) && at.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) === String(settings.as_of).slice(0, 10)) label += ', ' + at.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }) + ' ET'; } } catch (e) {}
+    return label;
+  }
+  // every holding's summary at once, with the live price and position laid over it (for the ranks table)
+  function summaries() {
+    if (!active()) return Promise.reject(new Error('signin'));
+    var HS = auth();
+    return Promise.all([portfolio(), HS.client.from('stock_summaries').select('ticker,data'), priceStats()]).then(function (res) {
+      if (res[1].error) throw res[1].error;
+      var by = {}; (res[1].data || []).forEach(function (r) { by[r.ticker] = r.data; });
+      return res[0].open.map(function (p) {
+        var d = by[p.ticker] ? JSON.parse(JSON.stringify(by[p.ticker])) : { t: p.ticker, name: p.name, noData: true };
+        d.pos = posForPage(p); d.price = +p.last_price; if (res[2][p.ticker]) d.px = res[2][p.ticker];
+        return d;
+      });
+    });
+  }
   window.HSData = {
+    summaries: summaries,
     reports: reports,
     portfolio: portfolio,
     getJSON: getJSON,
@@ -214,10 +242,13 @@
         byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +r.open_price, last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), notes: esc(r.notes) });
       });
       window.GROUPS = order;
-      if (p.settings) { window.AS_OF = shortDate(p.settings.as_of); window.CASH = +p.settings.cash_pct; window.TOTAL_GAIN = +p.settings.total_gain; }
+      if (p.settings) { window.AS_OF = pricedLabel(p.settings); window.CASH = +p.settings.cash_pct; window.TOTAL_GAIN = +p.settings.total_gain; }
       if (closedStatic === null) closedStatic = (window.CLOSED || []).slice();
       window.CLOSED = p.closed.map(function (r) { return { n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +r.open_price, x: shortDate(r.closed_on), close: +r.close_price, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker) }; }).concat(closedStatic);
       window.render();
+      // our own ranks for every holding, under the positions
+      var ranksBox = document.getElementById('ranks');
+      if (ranksBox && window.HSRanks) summaries().then(function (list) { ranksBox.innerHTML = window.HSRanks.tableHtml(list); }).catch(function () { ranksBox.textContent = ''; });
       if (p.closed.length) {
         var count = document.getElementById('closedCount'), head = count && count.previousElementSibling;
         if (head) head.textContent = 'Closed with a recorded entry and exit price';

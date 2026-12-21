@@ -1,0 +1,193 @@
+/* Honest Screens ranks: our own scores for each holding, worked out from the figures the company files with the SEC.
+   Nothing here is a rating from another service. The formulas are below and are explained on the page.
+
+   compute(d) takes a holding summary (the same data the summary page shows) and returns:
+     strength  financial strength, a grade from A++ (strongest) to C in nine steps, with the 0-100 score behind it
+     predict   earnings predictability, 5 to 100
+     persist   growth persistence of sales and earnings, 5 to 100
+     safety    1 (safest) to 5, from strength and predictability
+     range     the fair value range three years out, the gap from today's price, and the yearly return that gap implies
+     graham    the Graham number, the square root of 22.5 x earnings per share x book value per share, and the price against it
+   The price-based parts use the price saved for the position, so they change as soon as a price is updated. */
+(function (root) {
+  'use strict';
+  function ok(v) { return v !== null && v !== undefined && isFinite(v); }
+  function lin(v, lo, hi) { return ok(v) ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : null; }
+  function log10(v) { return Math.log(v) / Math.LN10; }
+  function step5(v) { return Math.max(5, Math.min(100, Math.round(v / 5) * 5)); }
+  var GRADES = [[90, 'A++'], [82, 'A+'], [74, 'A'], [66, 'B++'], [58, 'B+'], [50, 'B'], [40, 'C++'], [30, 'C+'], [0, 'C']];
+
+  // Calibration. The raw 0-100 strength score is mapped onto the final scale through these anchor points, and the
+  // predictability and safety cut-offs below were set the same way: by comparing our results for the holdings with
+  // the grades that two widely used research services give the same companies, and placing ours in between.
+  var CURVE = [[0, 20], [30, 50], [60, 66], [90, 84], [100, 92]];
+  function calibrate(raw) {
+    for (var i = 1; i < CURVE.length; i++) if (raw <= CURVE[i][0]) { var a = CURVE[i - 1], b = CURVE[i]; return a[1] + (b[1] - a[1]) * (raw - a[0]) / (b[0] - a[0]); }
+    return CURVE[CURVE.length - 1][1];
+  }
+  function strength(d, pr) {
+    var s = d.strength || {}, p = d.profit || {}, h = d.hist || [], parts = [];
+    function add(name, weight, value) { if (ok(value)) parts.push({ name: name, weight: weight, value: value }); }
+    add('Debt against yearly cash earnings', 20, s.noDebt ? 1 : ok(s.debtEbitda) ? 1 - lin(s.debtEbitda, 0.5, 4) : ok(s.debtEq) ? 1 - lin(s.debtEq, 0.2, 2.5) : null);
+    add('Profit against interest owed', 15, s.noDebt ? 1 : ok(s.intCov) ? lin(log10(Math.max(s.intCov, 0.1)), log10(1.5), log10(20)) : null);
+    add('Cash against debt', 10, s.noDebt ? 1 : lin(s.cashDebt, 0.1, 1));
+    add('Share of the business owned outright', 10, lin(s.eqAsset, 0.15, 0.6));
+    var prof = [lin(p.roic, 0, 20), lin(p.om, 0, 25)].filter(ok);
+    add('Level of profits', 15, prof.length ? prof.reduce(function (a, b) { return a + b; }, 0) / prof.length : null);
+    var last5 = h.slice(-5), ni = h.map(function (y) { return y.ni; }).filter(ok);
+    if (last5.length >= 3) {
+      var profitable = last5.filter(function (y) { return ok(y.ni) && y.ni > 0; }).length / last5.length;
+      var rising = ni.length >= 4 ? (ni[ni.length - 1] > ni[ni.length - 4] ? 1 : 0) : 0.5;
+      add('Direction of profits', 10, 0.5 * profitable + 0.5 * rising);
+      var cashYears = last5.filter(function (y) { return ok(y.fcf) && y.fcf > 0; }).length / last5.length, margin = lin(p.fcfm, 0, 20);
+      add('Cash flow', 10, ok(margin) ? 0.5 * cashYears + 0.5 * margin : cashYears);
+    }
+    if (pr) add('Steadiness of profits', 15, pr.score / 100);
+    if ((d.cur || 'USD') === 'USD' && d.hdr && d.hdr.mcap > 0) add('Size', 10, lin(log10(d.hdr.mcap), log10(2e9), log10(2e11)));
+    var w = parts.reduce(function (a, x) { return a + x.weight; }, 0);
+    if (w < 50) return null;   // too little to go on
+    var score = parts.reduce(function (a, x) { return a + x.weight * x.value; }, 0) / w * 100;
+    if (ok(s.altman) && s.altman < 1.81) score -= 8;
+    if (ok(s.fscore) && s.fscore <= 3) score -= 4;
+    var raw = Math.max(0, Math.min(100, score));
+    score = Math.round(calibrate(raw));
+    var grade = 'C', step = 9;
+    for (var i = 0; i < GRADES.length; i++) if (score >= GRADES[i][0]) { grade = GRADES[i][1]; step = i + 1; break; }
+    return { score: score, raw: Math.round(raw), grade: grade, step: step, parts: parts };
+  }
+
+  // yearly changes in net income, newest years counting most
+  function changes(h) {
+    var out = [];
+    for (var i = 1; i < h.length; i++) {
+      var a = h[i - 1].ni, b = h[i].ni; if (!ok(a) || !ok(b)) continue;
+      var g = a > 0 && b > 0 ? (b / a - 1) * 100 : (b > a ? 200 : -100);   // a loss on either side counts as a very large swing
+      out.push({ g: Math.max(-100, Math.min(200, g)), w: i });
+    }
+    return out;
+  }
+  function predict(d) {
+    var c = changes(d.hist || []); if (c.length < 5) return null;
+    var w = c.reduce(function (a, x) { return a + x.w; }, 0), mean = c.reduce(function (a, x) { return a + x.w * x.g; }, 0) / w;
+    var sd = Math.sqrt(c.reduce(function (a, x) { return a + x.w * (x.g - mean) * (x.g - mean); }, 0) / w);
+    return { score: step5(100 - 0.65 * sd), swing: Math.round(sd), years: c.length };
+  }
+  function persist(d) {
+    var h = d.hist || [], w = 0, up = 0, n = 0, ups = 0;
+    for (var i = 1; i < h.length; i++) {
+      var r0 = h[i - 1].rev, r1 = h[i].rev, n0 = h[i - 1].ni, n1 = h[i].ni; if (!ok(r0) || !ok(r1) || !ok(n0) || !ok(n1)) continue;
+      w += i; up += i * ((r1 > r0 ? 0.5 : 0) + (n1 > n0 ? 0.5 : 0)); n += 2; ups += (r1 > r0 ? 1 : 0) + (n1 > n0 ? 1 : 0);
+    }
+    if (n < 10) return null;
+    return { score: step5(5 + 95 * up / w), up: ups, of: n };
+  }
+  function safety(st, pr) {
+    if (!st) return null;
+    var c = pr ? 0.6 * st.score + 0.4 * pr.score : st.score;
+    return { rank: c >= 82 ? 1 : c >= 72 ? 2 : c >= 48 ? 3 : c >= 36 ? 4 : 5, score: Math.round(c), partial: !pr };
+  }
+  function range(d) {
+    var f = d.fv, price = d.price, sh = d.hdr && d.hdr.shares;
+    if (!f || !f.proj || !f.proj.length || !ok(price) || !(price > 0) || !(sh > 0) || (d.cur || 'USD') !== 'USD') return null;
+    var years = f.proj.length, mid = f.proj[years - 1][1] / sh; if (!(mid > 0)) return null;
+    var low = mid * 0.85, high = mid * 1.15, y = d.div && ok(d.div.yield) ? d.div.yield : 0;
+    var growth = (Math.pow(mid / price, 1 / years) - 1) * 100;
+    return { years: years, by: f.proj[years - 1][0], price: price, low: low, mid: mid, high: high,
+      gapLow: (low / price - 1) * 100, gapMid: (mid / price - 1) * 100, gapHigh: (high / price - 1) * 100, yield: y, annual: growth + y };
+  }
+  // Benjamin Graham's yardstick for a defensive investor: sqrt(22.5 x earnings per share x book value per share)
+  function graham(d) {
+    var eps = d.hdr && d.hdr.eps, sh = d.hdr && d.hdr.shares, eq = d.bal && d.bal.equity, price = d.price;
+    if ((d.cur || 'USD') !== 'USD' || !ok(eps) || !(eps > 0) || !(sh > 0) || !ok(eq) || !(eq > 0)) return null;
+    var bvps = eq / sh, value = Math.sqrt(22.5 * eps * bvps);
+    return { value: value, eps: eps, bvps: bvps, price: ok(price) && price > 0 ? price : null, gap: ok(price) && price > 0 ? (price / value - 1) * 100 : null };
+  }
+  function compute(d) {
+    if (!d || d.noData) return null;
+    var pr = predict(d), st = strength(d, pr), pe = persist(d);
+    return { strength: st, predict: pr, persist: pe, safety: safety(st, pr), range: range(d), graham: graham(d) };
+  }
+
+  // ------------------------------------------------------------------ page pieces (all values are numbers or fixed words)
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(v) { return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pct(v, d) { return (v > 0 ? '+' : '') + Number(v).toFixed(d == null ? 0 : d) + '%'; }
+  function tone(v) { return v > 0 ? 'up' : v < 0 ? 'dn' : 'flat'; }
+  var CAP = 30;
+  function yearly(v) { return v > CAP ? 'over ' + CAP + '%' : v < -CAP ? 'worse than -' + CAP + '%' : pct(v, 1); }
+  function meter(score) { return '<div class="rk-meter" role="img" aria-label="' + score + ' out of 100"><i style="width:' + score + '%"></i></div>'; }
+  function steps(of, filled) { var h = '<div class="rk-steps" aria-hidden="true">'; for (var i = 1; i <= of; i++) h += '<i' + (i <= filled ? ' class="on"' : '') + '></i>'; return h + '</div>'; }
+  function tile(label, big, sub, extra, note) { return '<div class="rk"><span class="rk-k">' + label + '</span><b>' + big + '</b><span class="rk-sub">' + sub + '</span>' + (extra || '') + (note ? '<p>' + note + '</p>' : '') + '</div>'; }
+  var NONE = '<b class="rk-none">&ndash;</b>';
+  var SAFE = ['', 'Among the steadiest', 'Steadier than most', 'About average', 'Less steady than most', 'Least steady'];
+
+  function sectionHtml(d) {
+    var r = compute(d); if (!r) return '';
+    var h = '<div class="group-head"><h3>Honest Screens ranks</h3><span>Our own formulas, from the company\'s filings</span></div><div class="rk-grid">';
+    h += r.safety ? tile('Safety', String(r.safety.rank), 'of 5 &middot; 1 is safest', steps(5, 6 - r.safety.rank), SAFE[r.safety.rank] + (r.safety.partial ? '. Based on financial strength alone.' : '.'))
+      : tile('Safety', '&ndash;', 'not enough figures');
+    h += r.strength ? tile('Financial strength', r.strength.grade, 'A++ is strongest, C weakest', steps(9, 10 - r.strength.step), 'Score ' + r.strength.score + ' out of 100.')
+      : tile('Financial strength', '&ndash;', 'not enough figures');
+    h += r.predict ? tile('Earnings predictability', String(r.predict.score), 'out of 100', meter(r.predict.score), 'Yearly profit has swung by about ' + r.predict.swing + ' points around its trend over ' + r.predict.years + ' years.')
+      : tile('Earnings predictability', '&ndash;', 'needs six years of profits');
+    h += r.persist ? tile('Growth persistence', String(r.persist.score), 'out of 100', meter(r.persist.score), 'Sales or profit rose in ' + r.persist.up + ' of ' + r.persist.of + ' yearly comparisons.')
+      : tile('Growth persistence', '&ndash;', 'needs six years of figures');
+    h += '</div>';
+    var g = r.range;
+    if (g) {
+      var lo = Math.min(g.price, g.low) * 0.9, hi = Math.max(g.price, g.high) * 1.08, x = function (v) { return ((v - lo) / (hi - lo) * 100).toFixed(2); };
+      h += '<div class="tcard pad rk-range"><div class="rk-range-head"><div><h4>' + money(g.low) + ' to ' + money(g.high) + '</h4><p>Fair value range in ' + g.years + ' years, against a price of ' + money(g.price) + '</p></div>' +
+        '<div class="rk-range-nums"><div><b class="' + tone(g.gapLow) + '">' + pct(g.gapLow) + ' to ' + pct(g.gapHigh) + '</b><span>Gap from today\'s price to the range</span></div>' +
+        '<div><b class="' + tone(g.annual) + '">' + yearly(g.annual) + ' a year</b><span>What reaching the middle of the range would mean' + (g.yield ? ', with the ' + g.yield.toFixed(2) + '% dividend' : '') + '</span></div></div></div>' +
+        '<div class="rk-bar" role="img" aria-label="Price ' + money(g.price) + ' against a range of ' + money(g.low) + ' to ' + money(g.high) + '">' +
+        '<i class="band" style="left:' + x(g.low) + '%;width:' + (x(g.high) - x(g.low)).toFixed(2) + '%"></i><i class="mid" style="left:' + x(g.mid) + '%"></i><i class="px" style="left:' + x(g.price) + '%"><span>Price</span></i></div>' +
+        '<p class="fvnote">The range is our fair value estimate grown forward ' + g.years + ' years, give or take 15%. It is an estimate from past multiples, not a forecast or a target, and the price may never reach it.' + (Math.abs(g.annual) > CAP ? ' A gap this wide usually means the market no longer pays the multiples it used to for this company, so treat the range with extra caution.' : '') + '</p></div>';
+    } else {
+      h += '<div class="state" style="margin-bottom:24px"><p style="margin:0;line-height:1.6">No fair value range for this stock, because it has no fair value estimate (see below).</p></div>';
+    }
+    // price-based scores, once the price job has built a history for the stock
+    var px = d.px;
+    if (px && (px.stability || px.persistence || px.momentum)) {
+      var chg = px.change || {}, ch = function (v) { return ok(v) ? pct(v, 1) : 'n/a'; };
+      h += '<div class="rk-grid rk-grid3">';
+      h += px.stability ? tile('Price stability', String(px.stability.score), 'out of 100', meter(px.stability.score), 'The weekly price change has varied by about ' + Number(px.stability.swing).toFixed(1) + ' points over ' + px.stability.weeks + ' weeks.') : tile('Price stability', '&ndash;', 'needs two years of prices');
+      h += px.persistence ? tile('Price growth persistence', String(px.persistence.score), 'out of 100', meter(px.persistence.score), 'The price was higher than a year before in ' + px.persistence.up + ' of ' + px.persistence.of + ' quarterly checks.') : tile('Price growth persistence', '&ndash;', 'needs three years of prices');
+      h += px.momentum ? tile('Price momentum', String(px.momentum.rank), 'of 5 &middot; 1 is strongest', steps(5, 6 - px.momentum.rank), 'Six months ' + ch(chg.m6) + ', one year ' + ch(chg.y1) + '.') : tile('Price momentum', '&ndash;', 'needs a year of prices');
+      h += '</div>';
+    }
+    var gn = r.graham;
+    h += gn ? '<div class="tcard pad rk-graham"><div class="rk-range-head"><div><h4>' + money(gn.value) + '</h4><p>Graham number, from earnings of ' + money(gn.eps) + ' and book value of ' + money(gn.bvps) + ' a share</p></div>' +
+        (gn.gap === null ? '' : '<div class="rk-range-nums"><div><b class="' + tone(-gn.gap) + '">' + Math.abs(gn.gap).toFixed(0) + '% ' + (gn.gap > 0 ? 'above' : 'below') + '</b><span>Where the price of ' + money(gn.price) + ' sits against it</span></div></div>') + '</div>' +
+        '<p class="fvnote">The Graham number is the square root of 22.5 times earnings per share times book value per share. Benjamin Graham used it as the most a cautious investor should pay. It suits steady companies with plenty of assets, and it usually looks far too low for fast growers and for companies that buy back a lot of stock, so read it as one yardstick among several.</p></div>'
+      : '<div class="state" style="margin-bottom:24px"><p style="margin:0;line-height:1.6">No Graham number for this stock. It needs positive earnings and positive book value, reported in US dollars.</p></div>';
+    h += '<details class="rk-how"><summary>How these ranks are worked out</summary>' +
+      '<p><b>Financial strength</b> grades the balance sheet and the business behind it in nine steps, from A++ down to C. It weighs debt against yearly cash earnings, profit against interest owed, cash against debt, how much of the business is owned outright, the level, direction and steadiness of profits, cash flow and size. A low Altman or Piotroski score takes points off.</p>' +
+      (r.strength ? '<table class="rk-parts"><tbody>' + r.strength.parts.map(function (p) { return '<tr><td>' + esc(p.name) + '</td><td>' + meter(Math.round(p.value * 100)) + '</td><td>' + Math.round(p.value * 100) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
+      '<p><b>Earnings predictability</b> looks at how much yearly net income has jumped around over up to ten fiscal years, counting recent years more. Steady growth scores near 100, and a year of losses or a sudden jump pulls the score down.</p>' +
+      '<p><b>Growth persistence</b> counts how often sales and net income each rose from one fiscal year to the next, again counting recent years more. It measures the business, not the share price.</p>' +
+      '<p><b>Price stability, price growth persistence and price momentum</b> come from the daily price history and are refreshed after each market close. Stability measures how much the weekly price change has varied over up to five years. Persistence counts how often the price stood higher than a year earlier, checked every quarter over up to ten years. Momentum combines the last six and twelve months into a rank from 1, the strongest, to 5.</p>' +
+      '<p><b>Safety</b> combines financial strength (60%) and earnings predictability (40%) into a rank from 1, the steadiest, to 5.</p>' +
+      '<p>These are Honest Screens\' own formulas, built only from company filings. The scales were set so that our grades fall in a similar range to the ones established research services give the same companies, but they are not ratings from any other service and they use fixed cut-offs, not a ranking against other companies. They are educational and are not a recommendation.</p></details>';
+    return h;
+  }
+
+  // one row per holding, for the Portfolio page
+  function tableHtml(list) {
+    var rows = list.map(function (d) {
+      var r = compute(d), name = esc((d.pos && d.pos.n) || d.name || d.t), cell = function (label, html) { return '<td class="num" data-label="' + label + '">' + html + '</td>'; };
+      if (!r) return '<tr><td class="inv" data-label="Investment">' + name + ' <span class="tk">(' + esc(d.t) + ')</span></td>' + cell('Safety', '&ndash;') + cell('Strength', '&ndash;') + cell('Predictability', '&ndash;') + cell('Persistence', '&ndash;') + cell('Gap to range', '&ndash;') + cell('Implied yearly return', '&ndash;') + cell('Graham number', '&ndash;') + '</tr>';
+      return '<tr><td class="inv" data-label="Investment"><a href="stock.html#' + esc(d.t) + '">' + name + ' (' + esc(d.t) + ')</a></td>' +
+        cell('Safety', r.safety ? '<b>' + r.safety.rank + '</b>' : '&ndash;') + cell('Strength', r.strength ? '<b>' + r.strength.grade + '</b>' : '&ndash;') +
+        cell('Predictability', r.predict ? String(r.predict.score) : '&ndash;') + cell('Persistence', r.persist ? String(r.persist.score) : '&ndash;') +
+        cell('Gap to range', r.range ? '<span class="' + tone(r.range.gapMid) + '">' + pct(r.range.gapMid) + '</span>' : '&ndash;') +
+        cell('Implied yearly return', r.range ? '<span class="' + tone(r.range.annual) + '">' + yearly(r.range.annual) + '</span>' : '&ndash;') +
+        cell('Graham number', r.graham ? money(r.graham.value) + (r.graham.gap === null ? '' : ' <span class="rk-vs ' + tone(-r.graham.gap) + '">price ' + pct(r.graham.gap) + '</span>') : '&ndash;') + '</tr>';
+    }).join('');
+    return '<div class="group-head"><h3>Honest Screens ranks</h3><span>Our own formulas, from each company\'s filings</span></div>' +
+      '<div class="tcard"><table class="pt rk-table"><thead><tr><th>Investment</th><th class="num">Safety</th><th class="num">Strength</th><th class="num">Predictability</th><th class="num">Persistence</th><th class="num">Gap to fair value</th><th class="num">Implied return a year</th><th class="num">Graham number</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="foot-note">Safety runs from 1 (steadiest) to 5. Strength runs from A++ to C. Predictability and persistence run from 5 to 100. The last two columns compare today\'s price with the middle of our three-year fair value range; they are estimates, not forecasts. The Graham number is the square root of 22.5 times earnings per share times book value per share, shown with how far the price is above or below it. Open a stock to see how each figure is worked out.</p>';
+  }
+
+  var api = { compute: compute, sectionHtml: sectionHtml, tableHtml: tableHtml };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HSRanks = api;
+})(typeof window !== 'undefined' ? window : this);
