@@ -19,6 +19,15 @@
   var PAGES = /^(index|portfolio|stock|updates|method|account|admin)\.html(#[A-Za-z0-9_.\-]*)?$/;
 
   var configured = !!(CFG.url && CFG.key);
+  // A password-reset link is meant to open reset.html. If it lands on another page (it falls back
+  // to the home page when the reset page is not on Supabase's list of allowed addresses), pass it
+  // on, together with its one-time code. An expired link is sent there too, so it can say so.
+  var herePage = (location.pathname.split('/').pop() || 'index.html');
+  if (configured && herePage !== 'reset.html' && /(^#|&)(type=recovery|error_code=otp_expired)(&|$)/.test(location.hash)) {
+    location.replace('reset.html' + (/type=recovery/.test(location.hash) ? location.hash : '#expired'));
+    return;
+  }
+
   var HS = window.HSAuth = {
     configured: configured, client: null, session: null, account: null, checked: false,
     allowSharedPassword: CFG.sharedPassword !== false
