@@ -1,8 +1,7 @@
 name: Update holding summaries
 
-# Rebuilds the summary data for every open position (data/stocks/*.json) from the SEC's public
-# filing data. Runs every morning, whenever portfolio.html changes (so a newly added stock gets
-# its page within a minute or two), and on demand from the Actions tab.
+# Rebuilds the summary figures for every open position from the SEC's public filing data and
+# saves them in the database. Runs every morning and on demand from the Actions tab.
 
 on:
   schedule:
@@ -35,12 +34,16 @@ jobs:
           # A contact email, as the SEC asks of automated visitors. Set it under
           # Settings > Secrets and variables > Actions > Variables as SEC_CONTACT.
           SEC_CONTACT: ${{ vars.SEC_CONTACT }}
+          # The project's secret key, so the job can read the open positions from the database and
+          # save the summaries there. Set it under Settings > Secrets and variables > Actions > Secrets.
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: node scripts/build-stock-data.mjs
       - name: Commit the refreshed data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/stocks
+          # data/stocks disappears once the summaries live in the database, so do not fail if it is gone
+          git add -A data/stocks 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes."
           else
