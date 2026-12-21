@@ -12,6 +12,8 @@
 }
 
 body{background:var(--bg);color:var(--text)}
+/* an element marked hidden stays hidden, whatever layout its class gives it */
+[hidden]{display:none!important}
 ::selection{background:#cfe0ff}
 
 /* top bar (only seen if menu.js does not run) */
@@ -277,4 +279,36 @@ textarea.inp{min-height:92px;resize:vertical}
   .kv{grid-template-columns:1fr;gap:2px 0}
   .kv dd{margin-bottom:10px}
   .act th:nth-child(3),.act td:nth-child(3){display:none}
+}
+
+/* updates loaded from the database */
+.upd-note,.upd-msg{color:var(--muted);padding:8px 0}
+.upd-note a,.upd-msg a{color:var(--blue);font-weight:600;text-decoration:underline;text-decoration-color:rgba(29,78,216,.35);text-underline-offset:3px}
+.upd-body a{color:var(--blue);text-decoration:underline}
+
+/* admin: post an update */
+.post-form{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin-bottom:26px}
+.post-form h3{font-size:1.1rem;font-weight:800;margin-bottom:14px}
+.post-grid{display:grid;grid-template-columns:170px 220px minmax(0,1fr);gap:12px}
+.post-grid .fld{margin:0}
+.post-form .fld{margin-bottom:14px}
+.post-form textarea.inp{min-height:150px}
+.post-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.post-actions .btn{padding:10px 20px;font-size:.92rem}
+.post-hint{color:var(--meta);font-size:.82rem}
+.chan{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.76rem;font-weight:700;margin:0 4px 4px 0;border:1px solid currentColor}
+.chan.on{color:var(--green);background:#e4f5ee}
+.chan.off{color:var(--meta);background:var(--soft)}
+.upd-row{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:10px;display:grid;
+  grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.upd-row h4{font-size:.98rem;font-weight:700;overflow-wrap:anywhere}
+.upd-row p{color:var(--muted);font-size:.84rem;margin-top:2px}
+.upd-row .row-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.upd-row .btn{padding:7px 14px;font-size:.84rem}
+.upd-row.editing{border-color:var(--blue);box-shadow:0 0 0 3px rgba(29,78,216,.12)}
+@media(max-width:900px){
+  .post-grid{grid-template-columns:1fr 1fr}
+  .post-grid .fld:nth-child(3){grid-column:1 / -1}
+  .upd-row{grid-template-columns:1fr}
+  .upd-row .row-btns{justify-content:flex-start}
 }

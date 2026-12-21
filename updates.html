@@ -255,7 +255,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 8:23 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 9:55 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -263,63 +263,80 @@
   document.getElementById('yr').textContent=new Date().getFullYear();
 
   /* ================= THE LOG =================
-     The entries are not kept in this file. They are read from the "var updates=[...]" list in
-     index.html, so a new update only ever has to be added in one place (the home page), and
-     it shows up here by itself. */
+     The entries are not kept in any page file. They are read from the database, which only hands
+     them to a signed-in member whose plan is active (or to the admin). */
   var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-  var updates=null, activeTag='';
+  var updates=null, loading=false, activeTag='';
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
   function fmtDate(ds){var p=ds.split('-');return MONTHS[+p[1]-1].slice(0,3)+' '+(+p[2])+', '+p[0];}
   function isAlert(tag){return /alert/i.test(tag);}
-  function fail(){
-    document.getElementById('filters').innerHTML='';
-    document.getElementById('feed').innerHTML='<p class="upd-msg">The log could not be loaded just now. It is also on the <a href="index.html#updates">home page</a>.</p>';
+  function message(text,linkText,href){
+    document.getElementById('filters').textContent='';
+    var feed=document.getElementById('feed'); feed.textContent='';
+    var p=el('p','upd-msg',text+' ');
+    if(linkText){var a=el('a','',linkText);a.href=href;p.appendChild(a);}
+    feed.appendChild(p);
   }
   function load(){
-    if(updates) return;
-    fetch('index.html').then(function(r){ if(!r.ok) throw new Error('http'); return r.text(); }).then(function(t){
-      var i=t.indexOf('var updates=['); if(i<0) throw new Error('missing');
-      var j=t.indexOf('\n];',i); if(j<0) throw new Error('missing end');
-      var list=JSON.parse(t.slice(i+12,j+2));
-      list=list.filter(function(u){return u&&u.date&&u.title;});
-      // newest first; entries on the same day keep the order they have on the home page
-      list=list.map(function(u,k){return {u:u,k:k};}).sort(function(a,b){return a.u.date<b.u.date?1:a.u.date>b.u.date?-1:a.k-b.k;}).map(function(x){return x.u;});
-      if(!list.length) throw new Error('empty');
+    var HS=window.HSAuth;
+    if(updates||loading||!HS||!HS.checked) return;
+    if(!(HS.session&&HS.account&&HS.account.is_active&&HS.client)){
+      // the page was opened with the old shared password, or the plan is not active
+      if(HS.session) message('The log opens once your membership is active.','My account','account.html');
+      else message('The log is now behind member sign-in.','Sign in to read it','login.html?next=updates.html');
+      return;
+    }
+    loading=true;
+    HS.client.from('updates').select('date,tag,title,body').order('date',{ascending:false}).order('sort_key',{ascending:false}).then(function(res){
+      if(res.error) throw res.error;
+      var list=(res.data||[]).filter(function(u){return u&&u.date&&u.title;});
+      loading=false;
+      if(!list.length){ message('No updates have been posted yet.'); return; }
       updates=list; drawFilters(); draw();
-    }).catch(fail);
+    }).catch(function(){ loading=false; message('The log could not be loaded just now. Please reload the page.'); });
   }
+  document.addEventListener('hs-auth',load);
   function drawFilters(){
     var counts={}, order=[];
     updates.forEach(function(u){ if(!counts[u.tag]){counts[u.tag]=0;order.push(u.tag);} counts[u.tag]++; });
     order.sort(function(a,b){return counts[b]-counts[a];});
-    var h='<button type="button" class="filt" data-tag="" aria-pressed="true">All <b>'+updates.length+'</b></button>';
-    order.forEach(function(t){ h+='<button type="button" class="filt" data-tag="'+t.replace(/"/g,'&quot;')+'" aria-pressed="false">'+t+' <b>'+counts[t]+'</b></button>'; });
-    var box=document.getElementById('filters'); box.innerHTML=h;
+    var box=document.getElementById('filters'); box.textContent='';
+    function chip(label,tag,n,on){ var b=el('button','filt',label+' '); b.type='button'; b.setAttribute('data-tag',tag); b.setAttribute('aria-pressed',on?'true':'false'); b.appendChild(el('b','',String(n))); box.appendChild(b); }
+    chip('All','',updates.length,!activeTag);
+    order.forEach(function(t){ chip(t,t,counts[t],activeTag===t); });
     box.onclick=function(e){
       var b=e.target.closest?e.target.closest('.filt'):null; if(!b) return;
       activeTag=b.getAttribute('data-tag');
       Array.prototype.forEach.call(box.querySelectorAll('.filt'),function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});
       draw();
     };
-    var span=document.getElementById('logSpan');
-    span.innerHTML='<b>'+updates.length+'</b> entries, from <b>'+fmtDate(updates[updates.length-1].date)+'</b> to <b>'+fmtDate(updates[0].date)+'</b>';
+    var span=document.getElementById('logSpan'); span.textContent='';
+    span.appendChild(el('b','',String(updates.length))); span.appendChild(document.createTextNode(' entries, from '));
+    span.appendChild(el('b','',fmtDate(updates[updates.length-1].date))); span.appendChild(document.createTextNode(' to '));
+    span.appendChild(el('b','',fmtDate(updates[0].date)));
     span.style.display='';
   }
   function draw(){
+    var HS=window.HSAuth;
     var list=updates.filter(function(u){return !activeTag||u.tag===activeTag;});
-    var h='', month='', n=0, open=false;
-    list.forEach(function(u,i){
+    var feed=document.getElementById('feed'); feed.textContent='';
+    var month='', box=null;
+    list.forEach(function(u){
       var m=u.date.slice(0,7);
       if(m!==month){
-        if(open) h+='</div>';
-        month=m; n=list.filter(function(x){return x.date.slice(0,7)===m;}).length;
-        var p=m.split('-');
-        h+='<div class="month"><div class="month-head"><h2>'+MONTHS[+p[1]-1]+' '+p[0]+'</h2><span>'+n+(n===1?' entry':' entries')+'</span></div>';
-        open=true;
+        month=m;
+        var n=list.filter(function(x){return x.date.slice(0,7)===m;}).length, p=m.split('-');
+        box=el('div','month');
+        var head=el('div','month-head'); head.appendChild(el('h2','',MONTHS[+p[1]-1]+' '+p[0])); head.appendChild(el('span','',n+(n===1?' entry':' entries')));
+        box.appendChild(head); feed.appendChild(box);
       }
-      h+='<div class="upd-item"><div class="upd-date">'+fmtDate(u.date)+'</div><div class="upd-body"><span class="upd-tag'+(isAlert(u.tag)?' alert':'')+'">'+u.tag+'</span><h4>'+u.title+'</h4><p>'+(u.body||'')+'</p></div></div>';
+      var item=el('div','upd-item'); item.appendChild(el('div','upd-date',fmtDate(u.date)));
+      var body=el('div','upd-body'); body.appendChild(el('span','upd-tag'+(isAlert(u.tag)?' alert':''),u.tag));
+      var h=el('h4'); h.appendChild(HS.safeHtml(u.title)); body.appendChild(h);
+      var para=el('p'); para.appendChild(HS.safeHtml(u.body)); body.appendChild(para);
+      item.appendChild(body); box.appendChild(item);
     });
-    if(open) h+='</div>';
-    document.getElementById('feed').innerHTML=h||'<p class="upd-msg">No entries of that kind.</p>';
+    if(!list.length) feed.appendChild(el('p','upd-msg','No entries of that kind.'));
   }
 
   // ---- password gate: same hash and same remembered-unlock key as the home page ----

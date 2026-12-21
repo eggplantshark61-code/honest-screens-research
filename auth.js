@@ -223,6 +223,45 @@
     HS.client.auth.signOut().then(done, done);
   };
 
+  // Turns text from the database into page content, keeping only harmless formatting.
+  // Anything else (scripts, styles, event handlers, odd links) is dropped, so a post can never run code.
+  HS.safeHtml = function (html) {
+    var KEEP = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, BR: 1, P: 1, UL: 1, OL: 1, LI: 1, A: 1, CODE: 1, SMALL: 1, SUB: 1, SUP: 1 };
+    var out = document.createDocumentFragment();
+    var doc;
+    try { doc = new DOMParser().parseFromString('<body>' + String(html == null ? '' : html) + '</body>', 'text/html'); }
+    catch (e) { out.appendChild(document.createTextNode(String(html == null ? '' : html))); return out; }
+    (function walk(src, dst) {
+      Array.prototype.forEach.call(src.childNodes, function (n) {
+        if (n.nodeType === 3) { dst.appendChild(document.createTextNode(n.nodeValue)); return; }
+        if (n.nodeType !== 1) return;
+        if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|TEMPLATE|NOSCRIPT|SVG|MATH)$/i.test(n.tagName)) return;
+        if (!KEEP[n.tagName]) { walk(n, dst); return; }
+        var e = document.createElement(n.tagName.toLowerCase());
+        if (n.tagName === 'A') {
+          var h = (n.getAttribute('href') || '').trim();
+          if (/^(https?:\/\/|mailto:|#[A-Za-z0-9_.\-]*$|[a-z0-9_\-]+\.html(#[A-Za-z0-9_.\-]*)?$)/i.test(h)) {
+            e.setAttribute('href', h);
+            if (/^https?:/i.test(h)) { e.setAttribute('target', '_blank'); e.setAttribute('rel', 'noopener noreferrer'); }
+          }
+        }
+        walk(n, e);
+        dst.appendChild(e);
+      });
+    })(doc.body, out);
+    return out;
+  };
+  // Plain text typed into a form, stored as safe HTML (line breaks kept).
+  HS.textToHtml = function (text) {
+    return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r\n?/g, '\n').replace(/\n/g, '<br>');
+  };
+  // And back again, for editing.
+  HS.htmlToText = function (html) {
+    var d = document.createElement('div');
+    d.appendChild(HS.safeHtml(String(html == null ? '' : html).replace(/<br\s*\/?>/gi, '\n')));
+    return d.textContent;
+  };
+
   // Friendlier wording for the messages Supabase sends back.
   HS.explain = function (error) {
     var m = (error && (error.message || error.error_description)) || '';

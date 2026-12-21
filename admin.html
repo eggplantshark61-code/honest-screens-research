@@ -192,18 +192,54 @@
   <div class="wrap">
     <div class="page-head">
       <div class="kicker">Admin</div>
-      <h1>Members</h1>
-      <p>Approve sign-ups, set each member's plan and dates, and see who has been signing in. Only your admin account can open this page.</p>
+      <h1>Admin</h1>
+      <p>Approve sign-ups and set each member's plan and dates, post to the updates log, and see who has been signing in. Only your admin account can open this page.</p>
     </div>
     <div class="msg" id="msg" role="alert"></div>
     <div id="adm" hidden>
       <div class="adm-tiles" id="tiles"></div>
       <div class="adm-tabs" role="tablist">
         <button class="adm-tab" type="button" role="tab" id="tabMembers" aria-selected="true">Members</button>
+        <button class="adm-tab" type="button" role="tab" id="tabUpdates" aria-selected="false">Updates</button>
         <button class="adm-tab" type="button" role="tab" id="tabActivity" aria-selected="false">Activity</button>
         <button class="adm-tab" type="button" id="reload" style="margin-left:auto">Reload</button>
       </div>
       <div id="members"></div>
+      <div id="updatesTab" hidden>
+        <form class="post-form" id="postForm" novalidate>
+          <h3 id="postHead">Post an update</h3>
+          <div class="msg" id="postMsg" role="alert"></div>
+          <div class="post-grid">
+            <div class="fld"><label for="uDate">Date</label><input class="inp" id="uDate" type="date" required></div>
+            <div class="fld"><label for="uTag">Kind</label>
+              <select class="inp" id="uTag">
+                <option>Trade</option><option>Sell alert</option><option>Research report</option>
+                <option>Screen run</option><option>Site note</option><option>Update</option>
+              </select></div>
+            <div class="fld"><label for="uTitle">Headline</label><input class="inp" id="uTitle" type="text" maxlength="300" required></div>
+          </div>
+          <div class="fld" style="margin-top:14px"><label for="uBody">Details</label><textarea class="inp" id="uBody" maxlength="19000"></textarea><small>Plain text. Line breaks are kept.</small></div>
+          <div class="fld" id="annWrap"><label for="uAnn">Announce on Discord</label>
+            <select class="inp" id="uAnn" style="max-width:340px">
+              <option value="none">Do not announce</option>
+              <option value="buys">Buys channel</option>
+              <option value="sells">Sells channel</option>
+              <option value="buys_sells">Buys and sells channels</option>
+              <option value="reports">Reports channel</option>
+              <option value="position_changes">Position changes channel</option>
+              <option value="general">General channel</option>
+            </select>
+            <small id="annHint"></small></div>
+          <div class="post-actions">
+            <button class="btn btn-p" type="submit" id="postGo">Post update</button>
+            <button class="btn btn-s" type="button" id="postCancel" hidden>Cancel editing</button>
+            <span class="post-hint" id="postHint">Members see it straight away.</span>
+          </div>
+        </form>
+        <div class="group-head"><h3>In the log</h3><span id="updCount"></span></div>
+        <div id="updList"></div>
+        <button class="adm-tab" type="button" id="updMore" hidden>Show all entries</button>
+      </div>
       <div id="activity" hidden></div>
     </div>
   </div>
@@ -211,7 +247,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 8:23 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 9:55 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -365,16 +401,117 @@
       if(res[0].error) throw res[0].error;
       rows=res[0].data||[]; signins=(res[1]&&res[1].data)||[];
       drawTiles(); drawMembers(); drawActivity(); $('adm').hidden=false;
+      if(!editing) resetForm();
+      HS.client.rpc('discord_status').then(function(r){ channels=(r&&!r.error&&r.data)||[]; drawChannels(); },function(){ drawChannels(); });
+      loadUpdates();
+      if(location.hash==='#updates') tab('updates'); else if(location.hash==='#activity') tab('activity');
     }).catch(function(err){ show($('msg'),'err','The member list could not be loaded. '+HS.explain(err)); });
   }
+  // ---------------- updates log ----------------
+  var ups=[], editing=null, showAll=false, annTouched=false, channels=[];
+  var CHANNEL={buys:'Buys',sells:'Sells',reports:'Reports',position_changes:'Position changes',general:'General'};
+  var ANN={none:'not announced',buys:'Buys',sells:'Sells',buys_sells:'Buys and sells',reports:'Reports',position_changes:'Position changes',general:'General'};
+  function guessAnnounce(){
+    var tag=$('uTag').value, t=$('uTitle').value;
+    if(tag==='Sell alert') return 'sells';
+    if(tag==='Research report') return 'reports';
+    if(tag==='Trade'){ var sell=/sold|trimmed|exit|sell|closed|covered/i.test(t), buy=/added|bought|buy|opened/i.test(t);
+      return sell&&!buy?'sells':buy&&!sell?'buys':'buys_sells'; }
+    return 'none';
+  }
+  function suggest(){ if(!annTouched&&!editing) $('uAnn').value=guessAnnounce(); }
+  $('uTag').addEventListener('change',suggest); $('uTitle').addEventListener('input',suggest);
+  $('uAnn').addEventListener('change',function(){ annTouched=true; });
+  function resetForm(){
+    editing=null; annTouched=false;
+    $('uDate').value=HS.today(); $('uTag').value='Trade'; $('uTitle').value=''; $('uBody').value=''; $('uAnn').value=guessAnnounce();
+    $('postHead').textContent='Post an update'; $('postGo').textContent='Post update'; $('postCancel').hidden=true; $('annWrap').hidden=false;
+    $('postHint').textContent='Members see it straight away.';
+  }
+  function drawChannels(){
+    var h=$('annHint'); h.textContent='';
+    if(!channels.length){ h.textContent='No Discord channel is connected yet, so nothing will be announced. Run discord-webhooks.sql in Supabase to connect them.'; return; }
+    h.appendChild(document.createTextNode('Connected: '));
+    Object.keys(CHANNEL).forEach(function(k){ h.appendChild(el('span','chan '+(channels.indexOf(k)>-1?'on':'off'),CHANNEL[k]+(channels.indexOf(k)>-1?'':' (not connected)'))); });
+  }
+  function drawUpdates(){
+    var box=$('updList'); box.textContent='';
+    $('updCount').textContent=ups.length+(ups.length===1?' entry':' entries');
+    var list=showAll?ups:ups.slice(0,15);
+    list.forEach(function(u){
+      var row=el('div','upd-row'+(editing&&editing.id===u.id?' editing':'')), left=el('div');
+      var h=el('h4'); h.appendChild(HS.safeHtml(u.title)); left.appendChild(h);
+      left.appendChild(el('p','',HS.fmtDate(u.date)+' \u00b7 '+u.tag+' \u00b7 Discord: '+(u.announce==='none'?'not announced':(ANN[u.announce]||u.announce)+(u.announced_at?' (sent)':' (not sent)'))));
+      row.appendChild(left);
+      var btns=el('div','row-btns');
+      var e=el('button','btn btn-s','Edit'); e.type='button';
+      e.addEventListener('click',function(){
+        editing=u; $('uDate').value=u.date; $('uTitle').value=HS.htmlToText(u.title); $('uBody').value=HS.htmlToText(u.body);
+        if(!Array.prototype.some.call($('uTag').options,function(o){return o.value===u.tag;})){ var o=el('option','',u.tag); $('uTag').appendChild(o); }
+        $('uTag').value=u.tag; $('annWrap').hidden=true;
+        $('postHead').textContent='Edit this entry'; $('postGo').textContent='Save changes'; $('postCancel').hidden=false;
+        $('postHint').textContent='Editing never announces again.'; hide($('postMsg')); drawUpdates();
+        $('postForm').scrollIntoView({block:'start'});
+      });
+      btns.appendChild(e);
+      var d=el('button','btn btn-d','Delete'); d.type='button'; var armed=false;
+      d.addEventListener('click',function(){
+        if(!armed){ armed=true; d.textContent='Click again to delete for good'; setTimeout(function(){ armed=false; d.textContent='Delete'; },4000); return; }
+        d.disabled=true;
+        HS.client.from('updates').delete().eq('id',u.id).select('id').then(function(res){
+          if(res.error) throw res.error;
+          if(!res.data||!res.data.length) throw {message:'Nothing was deleted. Reload the page and try again.'};
+          if(editing&&editing.id===u.id) resetForm();
+          return loadUpdates('Deleted.');
+        }).catch(function(err){ d.disabled=false; show($('postMsg'),'err',HS.explain(err)); });
+      });
+      btns.appendChild(d); row.appendChild(btns); box.appendChild(row);
+    });
+    if(!ups.length) box.appendChild(el('p','empty','Nothing has been posted yet.'));
+    $('updMore').hidden=showAll||ups.length<=15;
+  }
+  function loadUpdates(note){
+    return HS.client.from('updates').select('id,date,tag,title,body,announce,announced_at').order('date',{ascending:false}).order('sort_key',{ascending:false}).then(function(res){
+      if(res.error) throw res.error;
+      ups=res.data||[]; drawUpdates();
+      if(note) show($('postMsg'),'ok',note);
+    }).catch(function(err){ show($('postMsg'),'err','The log could not be loaded. '+HS.explain(err)); });
+  }
+  $('updMore').addEventListener('click',function(){ showAll=true; drawUpdates(); });
+  $('postCancel').addEventListener('click',function(){ resetForm(); hide($('postMsg')); drawUpdates(); });
+  var posting=false;
+  $('postForm').addEventListener('submit',function(e){
+    e.preventDefault();
+    if(posting) return;
+    var row={date:$('uDate').value,tag:$('uTag').value,title:HS.textToHtml($('uTitle').value.trim()),body:HS.textToHtml($('uBody').value.trim())};
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(row.date)){ show($('postMsg'),'err','Pick a date.'); return; }
+    if(!row.title){ show($('postMsg'),'err','Write a headline.'); return; }
+    if(row.title.length>300){ show($('postMsg'),'err','The headline is too long.'); return; }
+    posting=true; $('postGo').disabled=true; hide($('postMsg'));
+    var q, done;
+    if(editing){ q=HS.client.from('updates').update(row).eq('id',editing.id).select('id'); done='Saved your changes.'; }
+    else { row.announce=$('uAnn').value; q=HS.client.from('updates').insert(row).select('id');
+      done=row.announce==='none'?'Posted. It was not announced on Discord.':'Posted. The Discord announcement is on its way if that channel is connected.'; }
+    q.then(function(res){
+      if(res.error) throw res.error;
+      if(!res.data||!res.data.length) throw {message:'Nothing was saved. Your sign-in may have run out; reload the page.'};
+      resetForm();
+      // the announcement is recorded a moment after the post, so wait briefly before reloading the list
+      return new Promise(function(r){ setTimeout(r,700); }).then(function(){ return loadUpdates(done); });
+    }).catch(function(err){ show($('postMsg'),'err',HS.explain(err)); }).then(function(){ posting=false; $('postGo').disabled=false; });
+  });
+
   function tab(which){
-    $('members').hidden=which!=='members'; $('activity').hidden=which!=='activity';
+    $('members').hidden=which!=='members'; $('activity').hidden=which!=='activity'; $('updatesTab').hidden=which!=='updates';
     $('tabMembers').setAttribute('aria-selected',which==='members'?'true':'false');
+    $('tabUpdates').setAttribute('aria-selected',which==='updates'?'true':'false');
     $('tabActivity').setAttribute('aria-selected',which==='activity'?'true':'false');
+    try{ history.replaceState(null,'',which==='members'?'admin.html':'admin.html#'+which); }catch(e){}
   }
   $('tabMembers').addEventListener('click',function(){ tab('members'); });
+  $('tabUpdates').addEventListener('click',function(){ tab('updates'); });
   $('tabActivity').addEventListener('click',function(){ tab('activity'); });
-  $('reload').addEventListener('click',load);
+  $('reload').addEventListener('click',function(){ load(); });
   HS.ready.then(function(){
     if(!HS.configured){ show($('msg'),'info','Sign-in is not switched on yet.'); return; }
     if(!HS.session){ location.replace('login.html?next=admin.html'); return; }
