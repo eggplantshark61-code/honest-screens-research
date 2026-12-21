@@ -375,6 +375,30 @@ async function main() {
   const held = new Set(rows.map((r) => r.t + '.json'));
   for (const f of await readdir(dir)) if (f.endsWith('.json') && f !== 'index.json' && !held.has(f)) await unlink(path.join(dir, f));
   await writeFile(path.join(dir, 'index.json'), JSON.stringify(index) + '\n');
+  await pingDatabase(root);
+}
+
+// Reads the public Supabase address and public key from auth-config.js (nothing secret).
+export function readAuthConfig(text) {
+  const url = (/\burl:\s*'(https:\/\/[a-z0-9]+\.supabase\.co)'/.exec(text) || [])[1] || '';
+  const key = (/\bkey:\s*'(sb_publishable_[A-Za-z0-9_\-]+|eyJ[A-Za-z0-9_\-.]+)'/.exec(text) || [])[1] || '';
+  return { url, key };
+}
+
+// A free Supabase project is paused after about a week with no activity, which would stop members
+// signing in. This asks the database for the time once a day so that never happens. If it fails,
+// the rest of the job still counts as done.
+export async function pingDatabase(root, fetchFn = fetch) {
+  try {
+    const { url, key } = readAuthConfig(await readFile(path.join(root, 'auth-config.js'), 'utf8'));
+    if (!url || !key) { console.log('Database ping skipped: sign-in is not set up in auth-config.js.'); return false; }
+    const r = await fetchFn(url + '/rest/v1/rpc/ping', { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: '{}' });
+    console.log('Database ping: ' + (r.ok ? 'ok' : 'answered ' + r.status));
+    return r.ok;
+  } catch (e) {
+    console.log('Database ping failed: ' + e.message);
+    return false;
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
