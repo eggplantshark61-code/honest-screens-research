@@ -46,6 +46,23 @@ async function table(zip, entry, wanted, onRow) {   // calls onRow with an objec
   let idx = null;
   await unzipLines(zip, entry, (line) => { const c = line.split('\t'); if (!idx) { idx = {}; c.forEach((h, i) => { idx[h.trim().toUpperCase()] = i; }); for (const w of wanted) if (!(w in idx)) throw new Error(entry + ' has no ' + w + ' column'); return; } const o = {}; for (const w of wanted) o[w] = (c[idx[w]] || '').trim(); onRow(o); });
 }
+// A company name the way 13F reports write it: capitals, no punctuation, without endings such as INC or CORP.
+const ENDINGS = new Set(['INC', 'CORP', 'CORPORATION', 'LTD', 'LIMITED', 'LP', 'PLC', 'CO', 'COMPANY', 'HOLDINGS', 'HOLDING', 'GROUP', 'SA', 'NV', 'AG', 'DE', 'THE', 'CLASS', 'CL', 'A', 'COM', 'ADR', 'ADS', 'NEW']);
+export function nameKey(name) { const w = String(name || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(Boolean); while (w.length > 1 && ENDINGS.has(w[w.length - 1])) w.pop(); return w.join(' '); }
+// One pass over a data set: the dollar value reported under each CUSIP we already know, and under every CUSIP whose
+// issuer name matches one of our companies. Used to find a CUSIP when the 13G route gave none, or gave one nobody reports.
+export async function cusipCandidates(zip, names, known) {
+  const entry = (await unzipList(zip)).find((n) => /INFOTABLE/i.test(n)); if (!entry) throw new Error('no INFOTABLE in the data set');
+  const keys = []; for (const [t, n] of Object.entries(names)) for (const k of new Set([].concat(n).map(nameKey))) if (k.length >= 2) keys.push([t, k]);
+  const want = new Set(known), knownValue = {}, byTicker = {}, seen = {};
+  await table(zip, entry, ['NAMEOFISSUER', 'CUSIP', 'VALUE', 'SSHPRNAMTTYPE', 'PUTCALL'], (r) => {
+    if (r.SSHPRNAMTTYPE.toUpperCase() !== 'SH' || r.PUTCALL) return; const cu = r.CUSIP.toUpperCase().padStart(9, '0'), v = parseFloat(r.VALUE) || 0;
+    if (want.has(cu)) knownValue[cu] = (knownValue[cu] || 0) + v;
+    const nm = nameKey(r.NAMEOFISSUER); let hit = seen[nm]; if (hit === undefined) { hit = seen[nm] = [...new Set(keys.filter(([, k]) => nm === k || (k.length > 3 && nm.startsWith(k + ' ')))   /* very short names must match exactly */.map(([t]) => t))]; }
+    for (const t of hit) { const m = byTicker[t] || (byTicker[t] = {}); m[cu] = (m[cu] || 0) + v; }
+  });
+  return { knownValue, byTicker };
+}
 // One data set -> for each wanted CUSIP, the holdings of every filer for the quarter the data set mainly covers.
 export async function readDataset(zip, cusips) {
   const names = await unzipList(zip), pick = (re) => names.find((n) => re.test(n)); const fS = pick(/SUBMISSION/i), fC = pick(/COVERPAGE/i), fI = pick(/INFOTABLE/i);
@@ -85,10 +102,10 @@ export async function run({ db, get, getText, download, log = console.log, now =
   if (!tickers.length) { log('No open positions.'); return { processed: 0 }; }
   const saved = {}; for (const r of (await db.call('GET', 'inst_stats?select=ticker,data')) || []) saved[r.ticker] = r.data;
   const sets = datasetLinks(await getText(INDEX)).slice(0, keep).reverse(); if (!sets.length) throw new Error('No 13F data sets were found on the SEC page.');
-  const stamp = sets.map((s) => s.name).join(',');
+  const stamp = 'v2:' + sets.map((s) => s.name).join(',');   // the version makes every stock get read again after a change to how CUSIPs are found
   if (tickers.every((t) => saved[t] && saved[t].sets === stamp)) { log('Institutional ownership is up to date (' + sets[sets.length - 1].name + ').'); return { processed: 0 }; }
   // the CUSIP of each stock: remembered from last time, or read from a Schedule 13G/13D filed about the company
-  const tickerMap = await get('https://www.sec.gov/files/company_tickers.json'), cikOf = {}; for (const o of Object.values(tickerMap || {})) if (!(o.ticker in cikOf)) cikOf[o.ticker] = o.cik_str;
+  const tickerMap = await get('https://www.sec.gov/files/company_tickers.json'), cikOf = {}, titleOf = {}; for (const o of Object.values(tickerMap || {})) if (!(o.ticker in cikOf)) { cikOf[o.ticker] = o.cik_str; titleOf[o.ticker] = o.title || ''; }
   const sums = {}; for (const r of (await db.call('GET', 'stock_summaries?select=ticker,data')) || []) sums[r.ticker] = r.data;
   const cusip = {};
   for (const t of tickers) {
@@ -98,13 +115,23 @@ export async function run({ db, get, getText, download, log = console.log, now =
       for (let i = 0; R && i < R.form.length && tries < 4 && !cusip[t]; i++) { if (!/^(SC|SCHEDULE) 13[GD]/i.test(R.form[i]) || !R.primaryDocument[i]) continue; tries++;
         const found = findCusip(await getText('https://www.sec.gov/Archives/edgar/data/' + Number(cik) + '/' + R.accessionNumber[i].replace(/-/g, '') + '/' + R.primaryDocument[i].replace(/^xsl[^/]*\//i, ''))); if (found) cusip[t] = found; }
     } catch (e) { /* reported below */ }
-    if (!cusip[t]) log(t + ': no CUSIP found in its Schedule 13G/13D filings, so it is left out');
   }
-  const list = [...new Set(Object.values(cusip))]; if (!list.length) { log('No CUSIPs to look for.'); return { processed: 0 }; }
-  const dir = await mkdtemp(path.join(tmpdir(), 'hs13f-')), series = {}; for (const cu of list) series[cu] = [];
+  const dir = await mkdtemp(path.join(tmpdir(), 'hs13f-')), series = {}; let list = [];
   try {
+    // check each CUSIP against the newest data set, and look a company up by name where needed
+    const newest = sets[sets.length - 1], newestFile = path.join(dir, newest.name); await download(newest.url, newestFile);
+    const names = {}; for (const r of (await db.positions()).rows) names[r.t] = [titleOf[r.t], sums[r.t] && sums[r.t].hdr && sums[r.t].hdr.name, r.n].filter(Boolean);
+    const cand = await cusipCandidates(newestFile, names, Object.values(cusip));
+    for (const t of tickers) {
+      if (cusip[t] && cand.knownValue[cusip[t]] > 0) continue;
+      const m = cand.byTicker[t] || {}, bestCu = Object.keys(m).sort((a, b) => m[b] - m[a])[0];
+      if (bestCu && m[bestCu] > 0) { log(t + ': CUSIP ' + bestCu + ' matched by company name' + (cusip[t] ? ' (the one on its 13G, ' + cusip[t] + ', is not used in 13F reports)' : '')); cusip[t] = bestCu; }
+      else if (!cusip[t]) log(t + ': no CUSIP found, so it is left out');
+    }
+    list = [...new Set(Object.values(cusip))]; if (!list.length) { log('No CUSIPs to look for.'); return { processed: 0 }; }
+    for (const cu of list) series[cu] = [];
     for (const s of sets) {
-      const file = path.join(dir, s.name); await download(s.url, file);
+      const file = path.join(dir, s.name); if (s !== newest) await download(s.url, file);
       const d = await readDataset(file, list); for (const cu of list) series[cu].push({ period: d.period, holdings: d.holdings[cu] });
       log('Read ' + s.name + ': quarter to ' + d.period + ', ' + d.filers + ' reports'); await rm(file, { force: true });
     }

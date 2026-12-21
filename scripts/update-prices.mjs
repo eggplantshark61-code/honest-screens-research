@@ -42,9 +42,29 @@ function weekly(rows) {   // the last close of each calendar week
 }
 function closeOnOrBefore(rows, iso) { let lo = 0, hi = rows.length - 1, ans = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (rows[m].d <= iso) { ans = rows[m]; lo = m + 1; } else hi = m - 1; } return ans; }
 const back = (iso, days) => new Date(Date.parse(iso + 'T00:00:00Z') - days * DAY).toISOString().slice(0, 10);
-export function priceStats(rows) {
-  if (!rows || rows.length < 30) return null;
+// Scales, set on the real figures for the holdings so that the scores sit close to the published Value Line ones we know
+// (price stability: CRM 45, AVGO 30, NVDA 20; price growth persistence: CRM 60, NVDA and AVGO 100).
+const STABILITY = [[1.8, 100], [3, 80], [4.5, 60], [5.56, 45], [6.9, 20], [9, 5]];      // weekly swing in points -> score
+const PERSISTENCE = [[20, 5], [35, 25], [52, 60], [68, 85], [78, 100]];                 // weighted share of "up" checks -> score
+// A share split the price source did not adjust for shows up as a one-day fall to a quarter, a fifth, a tenth... of the price
+// (or the reverse). Earlier prices are put on today's terms so that day does not count as a real move.
+// Only clear cases are treated this way: 4-for-1 and larger, close to a usual split ratio.
+const SPLITS = [4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100];
+export function repairSplits(rows) {
+  const out = rows.map((r) => ({ d: r.d, c: r.c })), splits = []; let f = 1;
+  for (let i = out.length - 1; i >= 1; i--) {
+    const a = rows[i - 1].c, b = rows[i].c;
+    if (a > 0 && b > 0) { const down = a / b, up = b / a, n = SPLITS.find((x) => Math.abs(down - x) / x <= 0.07), m = SPLITS.find((x) => Math.abs(up - x) / x <= 0.07);
+      if (n) { f /= n; splits.push({ d: rows[i].d, ratio: n + ' for 1' }); } else if (m) { f *= m; splits.push({ d: rows[i].d, ratio: '1 for ' + m }); } }
+    out[i - 1].c = Math.round(rows[i - 1].c * f * 10000) / 10000;
+  }
+  return { rows: out, splits: splits.reverse() };
+}
+export function priceStats(input) {
+  if (!input || input.length < 30) return null;
+  const fixed = repairSplits(input), rows = fixed.rows;
   const last = rows[rows.length - 1], out = { from: rows[0].d, to: last.d, last: last.c, days: rows.length };
+  if (fixed.splits.length) out.splits = fixed.splits;
   const chg = (days) => { const a = closeOnOrBefore(rows, back(last.d, days)); return a && Date.parse(last.d) - Date.parse(a.d) <= (days + 12) * DAY && a.d >= rows[0].d && a.c > 0 && a !== last ? Math.round((last.c / a.c - 1) * 1000) / 10 : null; };
   out.change = { w1: chg(7), m1: chg(30), m3: chg(91), m6: chg(182), y1: chg(365), y3: chg(1096), y5: chg(1826) };
   // price stability: how much the weekly change has varied over up to five years (needs two years)
@@ -52,11 +72,11 @@ export function priceStats(rows) {
   if (wk.length >= 104) {
     const ch = []; for (let i = 1; i < wk.length; i++) ch.push((wk[i].c / wk[i - 1].c - 1) * 100);
     const mean = ch.reduce((a, b) => a + b, 0) / ch.length, sd = Math.sqrt(ch.reduce((a, b) => a + (b - mean) * (b - mean), 0) / ch.length);
-    out.stability = { score: step5(curve([[1.8, 100], [3, 75], [4.8, 45], [6.9, 20], [9, 5]], sd)), swing: Math.round(sd * 100) / 100, weeks: ch.length };
+    out.stability = { score: step5(curve(STABILITY, sd)), swing: Math.round(sd * 100) / 100, weeks: ch.length };
   }
   // price growth persistence: how often the price was higher than a year before, checked every quarter over up to ten years (needs three)
   const checks = []; for (let k = 0; ; k++) { const end = back(last.d, k * 91), a = closeOnOrBefore(rows, back(end, 365)), b = closeOnOrBefore(rows, end); if (!a || !b || a.d < rows[0].d || Date.parse(end) - Date.parse(a.d) > 400 * DAY) break; checks.push(b.c > a.c ? 1 : 0); if (checks.length >= 40) break; }
-  if (checks.length >= 8) { let w = 0, up = 0; checks.forEach((v, i) => { const wt = checks.length - i; w += wt; up += wt * v; }); out.persistence = { score: step5(5 + 95 * up / w), up: checks.reduce((a, b) => a + b, 0), of: checks.length }; }
+  if (checks.length >= 8) { let w = 0, up = 0; checks.forEach((v, i) => { const wt = checks.length - i; w += wt; up += wt * v; }); out.persistence = { score: step5(curve(PERSISTENCE, 100 * up / w)), up: checks.reduce((a, b) => a + b, 0), of: checks.length }; }
   // price momentum: the last six and twelve months together, 1 (strongest) to 5
   if (out.change.m6 !== null && out.change.y1 !== null) { const m = 0.5 * out.change.m6 + 0.5 * out.change.y1; out.momentum = { rank: m >= 40 ? 1 : m >= 15 ? 2 : m >= -5 ? 3 : m >= -25 ? 4 : 5, blend: Math.round(m * 10) / 10 }; }
   // a year of weekly closes for a small chart
@@ -94,19 +114,24 @@ export async function run({ mode, key, db, fetchFn = fetch, log = console.log, n
   for (const t of tickers) {
     try {
       const have = await db.call('GET', 'price_history?ticker=eq.' + encodeURIComponent(t) + '&select=d&order=d.desc&limit=1');
-      const from = have && have[0] ? have[0].d : back(today, 3660);   // top up from the last saved day, or start ten years back
-      const fresh = [];
-      for (let offset = 0; offset < 4000; offset += 1000) {
-        const page = (await msGet('/eod', { symbols: msSymbol(t), date_from: from, date_to: today, limit: 1000, offset, sort: 'ASC' }, key, fetchFn)).data || [];
-        for (const r of page) { const c = closeOf(r), d = String(r.date || '').slice(0, 10); if (c !== null && /^\d{4}-\d{2}-\d{2}$/.test(d)) fresh.push({ ticker: t, d, c: Math.round(c * 10000) / 10000 }); }
-        if (page.length < 1000) break;
-      }
+      let from = have && have[0] ? have[0].d : back(today, 3660);   // top up from the last saved day, or start ten years back
+      let fresh = [], split = false;
+      const load = async () => { fresh = []; split = false;
+        for (let offset = 0; offset < 4000; offset += 1000) {
+          const page = (await msGet('/eod', { symbols: msSymbol(t), date_from: from, date_to: today, limit: 1000, offset, sort: 'ASC' }, key, fetchFn)).data || [];
+          for (const r of page) { const c = closeOf(r), d = String(r.date || '').slice(0, 10); if (c === null || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue; fresh.push({ ticker: t, d, c: Math.round(c * 10000) / 10000 });
+            if (d > from && typeof r.split_factor === 'number' && r.split_factor > 0 && Math.abs(r.split_factor - 1) > 0.01) split = true; }
+          if (page.length < 1000) break;
+        } };
+      await load();
+      // a split since the last saved day changes every earlier adjusted price, so the whole history is loaded again
+      if (split && have && have[0]) { log(t + ': a share split since ' + from + ', so the whole price history is loaded again'); from = back(today, 3660); await load(); }
       for (let i = 0; i < fresh.length; i += 500) await db.call('POST', 'price_history?on_conflict=ticker,d', fresh.slice(i, i + 500), { Prefer: 'resolution=merge-duplicates,return=minimal' });
       const all = [];
       for (let offset = 0; offset < 4000; offset += 1000) { const page = (await db.call('GET', 'price_history?ticker=eq.' + encodeURIComponent(t) + '&select=d,c&order=d.asc&limit=1000&offset=' + offset)) || []; for (const r of page) all.push({ d: r.d, c: +r.c }); if (page.length < 1000) break; }
       const stats = priceStats(all);
       if (stats) { await db.call('POST', 'price_stats?on_conflict=ticker', [{ ticker: t, data: stats, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' }); scored++; }
-      log(t + ': ' + fresh.length + ' new days, ' + all.length + ' in all' + (stats ? '' : ', too few for scores'));
+      log(t + ': ' + fresh.length + ' new days, ' + all.length + ' in all' + (stats ? '' : ', too few for scores') + (stats && stats.splits ? '; earlier prices put on today\'s terms for a split the price source had not adjusted (' + stats.splits.map((x) => x.ratio + ' on ' + x.d).join(', ') + ')' : ''));
     } catch (e) { log(t + ': history not updated (' + e.message + ')'); }
     await new Promise((res) => setTimeout(res, 250));   // stay under five requests a second
   }
