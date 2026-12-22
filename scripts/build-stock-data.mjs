@@ -22,7 +22,7 @@ const pctOf = (a, b) => { const q = div(a, b); return q == null ? null : q * 100
 
 // Tag names to look for, in order of preference. US GAAP first, then IFRS (foreign filers).
 const TAGS = {
-  rev: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet', 'SalesRevenueGoodsNet', 'Revenue'],
+  rev: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet', 'SalesRevenueGoodsNet', 'Revenue', 'RevenueFromContractsWithCustomers'],
   cogs: ['CostOfRevenue', 'CostOfGoodsAndServicesSold', 'CostOfGoodsSold', 'CostOfSales'],
   gp: ['GrossProfit'],
   oi: ['OperatingIncomeLoss', 'ProfitLossFromOperatingActivities'],
@@ -53,7 +53,7 @@ const TAGS = {
   sti: ['MarketableSecuritiesCurrent', 'ShortTermInvestments', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent', 'DebtSecuritiesCurrent', 'DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent', 'OtherShortTermInvestments', 'CurrentInvestments'],
   recv: ['AccountsReceivableNetCurrent', 'ReceivablesNetCurrent', 'TradeAndOtherCurrentReceivables', 'CurrentTradeReceivables'],
   inv: ['InventoryNet', 'Inventories'],
-  ap: ['AccountsPayableCurrent', 'AccountsPayableTradeCurrent', 'TradeAndOtherCurrentPayables'],
+  ap: ['AccountsPayableCurrent', 'AccountsPayableTradeCurrent', 'TradeAndOtherCurrentPayables', 'TradeAndOtherCurrentPayablesToTradeSuppliers'],
   retained: ['RetainedEarningsAccumulatedDeficit', 'RetainedEarnings'],
   ppe: ['PropertyPlantAndEquipmentNet', 'PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization', 'PropertyPlantAndEquipment'],
   debtComb: ['DebtLongtermAndShorttermCombinedAmount', 'DebtAndCapitalLeaseObligations', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities', 'Borrowings'],
@@ -438,7 +438,11 @@ export function database(url, secret, fetchFn = fetch) {
   return {
     call,
     async positions() {
-      const pos = await call('GET', 'positions?status=eq.open&select=ticker,name,group_name,opened_on,open_price,last_price,weight,report_id,notes&order=sort.asc,id.asc');
+      // Option positions are priced by hand and have no filings, so every job leaves them alone.
+      // Before supabase-step11-options.sql is run there is no kind column, and every position is a stock.
+      const q = 'positions?status=eq.open&select=ticker,name,group_name,opened_on,open_price,last_price,weight,report_id,notes&order=sort.asc,id.asc';
+      let pos;
+      try { pos = await call('GET', q + '&kind=eq.stock'); } catch (e) { pos = await call('GET', q); }
       const set = await call('GET', 'portfolio_settings?select=as_of&limit=1');
       const asOf = set && set[0] ? short(set[0].as_of) : '';
       return { asOf, rows: (pos || []).map((p) => ({ t: p.ticker, n: p.name, d: short(p.opened_on), open: +p.open_price, last: +p.last_price, w: +p.weight, rep: p.report_id || null, notes: p.notes || '', group: p.group_name })) };
