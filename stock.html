@@ -232,10 +232,6 @@
   .frow span{color:var(--muted)}
   .frow em{font-style:normal;color:#9fdcff;font-size:.82rem}
   .frow:hover b{color:var(--cyan)}
-  .gf{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px 26px;margin-bottom:26px}
-  .gf h4{font-size:1.05rem;margin-bottom:6px}
-  .gf p{color:var(--muted);font-size:.88rem;max-width:640px}
-  .gf .btn{padding:12px 22px;font-size:.92rem;white-space:nowrap}
   .fvbox{margin-bottom:44px}
   .fvhead{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:14px}
   .fvhead h4{font-size:1.5rem;font-weight:800;line-height:1.2}
@@ -245,8 +241,6 @@
   .fvbox .legend{flex-wrap:wrap;margin:12px 0 0}
   .fvbox .legend i.ln{height:3px;width:18px;border-radius:2px}
   .fvnote{color:var(--muted);font-size:.82rem;margin-top:12px;max-width:880px}
-  .foot-note.method{max-width:none}
-  .foot-note.method b{color:var(--text)}
   @media(max-width:1040px){
     .tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}
     .scards{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -258,7 +252,6 @@
     .brow .btrack{grid-column:1 / -1;order:3}
     .brow em{display:none}
     .chartbox svg{height:170px}
-    .gf .btn{white-space:normal;text-align:center;width:100%}
   }
 
   /* SCORECARD: ranks with a green, amber or red light */
@@ -530,7 +523,6 @@
     }
     var links=[];
     if(p&&p.rep)links.push('<a class="pill" href="index.html#report-'+esc(p.rep)+'">Research report</a>');
-    links.push('<a class="pill" href="https://www.gurufocus.com/stock/'+encodeURIComponent(d.t)+'/summary" target="_blank" rel="noopener">View on GuruFocus &#8599;</a>');
     if(d.cik)links.push('<a class="pill" href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&amp;CIK='+esc(d.cik)+'&amp;type=&amp;dateb=&amp;owner=include&amp;count=40" target="_blank" rel="noopener">All SEC filings &#8599;</a>');
     h.push('<div class="pills">'+links.join('')+'</div>');
 
@@ -538,7 +530,7 @@
 
     var chartBox='<div class="group-head"><h3>Price chart</h3><span>Daily prices, adjusted for share splits &middot; updated after each market close</span></div><div class="tcard pad hcbox" id="hcBox"><p class="hc-none">Loading the price history&hellip;</p></div>';
     if(d.noData){
-      h.push(chartBox);h.push(filings(d));h.push(guru(d));
+      h.push(chartBox);h.push(filings(d));
       document.getElementById('stockBody').innerHTML=h.join('');drawChart(d);return;
     }
 
@@ -624,8 +616,7 @@
         '</tbody></table></div>');
     }
 
-    h.push(filings(d));h.push(guru(d));
-    h.push('<p class="foot-note method"><b>How these figures are made.</b> The scorecard ranks, the overall score and the green, amber and red lights are our own work: each measure is placed on a fixed scale that is the same for every company, so they are not a ranking against other companies or an industry, and they are not ratings from any other service. Financial strength uses the same score as the A++ to C grade; profitability weighs margins, returns on capital and how dependable profits have been; growth weighs sales, profit and free cash flow over one to five years; value compares the price with our fair value estimate, earnings, free cash flow and sales; momentum uses the share price over six and twelve months. The money chart follows the last twelve months from revenue to net income, and each line called other is what remains after the named lines, so every step adds up to the reported totals. The balance sheet shows the latest reported quarter. The trendlines and patterns on the price chart are found in your browser by fixed rules applied to the bars in view (swing highs and lows, a line over the highs and under the lows, and the usual definitions of flags, cups, triangles, double and triple tops and bottoms, and head and shoulders); they describe the chart and are not signals. Every number comes from the financial data the company files with the U.S. Securities and Exchange Commission, read from the SEC\'s public EDGAR service and checked once a day. Twelve-month figures add the latest full fiscal year to this year so far and take away the same stretch of last year. Market value, and every ratio that uses the share price, uses the last price recorded on the portfolio page. Borrowings leave out lease liabilities. Return on invested capital is after-tax operating income over debt plus equity less cash. The Piotroski F-Score, Altman Z-Score (1968 form) and Beneish M-Score (eight-variable form) are published formulas, worked out here from the last two full fiscal years and the latest balance sheet; other sites can show different values because they use different periods or adjustments. The fair value estimate is our own: it takes the market value each company states in its annual report (the value of shares held by the public on one day a year, which runs a little below the full market value), divides it by that year\'s sales, earnings and free cash flow, keeps the measures whose multiples have been steadiest, and applies the usual multiple to the latest figures. Its projection uses the slowest of the 3, 5 and 10-year sales growth rates, kept between -10% and +25% a year; it does not use analyst forecasts. A dash means the company did not report what the calculation needs.</p>');
+    h.push(filings(d));
 
     document.getElementById('stockBody').innerHTML=h.join('');
     drawChart(d);
@@ -779,7 +770,7 @@
     return '<div class="scard bs-year"><h3>'+title+'</h3><div class="legend"><span><i class="c-own"></i>'+na+'</span><span><i class="c-owe"></i>'+nb+'</span></div><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+title+'. '+na+' '+big(last[ka],cur).replace(/&ndash;/,'-')+' and '+nb.toLowerCase()+' '+big(last[kb],cur).replace(/&ndash;/,'-')+' in '+last.fy.slice(0,4)+'.">'+s+'</svg></div>';
   }
 
-  // ---- price against our own fair value estimate (see the method note; not GuruFocus's GF Value)
+  // ---- price against our own fair value estimate, worked out from the company's filings
   function fvSection(d){
     var f=d.fv,head='<div class="group-head"><h3>Price against fair value</h3><span>Our own estimate, from the company\'s filings</span></div>';
     if(!f)return head+'<div class="state" style="margin-bottom:44px"><p style="margin:0;line-height:1.6">No fair value chart for this stock. The estimate needs the yearly market values that US-listed companies state in their annual reports, at least five years of them, and figures in US dollars.</p></div>';
@@ -828,9 +819,6 @@
     var f=(d.filings||[]).map(function(x){return '<a class="frow" href="'+esc(x.url)+'" target="_blank" rel="noopener"><b>'+esc(x.form)+'</b><span>'+dateLong(x.date)+'</span><em>Open &#8599;</em></a>'}).join('');
     return '<div class="group-head"><h3>Company and filings</h3><span>From the SEC</span></div><div class="two"><div class="scard">'+facts.map(function(x){return row(x[0],esc(x[1]))}).join('')+'</div><div class="scard"><p class="scard-sub" style="margin-top:0">Latest filings</p>'+(f||'<p class="scard-sub">None found.</p>')+'</div></div>';
   }
-  function guru(d){
-    return '<div class="gf"><div><h4>More on GuruFocus</h4><p>GuruFocus\'s own scores and estimates (GF Score, GF Value, its rank bars and warning signs), guru trades, executives and price charts are its proprietary work and are not copied here. They are on the stock\'s GuruFocus page.</p></div><a class="btn btn-p" href="https://www.gurufocus.com/stock/'+encodeURIComponent(d.t)+'/summary" target="_blank" rel="noopener">Open '+esc(d.t)+' on GuruFocus</a></div>';
-  }
   function chart(hist,cur){
     var W=1000,Hh=220,pad=28,n=hist.length,mx=Math.max.apply(null,hist.map(function(y){return Math.max(y.rev||0,y.ni||0)}))||1,mn=Math.min.apply(null,hist.map(function(y){return Math.min(y.ni||0,0)}));
     var span=mx-mn,zero=pad+(mx/span)*(Hh-2*pad),slot=(W-2*pad)/n,bw=slot*0.34,s='';
@@ -865,9 +853,9 @@
       getJSON('data/stocks/'+t+'.json').then(function(d){if((location.hash||'').replace(/^#/,'').toUpperCase()!==t)return;render(d,idx)}).catch(function(e){
         if(e&&e.message==='signin') return;
         if((location.hash||'').replace(/^#/,'').toUpperCase()!==t)return;
-        if(!held&&e&&e.code&&e.code!=='off'){message('<h3>'+esc(t)+' could not be looked up</h3><p style="line-height:1.6">'+esc(e.code==='failed'||e.code==='error'?'The lookup did not finish. Try again in a minute.':e.message)+'</p><p><a class="pill" href="https://www.gurufocus.com/stock/'+encodeURIComponent(t)+'/summary" target="_blank" rel="noopener">View '+esc(t)+' on GuruFocus &#8599;</a></p>');return}
+        if(!held&&e&&e.code&&e.code!=='off'){message('<h3>'+esc(t)+' could not be looked up</h3><p style="line-height:1.6">'+esc(e.code==='failed'||e.code==='error'?'The lookup did not finish. Try again in a minute.':e.message)+'</p>');return}
         if(!held&&e&&e.code==='off'){message('<h3>Stock search is not switched on yet</h3><p style="line-height:1.6">'+esc(t)+' is not one of the current holdings, and looking up other stocks needs one more setup step by the site owner.</p>');return}
-        message('<h3>'+esc(t)+': no summary yet</h3><p>'+(held||!list.length?'Summaries are built automatically once a day for every open position. A newly added stock appears after the next update.':'This stock is not one of the current holdings, so it has no summary page.')+'</p><p><a class="pill" href="https://www.gurufocus.com/stock/'+encodeURIComponent(t)+'/summary" target="_blank" rel="noopener">View '+esc(t)+' on GuruFocus &#8599;</a></p>');
+        message('<h3>'+esc(t)+': no summary yet</h3><p>'+(held||!list.length?'Summaries are built automatically once a day for every open position. A newly added stock appears after the next update.':'This stock is not one of the current holdings, so it has no summary page.')+'</p>');
       });
     });
   }
