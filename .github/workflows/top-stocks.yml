@@ -1,0 +1,36 @@
+name: Top ranked stocks
+
+# Works out the list for Research > Top ranked stocks: the 200 best of the 2,000 largest US-listed
+# companies, by scorecard rank, Graham number and discount to the projected price. Runs after each
+# market close, once the day's closing prices are out, and on demand from the Actions tab.
+# It takes about 15 to 25 minutes, because it reads each company's filings from the SEC politely.
+
+on:
+  schedule:
+    - cron: '45 22 * * 1-5'   # 22:45 UTC, Monday to Friday (after the closing-price job)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: top-stocks
+  cancel-in-progress: false
+
+jobs:
+  top:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Work out the top ranked stocks
+        env:
+          # A contact email, as the SEC asks of automated visitors (the same variable the morning job uses).
+          SEC_CONTACT: ${{ vars.SEC_CONTACT }}
+          # Both are GitHub secrets. Neither is ever written to the log.
+          MARKETSTACK_KEY: ${{ secrets.MARKETSTACK_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node scripts/build-top-stocks.mjs
