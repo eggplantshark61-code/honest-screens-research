@@ -63,7 +63,8 @@
     ] },
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', href: 'research.html', page: 'research.html' },
-      { label: 'Updates', href: 'updates.html', page: 'updates.html' }
+      { label: 'Updates', href: 'updates.html', page: 'updates.html' },
+      { label: 'Top ranked stocks', href: 'top.html', page: 'top.html' }
     ] },
     { label: 'Stats', icon: 'bars', href: home('stats-section'), id: 'stats-section' },
     { label: 'Sign up', icon: 'plus', href: home('signup'), id: 'signup' }
@@ -71,7 +72,7 @@
 
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
-  if (page === 'updates.html' || page === 'research.html' || page === 'report.html') openGroups.research = true;
+  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html') openGroups.research = true;
   if (onHome || page === 'method.html') openGroups.home = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
   var SECTION_GROUP = { updates: 'research', method: 'home' };
