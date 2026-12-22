@@ -1,0 +1,7 @@
+# Keep the search-engine ownership files reachable on the old address
+https://honest-screens-research.netlify.app/googlea8d42739d79ffc16.html  /googlea8d42739d79ffc16.html  200
+https://honest-screens-research.netlify.app/BingSiteAuth.xml             /BingSiteAuth.xml             200
+
+# Send everything else on the old address to honestscreens.com
+https://honest-screens-research.netlify.app/*  https://honestscreens.com/:splat  301!
+http://honest-screens-research.netlify.app/*   https://honestscreens.com/:splat  301!
