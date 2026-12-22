@@ -286,7 +286,11 @@
         <div class="group-head"><h3>Open positions</h3><span id="pfCount"></span></div>
         <div id="pfList"></div>
         <div class="post-form" id="pfAdd"><h3>Add a position</h3>
-          <p class="post-hint" style="margin:0 0 12px">The weight is a share of the whole book, stocks plus cash together. A new position is paid for out of cash, so cash goes down by the same amount.</p><div id="pfAddForm"></div>
+          <p class="post-hint" style="margin:0 0 12px">The weight is a share of the whole book, stocks plus cash together. A new position is paid for out of cash, so cash goes down by the same amount.</p><div class="pf-grid" style="margin:0 0 12px"><div class="fld"><label for="pfAddKind">Type</label><select class="inp" id="pfAddKind"><option value="stock">Stock or ETF</option><option value="call">Call option</option><option value="put">Put option</option></select></div>
+            <div class="fld pf-opt" hidden><label for="pfOptUnder">Underlying ticker</label><input class="inp" id="pfOptUnder" type="text" maxlength="5" autocomplete="off" style="text-transform:uppercase" placeholder="NVDA"></div>
+            <div class="fld pf-opt" hidden><label for="pfOptStrike">Strike price</label><input class="inp" id="pfOptStrike" type="number" step="0.01" min="0"></div>
+            <div class="fld pf-opt" hidden><label for="pfOptExpiry">Expiry date</label><input class="inp" id="pfOptExpiry" type="date"></div></div>
+          <p class="post-hint pf-opt" id="pfOptHint" hidden style="margin:0 0 12px">For an option, the open price and recent price are the premium per share, typed by hand. The weight is the premium paid as a share of the whole book. The ticker and name below fill in from these three boxes.</p><div id="pfAddForm"></div>
           <datalist id="pfGroupList"></datalist>
           <p style="margin:10px 0 0"><button class="btn btn-s" type="button" id="pfAddLookup">Look up prices</button> <span class="post-hint" id="pfAddPxHint">Type the ticker and pick the open date, and the closing prices are filled in from Marketstack.</span></p>
           <p style="margin:10px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddFromCash" checked> Take this weight out of cash</label> <span class="post-hint" id="pfAddHint"></span></p>
@@ -641,7 +645,7 @@
   function pxFill(input,value,force){ var v=String(value); var blank=input.value===''||(input.type==='number'&&!(parseFloat(input.value)>0)); if(!force&&!blank&&input.getAttribute('data-auto')!==input.value) return false; input.value=v; input.setAttribute('data-auto',v); input.dispatchEvent(new Event('input',{bubbles:true})); return true; }
   var addPx={seq:0};
   function addLookup(force){
-    if(!readAdd) return; var I=readAdd.inputs, t=I.ticker.value.trim().toUpperCase(), d=I.opened_on.value, hint=$('pfAddPxHint');
+    if(!readAdd||$('pfAddKind').value!=='stock') return; var I=readAdd.inputs, t=I.ticker.value.trim().toUpperCase(), d=I.opened_on.value, hint=$('pfAddPxHint');
     if(!/^[A-Z][A-Z.\-]{0,7}$/.test(t)||!/^\d{4}-\d{2}-\d{2}$/.test(d)){ if(force) hint.textContent='Type the ticker and pick the open date first.'; return; }
     var my=++addPx.seq, today=HS.today(), same=d>=today; hint.textContent='Looking up '+t+'\u2026';
     Promise.all([pxLookup([t],same?today:d), same?null:pxLookup([t],today)]).then(function(res){
@@ -680,12 +684,12 @@
     $('pfCount').textContent=pf.open.length+(pf.open.length===1?' position':' positions');
     var list=$('pfList'); list.textContent='';
     pf.open.forEach(function(r){
-      var card=el('div','mem'), top=el('div','mem-top'), who=el('div'); who.appendChild(el('h3','',r.name+' ('+r.ticker+')')); who.appendChild(el('p','',r.group_name+' \u00b7 '+(+r.weight).toFixed(2)+'% of the book \u00b7 opened '+HS.fmtDate(r.opened_on)+(r.avg_cost!=null&&Math.abs(+r.avg_cost-(+r.open_price))>0.00005?' \u00b7 average cost '+money2(r.avg_cost):'')));
+      var card=el('div','mem'), top=el('div','mem-top'), who=el('div'); who.appendChild(el('h3','',r.name+' ('+r.ticker+')')); if(optIs(r)){ var ol=el('p','',optText(r)+' \u00b7 prices are the premium per share'); ol.style.fontWeight='600'; who.appendChild(ol); } who.appendChild(el('p','',r.group_name+' \u00b7 '+(+r.weight).toFixed(2)+'% of the book \u00b7 opened '+HS.fmtDate(r.opened_on)+(r.avg_cost!=null&&Math.abs(+r.avg_cost-(+r.open_price))>0.00005?' \u00b7 average cost '+money2(r.avg_cost):'')));
       top.appendChild(who); var ret=(r.last_price/(+(r.avg_cost||r.open_price))-1)*100; top.appendChild(el('span','badge '+(ret>=0?'active':'expired'),(ret>=0?'+':'')+ret.toFixed(2)+'%')); card.appendChild(top);
       var details=el('details','pf-edit'); details.appendChild(el('summary','','Edit or close'));
       var formBox=el('div'); details.appendChild(formBox); var read=pfForm(formBox,r,true);
       var dnote=el('p','post-hint pf-datenote',''); dnote.style.margin='8px 0 0'; formBox.appendChild(dnote);
-      (function(I,note,tk){ var seq=0; I.opened_on.addEventListener('change',function(){ var d=I.opened_on.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; var my=++seq, was=I.open_price.value; note.textContent='Looking up the close for '+HS.fmtDate(d)+'\u2026';
+      if(!optIs(r)) (function(I,note,tk){ var seq=0; I.opened_on.addEventListener('change',function(){ var d=I.opened_on.value; if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; var my=++seq, was=I.open_price.value; note.textContent='Looking up the close for '+HS.fmtDate(d)+'\u2026';
         pxLookup([tk],d).then(function(res){ if(my!==seq) return; var x=(res.prices||[])[0]; if(!x){ note.textContent='Marketstack has no close for '+tk+' on or before '+HS.fmtDate(d)+'. The open price was left as it is.'; return; }
           pxFill(I.open_price,x.c,true); note.textContent='Open price set to '+pxMoney(x.c)+', the close on '+HS.fmtDate(x.d)+(was&&+was!==+x.c?' (it was '+pxMoney(was)+')':'')+'. Nothing is saved until you click Save changes.'; }).catch(function(err){ if(my!==seq) return; note.textContent=pxWhy(err); }); }); })(read.inputs,dnote,r.ticker);
       var actions=el('div','mem-actions');
@@ -719,7 +723,7 @@
       function closeLookup(){ if(!/^\d{4}-\d{2}-\d{2}$/.test(cd.value)) return; var my=++cseq; cnote.textContent='Looking up the close\u2026';
         pxLookup([r.ticker],cd.value).then(function(d){ if(my!==cseq) return; var x=(d.prices||[])[0]; if(!x){ cnote.textContent='Marketstack has no close for '+r.ticker+' on or before that date.'; return; }
           var put=pxFill(cp,x.c,false); cnote.textContent=r.ticker+' closed at '+pxMoney(x.c)+' on '+HS.fmtDate(x.d)+(put?'.':'. Your typed price was kept.'); }).catch(function(err){ if(my!==cseq) return; cnote.textContent=pxWhy(err); }); }
-      cd.addEventListener('change',closeLookup);
+      if(!optIs(r)) cd.addEventListener('change',closeLookup); else cnote.textContent='Type the premium you sold at. If it expired worthless, use 0.01.';
       var cgo=el('button','btn btn-d','Confirm close'); cgo.type='button';
       cgo.addEventListener('click',function(){ var price=num(cp.value); if(!/^\d{4}-\d{2}-\d{2}$/.test(cd.value)||!(price>0)){ pfFail({message:'Closing needs a date and a price above zero.'}); return; }
         HS.client.from('positions').update({status:'closed',closed_on:cd.value,close_price:price,weight:0}).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'};
@@ -769,11 +773,13 @@
     var asOf=$('pfAsOf').value, hint=$('pfFillHint'), btn=$('pfFillPrices'); if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf)){ hint.textContent='Pick the date first.'; return; }
     if(!pf.open.length){ hint.textContent='There are no open positions.'; return; }
     var byId={}; pf.open.forEach(function(r){ byId[r.id]=r.ticker; }); btn.disabled=true; hint.textContent='Looking up '+pf.open.length+' prices\u2026';
-    pxLookup(pf.open.map(function(r){ return r.ticker; }),asOf).then(function(d){
+    var stocks=pf.open.filter(function(r){ return !optIs(r); }), nOpt=pf.open.length-stocks.length;
+    if(!stocks.length){ hint.textContent='There are no stock positions to look up. Option premiums are typed by hand.'; btn.disabled=false; return; }
+    pxLookup(stocks.map(function(r){ return r.ticker; }),asOf).then(function(d){
       var price={}, days={}; (d.prices||[]).forEach(function(x){ price[x.t]=x; days[x.d]=1; }); var n=0;
       Array.prototype.forEach.call($('pfPrices').querySelectorAll('input'),function(i){ var x=price[byId[i.getAttribute('data-id')]]; if(x){ i.value=String(x.c); n++; } });
       var dl=Object.keys(days).sort(), when=dl.length===1?'the close on '+HS.fmtDate(dl[0]):'the last close on or before '+HS.fmtDate(asOf);
-      hint.textContent='Filled '+n+' of '+pf.open.length+' prices with '+when+'.'+((d.missing||[]).length?' No price for '+d.missing.join(', ')+'.':'')+' Nothing is saved until you click Save prices. The half-hourly refresh will replace them with newer prices.';
+      hint.textContent='Filled '+n+' of '+stocks.length+' prices with '+when+'.'+((d.missing||[]).length?' No price for '+d.missing.join(', ')+'.':'')+(nOpt?' The '+nOpt+' option '+(nOpt===1?'premium is':'premiums are')+' left for you to type.':'')+' Nothing is saved until you click Save prices. The half-hourly refresh will replace them with newer prices.';
     }).catch(function(err){ hint.textContent=pxWhy(err); }).then(function(){ btn.disabled=false; });
   });
   $('pfSavePrices').addEventListener('click',function(){
@@ -799,14 +805,35 @@
     if(!(w>0)){ h.textContent='Cash is '+pct(cashNow())+' of the book now.'; return; }
     h.textContent=w>cashNow()+0.005?'Cash is only '+pct(cashNow())+', which does not cover '+pct(w)+'.':'Cash goes from '+pct(cashNow())+' to '+pct(cashNow()-w)+'.';
   }
+  // ---- options: a call or a put is kept as its own position, with a short symbol such as NVDA-C
+  var PF_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function optIs(r){ return !!r&&(r.kind==='call'||r.kind==='put'); }
+  function optDay(iso){ var p=String(iso).split('-'); return PF_MON[+p[1]-1]+' '+(+p[2])+', '+p[0]; }
+  function optText(r){ return (r.kind==='call'?'Call':'Put')+' option on '+r.underlying+' \u00b7 strike $'+(+r.strike).toFixed(2).replace(/\.00$/,'')+' \u00b7 expires '+optDay(r.expiry); }
+  function optRead(){ var k=$('pfAddKind').value; if(k==='stock') return null;
+    return {kind:k,underlying:$('pfOptUnder').value.trim().toUpperCase(),strike:num($('pfOptStrike').value),expiry:$('pfOptExpiry').value}; }
+  function optSymbol(o){ var base=o.underlying+'-'+(o.kind==='call'?'C':'P'), used={}; (pf.open||[]).forEach(function(r){ used[r.ticker]=1; });
+    if(!used[base]) return base; for(var i=0;i<26;i++){ var s=base+String.fromCharCode(65+i); if(s.length<=8&&!used[s]) return s; } return base; }
+  function optFill(){ var o=optRead(), on=!!o; Array.prototype.forEach.call(document.querySelectorAll('.pf-opt'),function(e){ e.hidden=!on; });
+    $('pfAddLookup').disabled=on; if(on){ $('pfAddResearch').checked=false; $('pfAddPxHint').textContent='Option premiums are not looked up. Type the premium per share in both price boxes.'; }
+    if(!on&&/not looked up/.test($('pfAddPxHint').textContent)) $('pfAddPxHint').textContent='Type the ticker and pick the open date, and the closing prices are filled in from Marketstack.';
+    if(!on||!readAdd) return; var I=readAdd.inputs;
+    if(/^[A-Z][A-Z.]{0,4}$/.test(o.underlying)){ I.ticker.value=optSymbol(o);
+      if(o.strike>0&&/^\d{4}-\d{2}-\d{2}$/.test(o.expiry)){ var nm=o.underlying+' $'+(+o.strike).toFixed(2).replace(/\.00$/,'')+' '+o.kind+', '+optDay(o.expiry); if(!I.name.value||I.name.getAttribute('data-auto')===I.name.value){ I.name.value=nm; I.name.setAttribute('data-auto',nm); } } } }
+  ['pfAddKind','pfOptUnder','pfOptStrike','pfOptExpiry'].forEach(function(id){ $(id).addEventListener('input',optFill); $(id).addEventListener('change',optFill); });
   $('pfAddFromCash').addEventListener('change',addHint);
   $('pfAddGo').addEventListener('click',function(){
     var x=readAdd(); if(x.bad){ pfFail({message:x.bad}); return; }
+    var opt=optRead();
+    if(opt){ if(!/^[A-Z][A-Z.]{0,4}$/.test(opt.underlying)){ pfFail({message:'Type the underlying ticker for the option, such as NVDA.'}); return; }
+      if(!(opt.strike>0)){ pfFail({message:'Type the strike price of the option.'}); return; }
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(opt.expiry)||opt.expiry<x.row.opened_on){ pfFail({message:'Pick the expiry date of the option. It cannot be before the open date.'}); return; }
+      x.row.kind=opt.kind; x.row.underlying=opt.underlying; x.row.strike=opt.strike; x.row.expiry=opt.expiry; }
     var w=x.row.weight, viaCash=$('pfAddFromCash').checked;
     if(viaCash&&w>cashNow()+0.005){ pfFail({message:'Cash is '+pct(cashNow())+' of the book, so it cannot cover a '+pct(w)+' position. Lower the weight, trim or close another position first, or untick the cash box.'}); return; }
-    HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; var said='Added '+x.row.ticker+' at '+pct(w)+' of the book.';
+    HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error&&opt&&/kind|underlying|strike|expiry/.test(res.error.message||'')) throw {message:'Option positions need one more database step first. Run supabase-step11-options.sql in Supabase, then add it again.'}; if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; $('pfAddKind').value='stock'; $('pfOptUnder').value=''; $('pfOptStrike').value=''; $('pfOptExpiry').value=''; optFill(); var said='Added '+x.row.ticker+' at '+pct(w)+' of the book.';
       var tellIt=$('pfAddAnnounce').checked;
-      var first=!$('pfAddResearch').checked?Promise.resolve(said):startReport(x.row.ticker).then(function(){ return said+' A research draft has been requested.'; },function(e){ return said+' The research draft could not be started ('+(/already being prepared/.test((e&&e.message)||'')?'one is already being prepared':'the research tables may not be set up yet')+').'; });
+      var first=(opt||!$('pfAddResearch').checked)?Promise.resolve(said):startReport(x.row.ticker).then(function(){ return said+' A research draft has been requested.'; },function(e){ return said+' The research draft could not be started ('+(/already being prepared/.test((e&&e.message)||'')?'one is already being prepared':'the research tables may not be set up yet')+').'; });
       return first.then(function(text){
         if(tellIt&&!(w>0)) return settle(-w,viaCash,text,' Discord: nothing was posted, because the weight is 0%.');
         return announceTrade('buy',tellIt).then(function(note){ return settle(-w,viaCash,text,note); }); }); }).catch(pfFail);
@@ -928,8 +955,8 @@
     if (r.status === 'failed' || r.status === 'draft') btn(r.status === 'failed' ? 'Try again' : 'Write it again', 'btn-s', function (e) {
       var b = e.currentTarget; if (r.status === 'draft' && b.getAttribute('data-armed') !== '1') { b.setAttribute('data-armed', '1'); b.textContent = 'Click again: this replaces the draft'; setTimeout(function () { b.removeAttribute('data-armed'); b.textContent = 'Write it again'; }, 4000); return; }
       call(HS.client.rpc('rewrite_report', { p_id: r.id }), 'Asked for the report on ' + r.ticker + ' to be written again.'); });
-    if (r.status !== 'published') { var del = btn('Delete', 'btn-d', function () { if (del.getAttribute('data-armed') !== '1') { del.setAttribute('data-armed', '1'); del.textContent = 'Click again to delete for good'; setTimeout(function () { del.removeAttribute('data-armed'); del.textContent = 'Delete'; }, 4000); return; }
-      call(HS.client.from('reports').delete().eq('id', r.id).select('id'), 'Deleted the report on ' + r.ticker + '.'); }); }
+    { var del = btn('Delete', 'btn-d', function () { if (del.getAttribute('data-armed') !== '1') { del.setAttribute('data-armed', '1'); del.textContent = r.status === 'published' ? 'Click again: this removes it from the Research page for good' : 'Click again to delete for good'; setTimeout(function () { del.removeAttribute('data-armed'); del.textContent = 'Delete'; }, 4000); return; }
+      var cover = r.cover_path; call(HS.client.from('reports').delete().eq('id', r.id).select('id').then(function (res) { if (!res.error && cover) { try { HS.client.storage.from('report-covers').remove([cover]).then(function () {}, function () {}); } catch (e) {} } return res; }), 'Deleted the report on ' + r.ticker + '.'); }); }
     card.appendChild(actions);
     return card;
   }

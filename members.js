@@ -61,6 +61,8 @@
     open.forEach(function (r) { var c = String(r.color || '').toLowerCase(); if (/^#[0-9a-f]{6}$/.test(c) && !used[c]) { used[c] = 1; r.color = c; } else r.color = null; });
     open.forEach(function (r) { if (r.color) return; for (var i = 0; i < PALETTE.length; i++) if (!used[PALETTE[i]]) { r.color = PALETTE[i]; used[PALETTE[i]] = 1; return; } r.color = PALETTE[open.indexOf(r) % PALETTE.length]; });
   }
+  // A call or a put is its own position, priced by hand, with no filings page of its own.
+  function isStock(r) { return !r.kind || r.kind === 'stock'; }
   function posForPage(r) {
     return { n: r.name, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, rep: r.report_id || undefined, notes: r.notes || '', group: r.group_name };
   }
@@ -80,7 +82,7 @@
           return {
             checked: latest || null,
             priceDate: res[0].settings ? shortDate(res[0].settings.as_of) : '',
-            stocks: res[0].open.map(function (p) { return { t: p.ticker, name: p.name, ok: !!(byT[p.ticker] && byT[p.ticker].ok) }; })
+            stocks: res[0].open.filter(isStock).map(function (p) { return { t: p.ticker, name: p.name, ok: !!(byT[p.ticker] && byT[p.ticker].ok) }; })
           };
         });
       }
@@ -153,7 +155,7 @@
     reports: reports,
     portfolio: portfolio,
     getJSON: getJSON,
-    holdings: function () { return portfolio().then(function (p) { return p.open.map(function (r) { return { t: r.ticker, name: r.name }; }); }); },
+    holdings: function () { return portfolio().then(function (p) { return p.open.filter(isStock).map(function (r) { return { t: r.ticker, name: r.name }; }); }); },
     clear: function () { cache.portfolio = null; }
   };
   try { document.dispatchEvent(new CustomEvent('hs-data-ready')); } catch (e) {}
@@ -284,7 +286,7 @@
       p.open.forEach(function (r) {
         if (!byName[r.group_name]) { byName[r.group_name] = { name: esc(r.group_name), note: esc(r.group_note), rows: [] }; order.push(byName[r.group_name]); }
         if (!byName[r.group_name].note && r.group_note) byName[r.group_name].note = esc(r.group_note);
-        byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), notes: esc(r.notes) });
+        byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), notes: esc(r.notes), opt: isStock(r) ? undefined : r.kind });
       });
       window.GROUPS = order;
       if (p.settings) { window.AS_OF = pricedLabel(p.settings); window.CASH = +p.settings.cash_pct; window.TOTAL_GAIN = +p.settings.total_gain; }
