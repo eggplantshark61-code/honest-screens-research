@@ -84,6 +84,8 @@ export function priceStats(input) {
   return out;
 }
 
+const BENCH = ['SPY'], BENCH_FROM = '2026-04-01';
+
 // ---- the job ----
 export async function run({ mode, key, db, fetchFn = fetch, log = console.log, now = new Date() }) {
   const { rows } = await db.positions(); const tickers = [...new Set(rows.map((r) => r.t))];
@@ -134,6 +136,21 @@ export async function run({ mode, key, db, fetchFn = fetch, log = console.log, n
       log(t + ': ' + fresh.length + ' new days, ' + all.length + ' in all' + (stats ? '' : ', too few for scores') + (stats && stats.splits ? '; earlier prices put on today\'s terms for a split the price source had not adjusted (' + stats.splits.map((x) => x.ratio + ' on ' + x.d).join(', ') + ')' : ''));
     } catch (e) { log(t + ': history not updated (' + e.message + ')'); }
     await new Promise((res) => setTimeout(res, 250));   // stay under five requests a second
+  }
+  // The benchmark for the S&P 500 comparison: SPY's plain closing prices since the spring of 2026. Plain, not adjusted,
+  // so the series stays consistent as a day is added each evening. The database works the comparison out from these.
+  for (const t of BENCH.filter((b) => !tickers.includes(b))) {
+    try {
+      const have = await db.call('GET', 'price_history?ticker=eq.' + encodeURIComponent(t) + '&select=d&order=d.desc&limit=1');
+      const from = have && have[0] ? have[0].d : BENCH_FROM, fresh = [];
+      for (let offset = 0; offset < 4000; offset += 1000) {
+        const page = (await msGet('/eod', { symbols: msSymbol(t), date_from: from, date_to: today, limit: 1000, offset, sort: 'ASC' }, key, fetchFn)).data || [];
+        for (const r of page) { const d = String(r.date || '').slice(0, 10); if (typeof r.close === 'number' && r.close > 0 && /^\d{4}-\d{2}-\d{2}$/.test(d)) fresh.push({ ticker: t, d, c: Math.round(r.close * 10000) / 10000 }); }
+        if (page.length < 1000) break;
+      }
+      for (let i = 0; i < fresh.length; i += 500) await db.call('POST', 'price_history?on_conflict=ticker,d', fresh.slice(i, i + 500), { Prefer: 'resolution=merge-duplicates,return=minimal' });
+      log(t + ' (benchmark): ' + fresh.length + ' days saved' + (fresh.length ? ', latest ' + fresh[fresh.length - 1].d : ''));
+    } catch (e) { log(t + ' (benchmark): not updated (' + e.message + ')'); }
   }
   if (tickers.length) await db.call('DELETE', 'price_stats?ticker=not.in.(' + tickers.map((t) => '"' + t + '"').join(',') + ')', undefined, min);
   log('Price scores worked out for ' + scored + ' of ' + tickers.length + ' positions.');
