@@ -89,9 +89,14 @@
       var t = m[1].toUpperCase();
       return Promise.all([portfolio(), HS.client.from('stock_summaries').select('data').eq('ticker', t).limit(1), extras(t)]).then(function (res) {
         if (res[1].error) throw res[1].error;
-        var row = (res[1].data || [])[0];
-        if (!row || !row.data) throw new Error('none');
-        var d = row.data, p = res[0].open.filter(function (x) { return x.ticker === t; })[0];
+        var row = (res[1].data || [])[0], p = res[0].open.filter(function (x) { return x.ticker === t; })[0];
+        // no saved summary: the stock is not a holding (or was added today), so ask for it to be built now
+        if (!row || !row.data) return lookup(t).then(function (d) {
+          d.searched = !p;
+          if (p) { d.pos = posForPage(p); d.price = +p.last_price; if (res[0].settings) d.priceDate = pricedLabel(res[0].settings); }
+          return d;
+        });
+        var d = row.data;
         if (p) {
           // position details always come from the live table, so an edit shows without waiting for the morning job
           d.pos = posForPage(p);
@@ -103,6 +108,46 @@
       });
     });
   }
+  // ---- any US-listed stock, built on demand by the "stock-lookup" function (members only)
+  function ask(body) {
+    var HS = auth(), cfg = window.HS_AUTH || {};
+    if (!active() || !cfg.url || !cfg.key) return Promise.reject(new Error('signin'));
+    return HS.client.auth.getSession().then(function (r) {
+      var token = r && r.data && r.data.session ? r.data.session.access_token : (HS.session && HS.session.access_token);
+      if (!token) throw new Error('signin');
+      return fetch(String(cfg.url).replace(/\/$/, '') + '/functions/v1/stock-lookup', { method: 'POST', headers: { apikey: cfg.key, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.ok && j && j.ok) return j;
+        var e = new Error(j && j.ok === false && j.message ? String(j.message).slice(0, 200) : 'failed');
+        // the function answers with ok:false and a code; anything else on a 404 means it has not been set up yet
+        e.code = j && j.ok === false && j.code ? j.code : (r.status === 404 ? 'off' : 'failed');
+        if (e.code === 'signin') e.message = 'signin';
+        throw e;
+      });
+    });
+  }
+  // daily bars for the price chart of a holding (searched stocks carry theirs with the lookup)
+  function bars(t) {
+    if (!active()) return Promise.reject(new Error('signin'));
+    return auth().client.from('price_charts').select('data').eq('ticker', t).limit(1).then(function (res) {
+      var row = !res.error && res.data && res.data[0]; return row && row.data && Array.isArray(row.data.rows) ? row.data.rows : null;
+    }, function () { return null; });
+  }
+  function lookup(t) { return ask({ action: 'stock', t: t }).then(function (j) { if (!j.data || typeof j.data !== 'object') throw new Error('failed'); return j.data; }); }
+  // suggestions for the search bar: holdings that match come first, then the SEC list of companies
+  function search(q) {
+    var s = String(q || '').toUpperCase().trim(); if (!s) return Promise.resolve([]);
+    var held = portfolio().then(function (p) { return p.open.filter(isStock).filter(function (r) { return r.ticker.indexOf(s) === 0 || String(r.name || '').toUpperCase().indexOf(s) >= 0; }).map(function (r) { return { t: r.ticker, name: r.name, held: true }; }); }).catch(function () { return []; });
+    var rest = ask({ action: 'suggest', q: q }).then(function (j) { return { list: (j.results || []).filter(function (x) { return x && /^[A-Z][A-Z.\-]{0,7}$/.test(x.t); }) }; }, function (e) { return { list: [], error: e }; });
+    return Promise.all([held, rest]).then(function (r) {
+      var seen = {}, out = [];
+      r[0].concat(r[1].list).forEach(function (x) { var k = x.t.replace(/\./g, '-'); if (seen[k]) return; seen[k] = 1; out.push({ t: x.t, name: String(x.name || ''), held: !!x.held }); });
+      if (!out.length && r[1].error) throw r[1].error;
+      return out.slice(0, 8);
+    });
+  }
+
   // Published research reports this visitor may read (public ones for everyone, the rest for members).
   var SLUG = /^[a-z0-9][a-z0-9\-]{2,79}$/, COVER = /^[a-z0-9][a-z0-9\-]{2,79}(-[0-9]{1,14})?\.(png|jpg|jpeg|webp)$/;
   var repCache = { key: null, p: null };
@@ -155,6 +200,8 @@
     reports: reports,
     portfolio: portfolio,
     getJSON: getJSON,
+    search: search,
+    bars: bars,
     holdings: function () { return portfolio().then(function (p) { return p.open.filter(isStock).map(function (r) { return { t: r.ticker, name: r.name }; }); }); },
     clear: function () { cache.portfolio = null; }
   };

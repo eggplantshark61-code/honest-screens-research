@@ -49,7 +49,8 @@
   var MENU = [
     { label: 'Home', icon: 'home', href: onHome ? '#top' : 'index.html', id: 'top' },
     { label: 'Portfolio', icon: 'layers', key: 'portfolio', sub: [
-      { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' }
+      { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' },
+      { label: 'Stock search', href: 'stock.html', page: 'stock.html' }
     ] },
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', href: 'research.html', page: 'research.html' },
@@ -155,7 +156,7 @@
     Array.prototype.forEach.call(links, function (a) {
       var on = false;
       if (a.hasAttribute('data-stock')) on = page === 'stock.html' && a.getAttribute('data-stock') === hash;
-      else if (a.hasAttribute('data-page')) on = a.getAttribute('data-page') === page;
+      else if (a.hasAttribute('data-page')) on = a.getAttribute('data-page') === page && !(page === 'stock.html' && hash && side.querySelector('a[data-stock="' + hash.replace(/[^A-Z.\-]/g, '') + '"]'));
       else on = onHome && a.getAttribute('data-sec') === sec;
       a.classList.toggle('on', on);
       if (on) a.setAttribute('aria-current', a.hasAttribute('data-sec') ? 'location' : 'page'); else a.removeAttribute('aria-current');

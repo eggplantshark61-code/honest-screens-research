@@ -248,7 +248,7 @@
       '<div class="legend"><span><i style="background:#0f7f52"></i>Shares bought</span><span><i style="background:#c5303d"></i>Shares sold</span></div></div>' +
       '<div class="tcard"><table class="pt own-table">' + th + '<tbody>' + rows(tx.slice(0, 8)) + '</tbody></table></div>' +
       (tx.length > 8 ? '<details class="rk-how own-more"><summary>Show all ' + tx.length + ' trades</summary><div class="tcard"><table class="pt own-table">' + th + '<tbody>' + rows(tx.slice(8)) + '</tbody></table></div></details>' : '') +
-      '<p class="foot-note own-note">From Form 4 filings. Only open-market purchases and sales are listed; share awards, option exercises, gifts and shares withheld for tax are left out. Insiders sell for many reasons, including planned sales set up in advance, so a sale on its own says little.</p>';
+      '<p class="foot-note own-note">From Form 4 filings. Only open-market purchases and sales are listed; share awards, option exercises, gifts and shares withheld for tax are left out. Insiders sell for many reasons, including planned sales set up in advance, so a sale on its own says little.' + (ins.pending > 0 ? ' So far ' + (ins.filings - ins.pending) + ' of the ' + ins.filings + ' filings from the last twelve months have been read; the rest are added the next time this stock is opened.' : '') + '</p>';
   }
   function instHtml(d) {
     var it = d.inst; if (!it) return '';
