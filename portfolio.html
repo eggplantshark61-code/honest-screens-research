@@ -190,7 +190,7 @@
     <div class="kicker">Tracked portfolio</div>
     <h1>The <span class="grad-text">portfolio</span>, position by position</h1>
     <p class="lead">Every open position in the tracked book: when it was opened, the price it was opened at, where it last closed, and the return so far. Closed positions are listed underneath.</p>
-    <div class="asof">Prices as of the <b id="asOf"></b> close</div>
+    <div class="asof">Prices as of <span id="asOfThe">the </span><b id="asOf"></b><span id="asOfClose"> close</span></div>
   </div>
 </header>
 
@@ -326,6 +326,8 @@
 
   function render(){
     document.getElementById('asOf').textContent=AS_OF;
+    // a price refreshed during the day carries its time ("..., 2:37 PM ET"), so it is not called a close
+    var live=/ ET$/.test(AS_OF);document.getElementById('asOfThe').style.display=live?'none':'';document.getElementById('asOfClose').style.display=live?'none':'';
     var all=[];GROUPS.forEach(function(g){all=all.concat(g.rows)});
     var invested=all.reduce(function(a,r){return a+r.w},0);
 
@@ -336,14 +338,18 @@
       ['<span class="grad-text">+'+TOTAL_GAIN.toFixed(2)+'%</span>','Total tracked gain']
     ].map(function(t){return '<div class="tile"><h3>'+t[0]+'</h3><p>'+t[1]+'</p></div>'}).join('');
 
+    // the day's change of each holding, when the prices carry one (a "day" on any row)
+    var showDay=all.some(function(r){return r.day&&typeof r.day.pct==='number'});
+    function dayCell(r){return r.day&&typeof r.day.pct==='number'?'<span title="'+(r.day.chg>0?'+':(r.day.chg<0?'\u2212':''))+'$'+Math.abs(r.day.chg).toFixed(2)+' a share">'+pct(r.day.pct)+'</span>':'<span class="flat">&ndash;</span>'}
     document.getElementById('groups').innerHTML=GROUPS.map(function(g){
       return '<div class="group"><div class="group-head"><h3>'+g.name+'</h3><span>'+g.note+'</span></div>'+
-        '<div class="tcard"><table class="pt open"><thead><tr><th>Investment</th><th>Open date</th><th class="num">Open price</th><th class="num">Recent price</th><th class="num">Weight</th><th class="num">Return</th><th>Notes</th></tr></thead><tbody>'+
+        '<div class="tcard"><table class="pt open"><thead><tr><th>Investment</th><th>Open date</th><th class="num">Open price</th><th class="num">Recent price</th>'+(showDay?'<th class="num">Day change</th>':'')+'<th class="num">Weight</th><th class="num">Return</th><th>Notes</th></tr></thead><tbody>'+
         g.rows.map(function(r){
           return '<tr>'+invCell(r,true)+
             '<td class="num" data-label="Open date">'+r.d+'</td>'+
             '<td class="num" data-label="Open price">'+money(r.open)+'</td>'+
             '<td class="num" data-label="Recent price">'+money(r.last)+'</td>'+
+            (showDay?'<td class="num" data-label="Day change">'+dayCell(r)+'</td>':'')+
             '<td class="num" data-label="Weight">'+r.w.toFixed(2)+'%</td>'+
             '<td class="num" data-label="Return">'+pct(ret(r.open,r.last))+'</td>'+
             '<td class="notes" data-label="Notes">'+(r.notes||'')+'</td></tr>';

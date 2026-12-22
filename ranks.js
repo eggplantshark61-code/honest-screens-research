@@ -206,7 +206,7 @@
       h += '</div>';
     }
     var gn = r.graham;
-    h += gn ? '<div class="tcard pad rk-graham"><div class="rk-range-head"><div><h4>' + money(gn.value) + '</h4><p>Graham number, from earnings of ' + money(gn.eps) + ' and book value of ' + money(gn.bvps) + ' a share</p></div>' +
+    h += gn ? '<div class="tcard pad rk-graham"><div class="rk-range-head"><div><h4' + (gn.gap === null ? '' : ' class="' + tone(-gn.gap) + '"') + '>' + money(gn.value) + '</h4><p>Graham number, from earnings of ' + money(gn.eps) + ' and book value of ' + money(gn.bvps) + ' a share</p></div>' +
         (gn.gap === null ? '' : '<div class="rk-range-nums"><div><b class="' + tone(-gn.gap) + '">' + Math.abs(gn.gap).toFixed(0) + '% ' + (gn.gap > 0 ? 'above' : 'below') + '</b><span>Where the price of ' + money(gn.price) + ' sits against it</span></div></div>') + '</div>' +
         '<p class="fvnote">The Graham number is the square root of 22.5 times earnings per share times book value per share. Benjamin Graham used it as the most a cautious investor should pay. It suits steady companies with plenty of assets, and it usually looks far too low for fast growers and for companies that buy back a lot of stock, so read it as one yardstick among several.</p></div>'
       : '<div class="state" style="margin-bottom:24px"><p style="margin:0;line-height:1.6">No Graham number for this stock. It needs positive earnings and positive book value, reported in US dollars.</p></div>';
@@ -275,7 +275,7 @@
         cell('Predictability', r.predict ? String(r.predict.score) : '&ndash;') + cell('Persistence', r.persist ? String(r.persist.score) : '&ndash;') +
         cell('Gap to range', r.range ? '<span class="' + tone(r.range.gapMid) + '">' + pct(r.range.gapMid) + '</span>' : '&ndash;') +
         cell('Implied yearly return', r.range ? '<span class="' + tone(r.range.annual) + '">' + yearly(r.range.annual) + '</span>' : '&ndash;') +
-        cell('Graham number', r.graham ? money(r.graham.value) + (r.graham.gap === null ? '' : ' <span class="rk-vs ' + tone(-r.graham.gap) + '">price ' + pct(r.graham.gap) + '</span>') : '&ndash;') + '</tr>';
+        cell('Graham number', r.graham ? (r.graham.gap === null ? money(r.graham.value) : '<b class="' + tone(-r.graham.gap) + '">' + money(r.graham.value) + '</b>') + (r.graham.gap === null ? '' : ' <span class="rk-vs ' + tone(-r.graham.gap) + '">price ' + pct(r.graham.gap) + '</span>') : '&ndash;') + '</tr>';
     }).join('');
     return '<div class="group-head"><h3>Honest Screens ranks</h3><span>Our own formulas, from each company\'s filings</span></div>' +
       '<div class="tcard"><table class="pt rk-table"><thead><tr><th>Investment</th><th class="num">Safety</th><th class="num">Strength</th><th class="num">Predictability</th><th class="num">Persistence</th><th class="num">Gap to fair value</th><th class="num">Implied return a year</th><th class="num">Graham number</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +

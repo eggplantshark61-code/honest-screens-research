@@ -119,7 +119,8 @@
   bar.className = 'hs-search'; bar.id = 'hsSearch'; bar.setAttribute('role', 'search'); bar.setAttribute('autocomplete', 'off'); bar.hidden = true;
   bar.innerHTML = '<div class="hs-sin"><label class="hs-vh" for="hsQ">Search any US-listed stock</label><div class="hs-sbox">' + svg('search') +
     '<input id="hsQ" type="search" placeholder="Search any stock: ticker or company name" role="combobox" aria-autocomplete="list" aria-controls="hsRes" aria-expanded="false" maxlength="40" spellcheck="false">' +
-    '<button type="submit">Search</button></div><div class="hs-sres" id="hsRes" role="listbox" hidden></div></div>';
+    '<button type="submit">Search</button></div><div class="hs-sres" id="hsRes" role="listbox" hidden></div></div>' +
+    '<div class="hs-rec" id="hsRec" hidden></div>';
   var css = document.createElement('style');
   css.textContent = '.hs-search{position:sticky;top:0;z-index:55;padding:10px 24px;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid #e3e9f3}' +
     '.hs-sin{position:relative;max-width:640px}.hs-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
@@ -132,8 +133,13 @@
     '.hs-sres a{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:10px 16px;font-size:.92rem;color:var(--text,#212531);border-top:1px solid #e9eef6}.hs-sres a:first-child{border-top:0}' +
     '.hs-sres a span{color:var(--muted,#4a5777);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hs-sres a em{font-style:normal;font-size:.72rem;font-weight:700;color:#0f7f52;background:#e3f4ec;padding:2px 9px;border-radius:999px;white-space:nowrap}' +
     '.hs-sres a.on,.hs-sres a:hover{background:#eef3fe}.hs-sres p{padding:12px 16px;color:var(--muted,#4a5777);font-size:.88rem;margin:0}' +
-    'html.hs-find section[id],html.hs-find [id^="report-"]{scroll-margin-top:70px}' +
-    '@media(max-width:1179px){.hs-search{top:58px;padding:8px 14px}.hs-sin{max-width:none}html.hs-find section[id],html.hs-find [id^="report-"]{scroll-margin-top:126px}}' +
+    // the stocks looked up lately, as one row of tickers under the search box (it scrolls sideways rather than wrapping)
+    '.hs-rec{display:flex;align-items:center;gap:6px;margin-top:8px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-ms-overflow-style:none}.hs-rec::-webkit-scrollbar{display:none}.hs-rec[hidden]{display:none}' +
+    '.hs-rec span{flex:none;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#4a5777);margin-right:2px}' +
+    '.hs-rec a{flex:none;font-size:.8rem;font-weight:700;color:var(--blue,#1d4ed8);background:#eef3fe;border:1px solid #d9e4fb;border-radius:999px;padding:3px 11px;line-height:1.4}.hs-rec a:hover,.hs-rec a.on{background:var(--blue,#1d4ed8);border-color:var(--blue,#1d4ed8);color:#fff}' +
+    '.hs-rec button{flex:none;border:0;background:none;font:inherit;font-size:.76rem;color:var(--muted,#4a5777);cursor:pointer;padding:3px 6px;margin-left:2px;text-decoration:underline}.hs-rec button:hover{color:var(--text,#212531)}' +
+    'html.hs-find section[id],html.hs-find [id^="report-"]{scroll-margin-top:70px}html.hs-find.hs-has-rec section[id],html.hs-find.hs-has-rec [id^="report-"]{scroll-margin-top:104px}' +
+    '@media(max-width:1179px){.hs-search{top:58px;padding:8px 14px}.hs-sin{max-width:none}html.hs-find section[id],html.hs-find [id^="report-"]{scroll-margin-top:126px}html.hs-find.hs-has-rec section[id],html.hs-find.hs-has-rec [id^="report-"]{scroll-margin-top:160px}}' +
     '@media(max-width:560px){.hs-sbox button{padding:8px 12px}.hs-sres a{grid-template-columns:62px minmax(0,1fr)}.hs-sres a em{grid-column:2;justify-self:start}}';
   document.head.appendChild(css);
 
@@ -226,7 +232,8 @@
     function close() { box.hidden = true; inp.setAttribute('aria-expanded', 'false'); at = -1; }
     function go(t) {
       close(); inp.value = ''; inp.blur();
-      if (page !== 'stock.html') { location.href = 'stock.html#' + encodeURIComponent(t); return; }
+      // (a stock page opened from the Top ranked list carries "?from=top"; a new search starts a plain stock page)
+      if (page !== 'stock.html' || location.search) { location.href = 'stock.html#' + encodeURIComponent(t); return; }
       // already on the stock page: change the stock in place (asking again for the same one reloads it)
       if (location.hash.replace('#', '').toUpperCase() === t) { try { window.dispatchEvent(new Event('hashchange')); } catch (e) { location.reload(); } } else location.hash = t;
     }
@@ -254,6 +261,22 @@
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { close(); return; }
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length && !box.hidden) { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; mark(); }
+    });
+    // ---- recently looked-up stocks, kept by members.js in this browser
+    var rec = document.getElementById('hsRec');
+    function drawRecent() {
+      var list = []; try { if (!bar.hidden && window.HSData && window.HSData.recent) list = window.HSData.recent.list(); } catch (e) { list = []; }
+      var here = page === 'stock.html' ? location.hash.replace('#', '').toUpperCase() : '';
+      rec.innerHTML = list.length ? '<span>Recent</span>' + list.map(function (x) { return '<a href="stock.html#' + esc(x.t) + '" data-t="' + esc(x.t) + '" title="' + esc(tidy(x.n || x.t)) + '"' + (x.t === here ? ' class="on" aria-current="page"' : '') + '>' + esc(x.t) + '</a>'; }).join('') + '<button type="button" title="Forget these">Clear</button>' : '';
+      rec.hidden = !list.length; root.classList.toggle('hs-has-rec', !!list.length);
+    }
+    window.hsDrawRecent = drawRecent;
+    window.addEventListener('hs:recent', drawRecent); window.addEventListener('hashchange', drawRecent);
+    window.addEventListener('storage', function (e) { if (!e.key || e.key.indexOf('hs.recent.') === 0) drawRecent(); });
+    rec.addEventListener('click', function (e) {
+      var a = e.target.closest ? e.target.closest('a[data-t]') : null;
+      if (a) { e.preventDefault(); go(a.getAttribute('data-t')); return; }
+      if (e.target.tagName === 'BUTTON') { try { window.HSData.recent.clear(); } catch (err) {} drawRecent(); }
     });
     box.addEventListener('mousedown', function (e) { e.preventDefault(); });
     box.addEventListener('click', function (e) { var a = e.target.closest ? e.target.closest('a[data-t]') : null; if (a) { e.preventDefault(); go(a.getAttribute('data-t')); } });
@@ -351,6 +374,7 @@
     // the search bar is for active members
     var member = auth.signedIn && !!(auth.account && auth.account.is_active);
     bar.hidden = !member; root.classList.toggle('hs-find', member);
+    if (window.hsDrawRecent) window.hsDrawRecent();
     wasUnlocked = unlocked();
     drawMembers();
     if (wasUnlocked) loadHoldings();

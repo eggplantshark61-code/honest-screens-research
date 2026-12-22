@@ -36,23 +36,63 @@
     var HS = auth();
     if (cache.uid !== userId()) { cache.uid = userId(); cache.portfolio = null; }
     if (!cache.portfolio) {
-      cache.portfolio = Promise.all([
-        HS.client.from('positions').select('*').order('sort', { ascending: true }).order('id', { ascending: true }),
-        HS.client.from('portfolio_settings').select('*').limit(1)
-      ]).then(function (res) {
-        if (res[0].error) throw res[0].error;
-        if (res[1].error) throw res[1].error;
-        var rows = res[0].data || [], s = (res[1].data || [])[0] || null;
-        distinctColours(rows.filter(function (r) { return r.status === 'open'; }));
-        return {
-          settings: s,
-          open: rows.filter(function (r) { return r.status === 'open'; }),
-          closed: rows.filter(function (r) { return r.status === 'closed'; }).sort(function (a, b) { return a.closed_on < b.closed_on ? 1 : -1; })
-        };
+      var read = function () {
+        return Promise.all([
+          HS.client.from('positions').select('*').order('sort', { ascending: true }).order('id', { ascending: true }),
+          HS.client.from('portfolio_settings').select('*').limit(1)
+        ]).then(function (res) {
+          if (res[0].error) throw res[0].error;
+          if (res[1].error) throw res[1].error;
+          var rows = res[0].data || [], s = (res[1].data || [])[0] || null;
+          distinctColours(rows.filter(function (r) { return r.status === 'open'; }));
+          return {
+            settings: s,
+            open: rows.filter(function (r) { return r.status === 'open'; }),
+            closed: rows.filter(function (r) { return r.status === 'closed'; }).sort(function (a, b) { return a.closed_on < b.closed_on ? 1 : -1; })
+          };
+        });
+      };
+      // In market hours, prices older than LIVE_MINUTES are refreshed first (the "stock-lookup" function does it and
+      // checks again itself). If that takes too long or fails, the page shows the prices it already has.
+      cache.portfolio = read().then(function (p) {
+        if (!pricesAreOld(p.settings)) return p;
+        var giveUp = new Promise(function (res) { setTimeout(function () { res(null); }, 8000); });
+        return Promise.race([ask({ action: 'prices' }).catch(function () { return null; }), giveUp]).then(function (j) {
+          return j && j.refreshed ? read().catch(function () { return p; }) : p;
+        });
       });
       cache.portfolio.catch(function () { cache.portfolio = null; });
     }
     return cache.portfolio;
+  }
+  // Prices of the holdings are refreshed when a member looks at them: at most every 15 minutes, and only while the
+  // US market is open (New York time, Monday to Friday, 9:30 AM to 4:05 PM).
+  var LIVE_MINUTES = 15;
+  function marketOpen(now) {
+    try {
+      var p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).forEach(function (x) { p[x.type] = x.value; });
+      var mins = (+p.hour) * 60 + (+p.minute);
+      return p.weekday !== 'Sat' && p.weekday !== 'Sun' && mins >= 570 && mins <= 965;
+    } catch (e) { return false; }
+  }
+  // The day's change of a holding: its recent price against the last close before it. The close is saved once a day by
+  // the price refresh, so a change is shown only when it was saved for the same day the prices are from.
+  function dayOf(r, settings) {
+    if (!settings || !isStock(r)) return null;
+    var prev = +r.prev_close, last = +r.last_price, day = String(settings.prev_day || '').slice(0, 10);
+    if (!(prev > 0) || !(last > 0) || !day || day !== String(settings.as_of || '').slice(0, 10)) return null;
+    return { chg: Math.round((last - prev) * 100) / 100, pct: Math.round((last / prev - 1) * 10000) / 100 };
+  }
+  // The stocks a member looked up lately (not the holdings), kept in this browser only, newest first.
+  var RECENT_MAX = 8;
+  function recentKey() { return 'hs.recent.' + (userId() || ''); }
+  function recentList() { try { var a = JSON.parse(localStorage.getItem(recentKey()) || '[]'); return Array.isArray(a) ? a.filter(function (x) { return x && /^[A-Z][A-Z.\-]{0,7}$/.test(x.t); }).slice(0, RECENT_MAX) : []; } catch (e) { return []; } }
+  function recentSave(list) { try { if (list.length) localStorage.setItem(recentKey(), JSON.stringify(list)); else localStorage.removeItem(recentKey()); } catch (e) {} try { window.dispatchEvent(new Event('hs:recent')); } catch (e) {} }
+  function recentAdd(t, name) { if (!userId() || !/^[A-Z][A-Z.\-]{0,7}$/.test(String(t))) return; recentSave([{ t: t, n: String(name || '').slice(0, 80) }].concat(recentList().filter(function (x) { return x.t !== t; })).slice(0, RECENT_MAX)); }
+  function pricesAreOld(settings) {
+    if (!settings || !marketOpen(new Date())) return false;
+    var at = settings.priced_at ? Date.parse(settings.priced_at) : NaN;
+    return isNaN(at) || Date.now() - at >= LIVE_MINUTES * 60000;
   }
   // Every holding gets its own colour in the charts. A saved colour is kept unless another holding already uses it.
   var PALETTE = ['#2f6fed', '#7c5cff', '#12a594', '#e5484d', '#f5a524', '#0ea5e9', '#d6409f', '#46a758', '#8e4ec6', '#e8590c', '#3e63dd', '#0b7285', '#a16207', '#be123c', '#4d7c0f', '#64748b', '#0f766e', '#9333ea', '#b45309', '#1d4ed8'];
@@ -93,7 +133,8 @@
         // no saved summary: the stock is not a holding (or was added today), so ask for it to be built now
         if (!row || !row.data) return lookup(t).then(function (d) {
           d.searched = !p;
-          if (p) { d.pos = posForPage(p); d.price = +p.last_price; if (res[0].settings) d.priceDate = pricedLabel(res[0].settings); }
+          if (p) { d.pos = posForPage(p); d.price = +p.last_price; delete d.day; if (res[0].settings) { d.priceDate = pricedLabel(res[0].settings); var dy0 = dayOf(p, res[0].settings); if (dy0) d.day = dy0; } }
+          else recentAdd(t, d.name);
           return d;
         });
         var d = row.data;
@@ -101,7 +142,7 @@
           // position details always come from the live table, so an edit shows without waiting for the morning job
           d.pos = posForPage(p);
           d.price = +p.last_price;
-          if (res[0].settings) d.priceDate = pricedLabel(res[0].settings);
+          if (res[0].settings) { d.priceDate = pricedLabel(res[0].settings); var dy = dayOf(p, res[0].settings); if (dy) d.day = dy; }
         }
         if (res[2]) addExtras(d, res[2], t);
         return d;
@@ -175,10 +216,10 @@
     return Promise.all([one('price_stats'), one('insider_stats'), one('inst_stats')]).then(function (r) { return { px: r[0], ins: r[1], inst: r[2] }; });
   }
   function addExtras(d, x, t) { if (x.px[t]) d.px = x.px[t]; if (x.ins[t]) d.ins = { tx: x.ins[t].tx || [], months: x.ins[t].months || [], totals: x.ins[t].totals || {}, filings: x.ins[t].filings || 0, checked: x.ins[t].checked }; if (x.inst[t]) d.inst = x.inst[t]; }
-  // "Dec 21, 2026" or, when the price job stamped a time today, "Dec 21, 2026, 2:37 PM ET"
+  // "Dec 21, 2026" for closing prices or, for prices taken during that day's market hours, "Dec 21, 2026, 2:37 PM ET"
   function pricedLabel(settings) {
     var label = shortDate(settings.as_of);
-    try { if (settings.priced_at) { var at = new Date(settings.priced_at); if (!isNaN(at) && at.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) === String(settings.as_of).slice(0, 10)) label += ', ' + at.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }) + ' ET'; } } catch (e) {}
+    try { if (settings.priced_at) { var at = new Date(settings.priced_at); if (!isNaN(at) && marketOpen(at) && at.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) === String(settings.as_of).slice(0, 10)) label += ', ' + at.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }) + ' ET'; } } catch (e) {}
     return label;
   }
   // every holding's summary at once, with the live price and position laid over it (for the ranks table)
@@ -199,6 +240,7 @@
     summaries: summaries,
     reports: reports,
     portfolio: portfolio,
+    recent: { list: recentList, add: recentAdd, clear: function () { recentSave([]); } },
     getJSON: getJSON,
     search: search,
     bars: bars,
@@ -333,7 +375,7 @@
       p.open.forEach(function (r) {
         if (!byName[r.group_name]) { byName[r.group_name] = { name: esc(r.group_name), note: esc(r.group_note), rows: [] }; order.push(byName[r.group_name]); }
         if (!byName[r.group_name].note && r.group_note) byName[r.group_name].note = esc(r.group_note);
-        byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), notes: esc(r.notes), opt: isStock(r) ? undefined : r.kind });
+        byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), notes: esc(r.notes), opt: isStock(r) ? undefined : r.kind, day: dayOf(r, p.settings) });
       });
       window.GROUPS = order;
       if (p.settings) { window.AS_OF = pricedLabel(p.settings); window.CASH = +p.settings.cash_pct; window.TOTAL_GAIN = +p.settings.total_gain; }

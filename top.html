@@ -302,9 +302,16 @@
       var d=res.data&&res.data[0]?res.data[0].data:null,list=d&&Array.isArray(d.rows)?d.rows.filter(ok):[];
       if(!list.length){ message('The list has not been built yet. It is worked out after each market close, so check back this evening.'); return; }
       rows=list;
+      // coming back from a stock opened from this list: the same hundred, the same sorting, the same place on the page
+      var place=null;try{place=JSON.parse(sessionStorage.getItem('hs.top.place')||'null');sessionStorage.removeItem('hs.top.place')}catch(e){place=null}
+      if(place&&SORTS[place.k]){sortKey=place.k;sortDir=place.d===-1?-1:1;page=Math.max(0,Math.min(Math.ceil(list.length/PER)-1,+place.p||0))}
       var built=new Date(d.built||res.data[0].updated_at),a=document.getElementById('trAsOf');
       a.style.display='';a.innerHTML='<span>Prices at the <b>'+esc(d.priceDate||'')+'</b> close'+(isNaN(built)?'':' &middot; updated <b>'+MON[built.getMonth()]+' '+built.getDate()+', '+built.getFullYear()+'</b>')+(d.scored?' &middot; '+Number(d.scored).toLocaleString('en-US')+' companies scored':'')+'</span>';
       draw();
+      // the page may still be settling (fonts, the menu), so the place is set again until it holds, unless the reader scrolls
+      if(place&&isFinite(place.y)&&place.y>0){var y=+place.y,tries=0,stop=false,off=function(){stop=true};
+        window.addEventListener('wheel',off,{once:true,passive:true});window.addEventListener('touchstart',off,{once:true,passive:true});window.addEventListener('keydown',off,{once:true});
+        (function again(){if(stop)return;window.scrollTo(0,y);if(++tries<15&&Math.abs(window.scrollY-y)>4)setTimeout(again,120)})();}
     }).catch(function(){ loading=false; message('The list is not available just now. It is rebuilt after each market close, so please try again later.'); });
   }
   document.addEventListener('hs-auth',load);
@@ -319,11 +326,11 @@
     part.forEach(function(x,i){
       var light=x.ol==='good'||x.ol==='fair'||x.ol==='weak'?x.ol:(x.o>=70?'good':x.o>=40?'fair':'weak'),gp=Number(x.gp),d=Number(x.d);
       h+='<tr><td class="num" data-label="#">'+x.r+'</td>'+
-        '<td class="inv" data-label="Stock"><a href="stock.html#'+esc(x.t)+'">'+esc(tidy(x.n)||x.t)+' ('+esc(x.t)+')</a><small>'+esc(x.ind||'')+(x.mc?(x.ind?' &middot; ':'')+cap(x.mc):'')+'</small></td>'+
+        '<td class="inv" data-label="Stock"><a href="stock.html?from=top#'+esc(x.t)+'">'+esc(tidy(x.n)||x.t)+' ('+esc(x.t)+')</a><small>'+esc(x.ind||'')+(x.mc?(x.ind?' &middot; ':'')+cap(x.mc):'')+'</small></td>'+
         '<td class="num" data-label="Price">'+money(x.p)+'</td>'+
         '<td class="num" data-label="Score"><span class="tr-score">'+Number(x.s).toFixed(1)+'</span></td>'+
         '<td class="num" data-label="Rank (of 100)"><i class="tr-light '+light+'" role="img" aria-label="'+(light==='good'?'Strong':light==='fair'?'Fair':'Weak')+'"></i>'+Math.round(x.o)+'</td>'+
-        '<td class="num" data-label="Graham number">'+money(x.g)+'<small class="sub '+(gp<=0?'up':'dn')+'">price '+(isFinite(gp)?Math.abs(gp).toFixed(0)+'% '+(gp<=0?'below':'above'):'')+'</small></td>'+
+        '<td class="num" data-label="Graham number">'+(isFinite(gp)?'<span class="'+(gp<=0?'up':'dn')+'">'+money(x.g)+'</span>':money(x.g))+'<small class="sub '+(gp<=0?'up':'dn')+'">price '+(isFinite(gp)?Math.abs(gp).toFixed(0)+'% '+(gp<=0?'below':'above'):'')+'</small></td>'+
         '<td class="num" data-label="Projected price">'+money(x.m)+'<small class="sub '+(d>=0?'up':'dn')+'">'+(isFinite(d)?Math.abs(d).toFixed(0)+'% '+(d>=0?'discount':'premium'):'')+'</small></td></tr>';
     });
     h+='</tbody></table></div><p class="tr-foot">The score is the plain average of three parts, each from 0 to 100: the scorecard rank; the Graham score (100 when the price is 60% of the Graham number or less, 0 at four times it); and the discount score (100 when the price is 60% or more below the projected price, 0 at or above it). The projected price is the middle of our fair value range three years out, which is an estimate from each stock\'s own past multiples and not a forecast. Banks, insurers and other financial companies are left out, as are companies that do not report in US dollars, shares under $5, companies worth under $1 billion, and companies with losses or under five years of history. Click a column heading to sort the hundred on show; the # column keeps each stock\'s place in the full list. The list is a screen, a place to start reading, and not a recommendation.</p>';
@@ -331,6 +338,8 @@
   }
   document.getElementById('trBody').addEventListener('change',function(e){if(e.target&&e.target.id==='trSort'&&SORTS[e.target.value]){sortKey=e.target.value;sortDir=SORTS[sortKey][1];draw()}});
   document.getElementById('trBody').addEventListener('click',function(e){
+    // a stock is being opened: remember where in the list the reader was, for the way back
+    if(e.target.closest&&e.target.closest('td.inv a')){try{sessionStorage.setItem('hs.top.place',JSON.stringify({p:page,k:sortKey,d:sortDir,y:Math.round(window.scrollY)}))}catch(err){}return}
     var sb=e.target.closest?e.target.closest('button[data-sort]'):null;
     if(sb){var k=sb.getAttribute('data-sort');if(k===sortKey)sortDir=-sortDir;else{sortKey=k;sortDir=SORTS[k][1]}draw();var again=document.querySelector('#trBody button[data-sort="'+k+'"]');if(again)again.focus();return}
     var b=e.target.closest?e.target.closest('button[data-page]'):null;if(!b)return;page=+b.getAttribute('data-page');draw();var top=document.getElementById('trBody').getBoundingClientRect().top+window.scrollY-130;if(window.scrollY>top)window.scrollTo(0,top)});

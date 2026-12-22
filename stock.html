@@ -88,6 +88,8 @@
   .pt td.inv .tk{color:var(--muted);font-weight:600}
   .pt td.notes{color:var(--muted);font-size:.88rem}
   .up{color:var(--green);font-weight:700}
+  .asof .dchg{white-space:nowrap}
+  @media(max-width:560px){.asof{flex-wrap:wrap;row-gap:2px;border-radius:14px}.asof b{white-space:nowrap}}
   .dn{color:var(--red);font-weight:700}
   .flat{color:var(--muted);font-weight:700}
 
@@ -451,7 +453,7 @@
     </div>
 
     <div id="stockContent" style="display:none">
-      <div class="crumbs"><a href="portfolio.html">&larr; Back to the portfolio</a><span id="otherHoldings"></span></div>
+      <div class="crumbs"><a href="portfolio.html" id="backLink">&larr; Back to the portfolio</a><span id="otherHoldings"></span></div>
       <div id="stockBody"><p class="state">Loading&hellip;</p></div>
     </div>
 
@@ -481,6 +483,14 @@
 
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function has(v){return v!==null&&v!==undefined&&isFinite(v)}
+  // a stock opened from Research > Top ranked stocks goes back to that list, not to the portfolio
+  (function(){try{if(/[?&]from=top(&|$)/.test(location.search)){var b=document.getElementById('backLink');b.setAttribute('href','top.html');b.innerHTML='&larr; Back to Top ranked stocks';}}catch(e){}})();
+  // the day's change, next to the price: "+$1.50 (+0.60%) on the day"
+  function dayHtml(d){
+    var y=d&&d.day;if(!y||!has(y.pct)||!has(y.chg))return '';
+    var c=y.pct>0?'up':(y.pct<0?'dn':'flat'),s=y.pct>0?'+':(y.pct<0?'\u2212':'');
+    return ' <span class="dchg '+c+'" id="hDay">'+s+'$'+num(Math.abs(y.chg))+' ('+s+Math.abs(y.pct).toFixed(2)+'%) on the day</span>';
+  }
   function num(v,d){return has(v)?Number(v).toLocaleString('en-US',{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d}):'&ndash;'}
   function sym(cur){return cur==='USD'||!cur?'$':esc(cur)+' '}
   function big(v,cur){
@@ -504,7 +514,7 @@
     var tidy=function(n){n=String(n||'');return n&&n===n.toUpperCase()?n.toLowerCase().replace(/(^|[\s.\-&\/(])([a-z])/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(Lp|Llc|Plc|Adr|Nv|Sa|Ag|Se|Ii|Iii|Usa|Us)\b/g,function(m){return m.toUpperCase()}):n};
     document.getElementById('hName').innerHTML=esc(p&&p.n?p.n:tidy(d.name))+' <span class="grad-text">('+t+')</span>';
     document.getElementById('hSub').textContent=[tidy(d.name),d.exch,d.sic].filter(Boolean).join(' · ');
-    if(has(d.price)){var a=document.getElementById('hAsOf');a.style.display='';a.innerHTML='Price <b>$'+num(d.price)+'</b> at the <b>'+esc(d.priceDate||'')+'</b> close';}
+    if(has(d.price)){var a=document.getElementById('hAsOf');a.style.display='';a.innerHTML='Price <b>$'+num(d.price)+'</b> '+(/ ET$/.test(d.priceDate||'')?'at <b>'+esc(d.priceDate)+'</b>':'at the <b>'+esc(d.priceDate||'')+'</b> close')+dayHtml(d);}
 
     // the position in the portfolio
     if(p){
@@ -570,7 +580,7 @@
       card('Growth','Yearly rate, full fiscal years',[
         '<div class="gtab"><span></span><b>1 yr</b><b>3 yr</b><b>5 yr</b><b>10 yr</b></div>',
         grow('Revenue',G.rev,st(g3(G.rev),10,0)),grow('Net income',G.ni,st(g3(G.ni),10,0)),grow('Free cash flow',G.fcf,st(g3(G.fcf),10,0))])+
-      card('Valuation',has(H.mcap)?'At the '+esc(d.priceDate||'')+' close':'',[
+      card('Valuation',has(H.mcap)&&!/ ET$/.test(d.priceDate||'')?'At the '+esc(d.priceDate||'')+' close':'',[
         srow('Price to earnings',has(H.pe)?num(H.pe):'&ndash;',has(H.pe)?st(H.pe,15,30,true):(has(H.mcap)&&I.ni<=0?'weak':'na')),srow('Price to book',has(H.pb)?num(H.pb):'&ndash;',st(H.pb,3,8,true)),srow('Price to sales',has(H.ps)?num(H.ps):'&ndash;',st(H.ps,2,6,true)),
         srow('Price to free cash flow',has(H.pfcf)?num(H.pfcf):'&ndash;',has(H.pfcf)?st(H.pfcf,15,30,true):(has(H.mcap)&&has(I.fcf)&&I.fcf<=0?'weak':'na')),
         srow('Enterprise value to EBITDA',has(H.evEbitda)?num(H.evEbitda):'&ndash;',has(H.evEbitda)?st(H.evEbitda,10,20,true):(has(H.ev)&&has(I.ebitda)&&I.ebitda<=0?'weak':'na')),
