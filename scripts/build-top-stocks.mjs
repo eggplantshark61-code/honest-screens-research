@@ -5,7 +5,8 @@
 // filings from the SEC, works out the same figures the stock pages show, and keeps the 200 with the best score.
 //
 // The score is the plain average of three parts, each from 0 to 100:
-//   rank       the overall score on the scorecard (financial strength, profitability, growth and value)
+//   rank       the overall score on the scorecard (financial strength, profitability, growth, value and
+//              momentum), the same figure the stock's own page shows
 //   Graham     how the price compares with the Graham number: 100 when the price is 60% of it or less,
 //              0 when the price is four times it or more
 //   discount   how far the price is below the projected price, the middle of our fair value range three
@@ -65,16 +66,33 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
   const list = universeOf(await get('https://www.sec.gov/files/company_tickers.json'), size);
   if (!list.length) throw new Error('The SEC list of companies could not be read.');
   // closing prices, a hundred tickers at a time
-  const price = {}; let priceDate = '';
+  const price = {}, adjNow = {}; let priceDate = '';
+  const adj = (row) => (typeof row.adj_close === 'number' && row.adj_close > 0 ? row.adj_close : typeof row.close === 'number' && row.close > 0 ? row.close : null);   // split-adjusted, as the price history is
   for (let i = 0; i < list.length; i += 100) {
     const batch = list.slice(i, i + 100);
     try {
       const rows = (await msGet('/eod/latest', { symbols: batch.map((x) => msSymbol(x.t)).join(','), limit: 1000 }, key, fetchFn)).data || [];
       for (const row of rows) { const sym = String(row.symbol || '').toUpperCase(), c = typeof row.close === 'number' && row.close > 0 ? row.close : null, d = String(row.date || '').slice(0, 10);
-        if (c !== null && !(sym in price)) { price[sym] = c; if (d > priceDate) priceDate = d; } }
+        if (c !== null && !(sym in price)) { price[sym] = c; adjNow[sym] = adj(row); if (d > priceDate) priceDate = d; } }
     } catch (e) { log('Prices for ' + batch[0].t + ' to ' + batch[batch.length - 1].t + ' not available (' + e.message + ')'); }
     await new Promise((res) => setTimeout(res, 250));
   }
+  // Momentum is part of the scorecard, and it needs the price six and twelve months ago. For each of those two dates
+  // one request per hundred tickers asks for the week ending on it and keeps the last close on or before the date.
+  const back = (iso, days) => new Date(Date.parse(iso + 'T00:00:00Z') - days * 86400000).toISOString().slice(0, 10);
+  const then = { m6: {}, y1: {} };
+  if (priceDate) for (const [k, days] of [['m6', 182], ['y1', 365]]) {
+    const to = back(priceDate, days), from = back(to, 6);
+    for (let i = 0; i < list.length; i += 100) {
+      const batch = list.slice(i, i + 100).filter((x) => msSymbol(x.t) in price); if (!batch.length) continue;
+      try {
+        const rows = (await msGet('/eod', { symbols: batch.map((x) => msSymbol(x.t)).join(','), date_from: from, date_to: to, sort: 'DESC', limit: 1000 }, key, fetchFn)).data || [];
+        for (const row of rows) { const sym = String(row.symbol || '').toUpperCase(), c = adj(row); if (c !== null && !(sym in then[k])) then[k][sym] = c; }
+      } catch (e) { log('Prices ' + days + ' days back for ' + batch[0].t + ' to ' + batch[batch.length - 1].t + ' not available (' + e.message + ')'); }
+      await new Promise((res) => setTimeout(res, 250));
+    }
+  }
+  const change = (sym, k) => (then[k][sym] > 0 && adjNow[sym] > 0 ? Math.round((adjNow[sym] / then[k][sym] - 1) * 1000) / 10 : null);
   const priced = list.filter((x) => msSymbol(x.t) in price);
   log('Companies considered: ' + list.length + ', with a closing price: ' + priced.length + (priceDate ? ' (' + short(priceDate) + ')' : ''));
   if (priced.length < list.length * 0.25) throw new Error('Too few closing prices came back from Marketstack, so the list was left as it is.');
@@ -89,6 +107,7 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
         const facts = await get('https://data.sec.gov/api/xbrl/companyfacts/CIK' + id + '.json'); await new Promise((res) => setTimeout(res, pause));
         if (!subs || !facts) continue;
         const d = buildStock({ t: x.t, n: x.name, price: price[msSymbol(x.t)], priceDate: asOf }, facts, subs); built++;
+        const m6 = change(msSymbol(x.t), 'm6'), y1 = change(msSymbol(x.t), 'y1'); if (m6 !== null || y1 !== null) d.px = { change: { m6, y1 } };   // what the stock page's momentum rank reads
         const row = scoreOne(d, +subs.sic || 0); if (row) rows.push(row);
       } catch (e) { failed++; }
     }
