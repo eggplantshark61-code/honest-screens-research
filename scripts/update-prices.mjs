@@ -113,15 +113,26 @@ export async function run({ mode, key, db, fetchFn = fetch, log = console.log, n
 
   // history and scores
   const today = now.toISOString().slice(0, 10); let scored = 0;
+  // Charts need each day's open, high, low and volume as well as the close. Those columns arrive with
+  // supabase-step14-charts.sql; until that file has been run the job carries on with closing prices only.
+  let bars = true; try { await db.call('GET', 'price_history?select=o&limit=1'); } catch (e) { bars = false; log('Chart columns are not in the database yet (run supabase-step14-charts.sql), so only closing prices are saved.'); }
+  const r4 = (x) => Math.round(x * 10000) / 10000;
   for (const t of tickers) {
     try {
-      const have = await db.call('GET', 'price_history?ticker=eq.' + encodeURIComponent(t) + '&select=d&order=d.desc&limit=1');
+      const have = await db.call('GET', 'price_history?ticker=eq.' + encodeURIComponent(t) + '&select=d' + (bars ? ',o' : '') + '&order=d.desc&limit=1');
       let from = have && have[0] ? have[0].d : back(today, 3660);   // top up from the last saved day, or start ten years back
+      // days saved before the chart columns existed have no high or low: load the whole history once more to fill them in
+      if (bars && have && have[0] && have[0].o === null) { from = back(today, 3660); log(t + ': loading the price history again to add each day\'s open, high, low and volume'); }
       let fresh = [], split = false;
       const load = async () => { fresh = []; split = false;
         for (let offset = 0; offset < 4000; offset += 1000) {
           const page = (await msGet('/eod', { symbols: msSymbol(t), date_from: from, date_to: today, limit: 1000, offset, sort: 'ASC' }, key, fetchFn)).data || [];
-          for (const r of page) { const c = closeOf(r), d = String(r.date || '').slice(0, 10); if (c === null || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue; fresh.push({ ticker: t, d, c: Math.round(c * 10000) / 10000 });
+          for (const r of page) { const c = closeOf(r), d = String(r.date || '').slice(0, 10); if (c === null || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+            const row = { ticker: t, d, c: r4(c) };
+            if (bars) { // put the day's open, high and low on the same split-adjusted terms as the close; a missing one falls back to the close
+              const f = typeof r.close === 'number' && r.close > 0 ? c / r.close : 1, px = (x) => (typeof x === 'number' && x > 0 ? r4(x * f) : row.c);
+              row.o = px(r.open); row.h = Math.max(px(r.high), row.o, row.c); row.l = Math.min(px(r.low), row.o, row.c); row.v = typeof r.volume === 'number' && r.volume > 0 ? Math.round(r.volume) : 0; }
+            fresh.push(row);
             if (d > from && typeof r.split_factor === 'number' && r.split_factor > 0 && Math.abs(r.split_factor - 1) > 0.01) split = true; }
           if (page.length < 1000) break;
         } };
@@ -130,7 +141,9 @@ export async function run({ mode, key, db, fetchFn = fetch, log = console.log, n
       if (split && have && have[0]) { log(t + ': a share split since ' + from + ', so the whole price history is loaded again'); from = back(today, 3660); await load(); }
       for (let i = 0; i < fresh.length; i += 500) await db.call('POST', 'price_history?on_conflict=ticker,d', fresh.slice(i, i + 500), { Prefer: 'resolution=merge-duplicates,return=minimal' });
       const all = [];
-      for (let offset = 0; offset < 4000; offset += 1000) { const page = (await db.call('GET', 'price_history?ticker=eq.' + encodeURIComponent(t) + '&select=d,c&order=d.asc&limit=1000&offset=' + offset)) || []; for (const r of page) all.push({ d: r.d, c: +r.c }); if (page.length < 1000) break; }
+      for (let offset = 0; offset < 4000; offset += 1000) { const page = (await db.call('GET', 'price_history?ticker=eq.' + encodeURIComponent(t) + '&select=d,c' + (bars ? ',o,h,l,v' : '') + '&order=d.asc&limit=1000&offset=' + offset)) || []; for (const r of page) all.push(bars ? { d: r.d, c: +r.c, o: r.o === null ? null : +r.o, h: r.h === null ? null : +r.h, l: r.l === null ? null : +r.l, v: r.v === null ? 0 : +r.v } : { d: r.d, c: +r.c }); if (page.length < 1000) break; }
+      // the series the stock page draws: [date, open, high, low, close, volume], oldest first
+      if (bars && all.length) await db.call('POST', 'price_charts?on_conflict=ticker', [{ ticker: t, data: { rows: all.slice(-2600).map((r) => [r.d, r.o, r.h, r.l, r.c, r.v]) }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
       const stats = priceStats(all);
       if (stats) { await db.call('POST', 'price_stats?on_conflict=ticker', [{ ticker: t, data: stats, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' }); scored++; }
       log(t + ': ' + fresh.length + ' new days, ' + all.length + ' in all' + (stats ? '' : ', too few for scores') + (stats && stats.splits ? '; earlier prices put on today\'s terms for a split the price source had not adjusted (' + stats.splits.map((x) => x.ratio + ' on ' + x.d).join(', ') + ')' : ''));
@@ -153,6 +166,7 @@ export async function run({ mode, key, db, fetchFn = fetch, log = console.log, n
     } catch (e) { log(t + ' (benchmark): not updated (' + e.message + ')'); }
   }
   if (tickers.length) await db.call('DELETE', 'price_stats?ticker=not.in.(' + tickers.map((t) => '"' + t + '"').join(',') + ')', undefined, min);
+  if (tickers.length && bars) await db.call('DELETE', 'price_charts?ticker=not.in.(' + tickers.map((t) => '"' + t + '"').join(',') + ')', undefined, min).catch(() => {});
   log('Price scores worked out for ' + scored + ' of ' + tickers.length + ' positions.');
   return { updated, scored };
 }
