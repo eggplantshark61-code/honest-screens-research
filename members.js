@@ -43,6 +43,7 @@
         if (res[0].error) throw res[0].error;
         if (res[1].error) throw res[1].error;
         var rows = res[0].data || [], s = (res[1].data || [])[0] || null;
+        distinctColours(rows.filter(function (r) { return r.status === 'open'; }));
         return {
           settings: s,
           open: rows.filter(function (r) { return r.status === 'open'; }),
@@ -53,8 +54,15 @@
     }
     return cache.portfolio;
   }
+  // Every holding gets its own colour in the charts. A saved colour is kept unless another holding already uses it.
+  var PALETTE = ['#2f6fed', '#7c5cff', '#12a594', '#e5484d', '#f5a524', '#0ea5e9', '#d6409f', '#46a758', '#8e4ec6', '#e8590c', '#3e63dd', '#0b7285', '#a16207', '#be123c', '#4d7c0f', '#64748b', '#0f766e', '#9333ea', '#b45309', '#1d4ed8'];
+  function distinctColours(open) {
+    var used = {};
+    open.forEach(function (r) { var c = String(r.color || '').toLowerCase(); if (/^#[0-9a-f]{6}$/.test(c) && !used[c]) { used[c] = 1; r.color = c; } else r.color = null; });
+    open.forEach(function (r) { if (r.color) return; for (var i = 0; i < PALETTE.length; i++) if (!used[PALETTE[i]]) { r.color = PALETTE[i]; used[PALETTE[i]] = 1; return; } r.color = PALETTE[open.indexOf(r) % PALETTE.length]; });
+  }
   function posForPage(r) {
-    return { n: r.name, d: shortDate(r.opened_on), open: +r.open_price, last: +r.last_price, w: +r.weight, rep: r.report_id || undefined, notes: r.notes || '', group: r.group_name };
+    return { n: r.name, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, rep: r.report_id || undefined, notes: r.notes || '', group: r.group_name };
   }
   // Stands in for the old data/stocks/*.json files on the holding summary page.
   function getJSON(url) {
@@ -216,13 +224,47 @@
       window.portfolio = p.open.map(function (r) { return { ticker: r.ticker, weight: invested ? Math.round(r.weight / invested * 10000) / 100 : 0, color: r.color }; })
         .sort(function (a, b) { return b.weight - a.weight; });
       window.cashPct = p.settings ? +p.settings.cash_pct : 0;
-      if (noteEl) noteEl.textContent = p.settings ? p.settings.holdings_note : '';
+      if (noteEl) noteEl.textContent = '';
       if (wrap) wrap.style.display = '';
       window.renderPortfolio();
     }).catch(function () {
       holdingsFor = null;
       if (noteEl) noteEl.textContent = 'The holdings could not be loaded just now. Please reload the page.';
     });
+  }
+
+  // ------------------------------------------------------------------ track record
+  // The public totals (trades, win rate, average, total gain). Asked with the site's public key, so it works for everyone.
+  // The database never puts the name of a position sold since the start into this answer.
+  var trackP = null;
+  function trackRecord() {
+    var cfg = window.HS_AUTH || {}; if (!cfg.url || !cfg.key) return Promise.resolve(null);
+    if (!trackP) trackP = fetch(String(cfg.url).replace(/\/$/, '') + '/rest/v1/rpc/track_record', { method: 'POST', headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' }, body: '{}' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (d) { return d && typeof d.trades === 'number' && typeof d.total_gain === 'number' ? d : null; })
+      .catch(function () { trackP = null; return null; });
+    return trackP;
+  }
+  // "Last updated" at the foot of every page: when the prices, the book, the log, a trade or the notes last changed.
+  function stamp() {
+    var box = document.getElementById('lastUpdated'); if (!box) return;
+    trackRecord().then(function (d) {
+      var t = d && d.updated_at ? new Date(d.updated_at) : null; if (!t || isNaN(t.getTime())) return;
+      try {
+        var day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' }).format(t);
+        var time = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(t);
+        box.textContent = day + ' \u00b7 ' + time + ' ET';
+      } catch (e) {}
+    });
+  }
+  function homeStats() {
+    if (!document.getElementById('pstatsGrid') || typeof window.HSLiveStats !== 'function') return;
+    trackRecord().then(function (d) { if (d) window.HSLiveStats(d); });
+  }
+  // The short note under the total on the Portfolio page (members only; it may name the stock sold).
+  function gainNote() {
+    var box = document.getElementById('gainNote'), HS = auth(); if (!box || !HS || !HS.client) return;
+    HS.client.rpc('gain_note').then(function (res) { box.textContent = (!res.error && typeof res.data === 'string') ? res.data : ''; }, function () { box.textContent = ''; });
   }
 
   // ------------------------------------------------------------------ Portfolio page
@@ -242,13 +284,13 @@
       p.open.forEach(function (r) {
         if (!byName[r.group_name]) { byName[r.group_name] = { name: esc(r.group_name), note: esc(r.group_note), rows: [] }; order.push(byName[r.group_name]); }
         if (!byName[r.group_name].note && r.group_note) byName[r.group_name].note = esc(r.group_note);
-        byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +r.open_price, last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), notes: esc(r.notes) });
+        byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), notes: esc(r.notes) });
       });
       window.GROUPS = order;
       if (p.settings) { window.AS_OF = pricedLabel(p.settings); window.CASH = +p.settings.cash_pct; window.TOTAL_GAIN = +p.settings.total_gain; }
       if (closedStatic === null) closedStatic = (window.CLOSED || []).slice();
-      window.CLOSED = p.closed.map(function (r) { return { n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +r.open_price, x: shortDate(r.closed_on), close: +r.close_price, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker) }; }).concat(closedStatic);
-      window.render();
+      window.CLOSED = p.closed.map(function (r) { return { n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), x: shortDate(r.closed_on), close: +r.close_price, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker) }; }).concat(closedStatic);
+      window.render(); gainNote();
       if (p.closed.length) {
         var count = document.getElementById('closedCount'), head = count && count.previousElementSibling;
         if (head) head.textContent = 'Closed with a recorded entry and exit price';
@@ -300,7 +342,7 @@
 
   function run() {
     if (!auth() || !auth().checked) return;
-    homeUpdates(); homeHoldings(); homeReports(); portfolioPage(); stockPage();
+    homeUpdates(); homeHoldings(); homeReports(); homeStats(); stamp(); portfolioPage(); stockPage();
     setTimeout(stockPage, 900);   // after the page's own loader has had its say
   }
   document.addEventListener('hs-auth', run);

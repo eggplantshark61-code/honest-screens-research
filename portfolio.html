@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Portfolio — Nathan Jimenez Equity Research</title>
+<title>Portfolio — Honest Screens</title>
 <meta name="description" content="The tracked portfolio: every open position with its open date, open price, recent price and return, plus closed positions. Educational market research — not investment advice." />
 <meta name="author" content="Nathan Jimenez" />
 <meta name="robots" content="noindex, nofollow" />
@@ -169,10 +169,10 @@
     <div class="navlinks" id="nav">
       <a href="index.html#stats-section">Stats</a>
       <a href="portfolio.html" class="active" aria-current="page">Portfolio</a>
-      <a href="index.html#research">Research</a>
+      <a href="research.html">Research</a>
       <a href="index.html#about">About</a>
       <a href="index.html#trusted-by">Trusted by</a>
-      <a href="index.html#updates">Updates</a>
+      <a href="updates.html">Updates</a>
       <a href="index.html#method">Method</a>
       <a href="index.html#learn">Learn</a>
       <a href="index.html#community">Community</a>
@@ -210,8 +210,8 @@
 
     <div id="portfolioContent" style="display:none">
       <div class="tiles" id="tiles"></div>
+      <p class="foot-note" id="gainNote" style="margin:10px 2px 0"></p>
       <div id="groups"></div>
-      <div id="ranks"></div>
 
       <div class="cash-row">
         <div class="c-l"><span class="cash-dot"></span><div><b>Cash</b><small>Uninvested, held for new picks</small></div></div>
@@ -235,7 +235,6 @@
         <div class="group">
           <div class="group-head"><h3>Closed April to early July 2026</h3><span id="snapCount"></span></div>
           <div class="chips" id="snapChips"></div>
-          <p class="foot-note" style="margin-top:18px">How each result is measured: where the research log records an entry and an exit price, the result is calculated from those two prices. For 56 positions closed between April and early July 2026, the log has no entry price, so the result is the return shown on the last dated portfolio snapshot before the position was closed. That covers the original Top 20 list, the 18 watchlist names closed at the May 2026 consolidation, and the names folded into the consolidated portfolio. About 30 other bonus-list names closed at that consolidation are not counted one by one, because there is no snapshot of that list close to the sale; as a group the bonus list was up about 10% at the time.</p>
         </div>
       </div>
     </div>
@@ -254,7 +253,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 21, 2026 · 4:36 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 21, 2026 · 9:36 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -320,7 +319,7 @@
     // open positions link to their summary page (stock.html builds one for every stock in GROUPS)
     if(open) label='<a href="stock.html#'+r.s+'" title="Open the holding summary">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>'+(r.repUrl?' <a class="rep-link" href="'+r.repUrl+'" title="Open the research report">Report</a>':'');
     else if(r.repUrl) label='<a href="'+r.repUrl+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
-    else if(r.rep) label='<a href="index.html#report-'+r.rep+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
+    else if(r.rep) label='<a href="research.html#report-'+r.rep+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
     return '<td class="inv" data-label="Investment">'+label+'</td>';
   }
 

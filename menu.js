@@ -52,7 +52,7 @@
       { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' }
     ] },
     { label: 'Research', icon: 'doc', key: 'research', sub: [
-      { label: 'Reports', id: 'research' },
+      { label: 'Reports', href: 'research.html', page: 'research.html' },
       { label: 'Updates', href: 'updates.html', page: 'updates.html' },
       { label: 'Method', href: 'method.html', page: 'method.html' },
       { label: 'Learn', id: 'learn' },
@@ -70,7 +70,7 @@
 
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
-  if (page === 'updates.html' || page === 'method.html') openGroups.research = true;
+  if (page === 'updates.html' || page === 'method.html' || page === 'research.html' || page === 'report.html') openGroups.research = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
   var SECTION_GROUP = { updates: 'research', method: 'research' };
 

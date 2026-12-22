@@ -167,9 +167,17 @@
   .filt b{font-weight:700;font-size:.78rem;opacity:.75;font-variant-numeric:tabular-nums}
   .filt:hover{border-color:var(--cyan)}
   .filt[aria-pressed="true"]{background:var(--cyan);border-color:var(--cyan);color:#fff}
-  .month{margin-bottom:44px}
+  .month{margin-bottom:20px}
+  .month[open]{margin-bottom:44px}
   .month-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding-bottom:12px;margin-bottom:4px;
-    border-bottom:2px solid var(--line)}
+    border-bottom:2px solid var(--line);cursor:pointer;list-style:none}
+  .month-head::-webkit-details-marker{display:none}
+  .month-head h2::before{content:'\25B8';display:inline-block;width:1.1em;color:var(--muted);font-size:.8em}
+  .month[open] .month-head h2::before{content:'\25BE'}
+  .month-head:hover h2{color:var(--cyan)}
+  .upd-body p.clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .upd-more{font:inherit;font-size:.82rem;font-weight:600;color:var(--cyan);background:none;border:0;padding:4px 0 0;cursor:pointer}
+  .upd-more:hover{text-decoration:underline}
   .month-head h2{font-size:1.35rem;margin:0;letter-spacing:-.3px}
   .month-head span{color:var(--muted);font-size:.86rem}
   .upd-item{display:grid;grid-template-columns:118px minmax(0,1fr);gap:26px;padding:22px 0;border-bottom:1px solid var(--line)}
@@ -197,7 +205,7 @@
     <div class="navlinks" id="nav">
       <a href="index.html#stats-section">Stats</a>
       <a href="portfolio.html">Portfolio</a>
-      <a href="index.html#research">Research</a>
+      <a href="research.html">Research</a>
       <a href="index.html#about">About</a>
       <a href="index.html#trusted-by">Trusted by</a>
       <a href="index.html#updates">Updates</a>
@@ -255,7 +263,7 @@
 
 <footer>
   <div class="wrap">
-    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 20, 2026 · 10:50 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 21, 2026 · 9:19 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
   </div>
 </footer>
 
@@ -270,6 +278,8 @@
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
   function fmtDate(ds){var p=ds.split('-');return MONTHS[+p[1]-1].slice(0,3)+' '+(+p[2])+', '+p[0];}
   function isAlert(tag){return /alert/i.test(tag);}
+  var GROUPS=[['Trades',/^(trade|sell alert|buy alert)$/i],['Research',/^(research report|screen run)$/i],['Site notes',null]];
+  function groupOf(tag){ for(var i=0;i<GROUPS.length;i++){ if(!GROUPS[i][1]||GROUPS[i][1].test(String(tag||'').trim())) return GROUPS[i][0]; } return 'Site notes'; }
   function message(text,linkText,href){
     document.getElementById('filters').textContent='';
     var feed=document.getElementById('feed'); feed.textContent='';
@@ -297,9 +307,10 @@
   }
   document.addEventListener('hs-auth',load);
   function drawFilters(){
-    var counts={}, order=[];
-    updates.forEach(function(u){ if(!counts[u.tag]){counts[u.tag]=0;order.push(u.tag);} counts[u.tag]++; });
-    order.sort(function(a,b){return counts[b]-counts[a];});
+    // three plain groups instead of one button per tag
+    var counts={}, order=GROUPS.map(function(g){return g[0];});
+    updates.forEach(function(u){ var g=groupOf(u.tag); counts[g]=(counts[g]||0)+1; });
+    order=order.filter(function(g){return counts[g];});
     var box=document.getElementById('filters'); box.textContent='';
     function chip(label,tag,n,on){ var b=el('button','filt',label+' '); b.type='button'; b.setAttribute('data-tag',tag); b.setAttribute('aria-pressed',on?'true':'false'); b.appendChild(el('b','',String(n))); box.appendChild(b); }
     chip('All','',updates.length,!activeTag);
@@ -318,7 +329,7 @@
   }
   function draw(){
     var HS=window.HSAuth;
-    var list=updates.filter(function(u){return !activeTag||u.tag===activeTag;});
+    var list=updates.filter(function(u){return !activeTag||groupOf(u.tag)===activeTag;});
     var feed=document.getElementById('feed'); feed.textContent='';
     var month='', box=null;
     list.forEach(function(u){
@@ -326,14 +337,18 @@
       if(m!==month){
         month=m;
         var n=list.filter(function(x){return x.date.slice(0,7)===m;}).length, p=m.split('-');
-        box=el('div','month');
-        var head=el('div','month-head'); head.appendChild(el('h2','',MONTHS[+p[1]-1]+' '+p[0])); head.appendChild(el('span','',n+(n===1?' entry':' entries')));
+        // the newest month is open; earlier months open with a click
+        box=el('details','month'); if(!feed.firstChild) box.open=true;
+        var head=el('summary','month-head'); head.appendChild(el('h2','',MONTHS[+p[1]-1]+' '+p[0])); head.appendChild(el('span','',n+(n===1?' entry':' entries')));
         box.appendChild(head); feed.appendChild(box);
       }
       var item=el('div','upd-item'); item.appendChild(el('div','upd-date',fmtDate(u.date)));
       var body=el('div','upd-body'); body.appendChild(el('span','upd-tag'+(isAlert(u.tag)?' alert':''),u.tag));
       var h=el('h4'); h.appendChild(HS.safeHtml(u.title)); body.appendChild(h);
-      var para=el('p'); para.appendChild(HS.safeHtml(u.body)); body.appendChild(para);
+      if(u.body){ var para=el('p'); para.appendChild(HS.safeHtml(u.body)); body.appendChild(para);
+        // long entries show two lines until opened
+        if(String(u.body).length>220){ para.className='clip'; var more=el('button','upd-more','Show more'); more.type='button'; more.setAttribute('aria-expanded','false');
+          more.addEventListener('click',(function(pp,bb){ return function(){ var open=pp.className===''; pp.className=open?'clip':''; bb.textContent=open?'Show more':'Show less'; bb.setAttribute('aria-expanded',open?'false':'true'); }; })(para,more)); body.appendChild(more); } }
       item.appendChild(body); box.appendChild(item);
     });
     if(!list.length) feed.appendChild(el('p','upd-msg','No entries of that kind.'));
