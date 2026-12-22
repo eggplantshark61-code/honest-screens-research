@@ -27,7 +27,8 @@
     shield: '<path d="M12 3.5 5 6v5.5c0 4.3 2.9 7.3 7 9 4.1-1.7 7-4.7 7-9V6l-7-2.5Z"/><path d="m9 12 2.2 2.2L15 10.5"/>',
     chev: '<path d="m6 9 6 6 6-6"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
-    mark: '<path d="M4 6h16M7 12h10M10 18h4"/>'
+    mark: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'
   };
   function svg(name, cls) {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '>' + ICON[name] + '</svg>';
@@ -49,8 +50,7 @@
   var MENU = [
     { label: 'Home', icon: 'home', href: onHome ? '#top' : 'index.html', id: 'top' },
     { label: 'Portfolio', icon: 'layers', key: 'portfolio', sub: [
-      { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' },
-      { label: 'Stock search', href: 'stock.html', page: 'stock.html' }
+      { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' }
     ] },
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', href: 'research.html', page: 'research.html' },
@@ -111,10 +111,35 @@
   var scrim = document.createElement('div');
   scrim.className = 'hs-scrim';
 
+  // The stock search: its own bar across the top of every page, shown to signed-in members.
+  // Suggestions come from members.js (holdings first, then every US-listed company); a pick opens the stock's page.
+  var bar = document.createElement('form');
+  bar.className = 'hs-search'; bar.id = 'hsSearch'; bar.setAttribute('role', 'search'); bar.setAttribute('autocomplete', 'off'); bar.hidden = true;
+  bar.innerHTML = '<div class="hs-sin"><label class="hs-vh" for="hsQ">Search any US-listed stock</label><div class="hs-sbox">' + svg('search') +
+    '<input id="hsQ" type="search" placeholder="Search any stock: ticker or company name" role="combobox" aria-autocomplete="list" aria-controls="hsRes" aria-expanded="false" maxlength="40" spellcheck="false">' +
+    '<button type="submit">Search</button></div><div class="hs-sres" id="hsRes" role="listbox" hidden></div></div>';
+  var css = document.createElement('style');
+  css.textContent = '.hs-search{position:sticky;top:0;z-index:55;padding:10px 24px;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid #e3e9f3}' +
+    '.hs-sin{position:relative;max-width:640px}.hs-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
+    '.hs-sbox{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line,#d5deee);border-radius:12px;padding:4px 4px 4px 14px;transition:border-color .15s,box-shadow .15s}' +
+    '.hs-sbox:focus-within{border-color:var(--blue,#1d4ed8);box-shadow:0 0 0 3px rgba(29,78,216,.16)}' +
+    '.hs-sbox svg{width:18px;height:18px;flex:none;stroke:var(--muted,#4a5777);fill:none;stroke-width:2;stroke-linecap:round}' +
+    '.hs-sbox input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--text,#212531);font:inherit;font-size:.96rem;padding:8px 0}.hs-sbox input::-webkit-search-cancel-button{display:none}' +
+    '.hs-sbox button{flex:none;border:0;border-radius:9px;padding:8px 16px;font:inherit;font-size:.88rem;font-weight:700;color:#fff;background:var(--blue,#1d4ed8);cursor:pointer}.hs-sbox button:hover{filter:brightness(1.08)}' +
+    '.hs-sres{position:absolute;left:0;right:0;top:100%;margin-top:6px;background:#fff;border:1px solid var(--line,#d5deee);border-radius:12px;box-shadow:0 18px 40px -18px rgba(23,42,110,.45);overflow:hidden}' +
+    '.hs-sres a{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:10px 16px;font-size:.92rem;color:var(--text,#212531);border-top:1px solid #e9eef6}.hs-sres a:first-child{border-top:0}' +
+    '.hs-sres a span{color:var(--muted,#4a5777);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hs-sres a em{font-style:normal;font-size:.72rem;font-weight:700;color:#0f7f52;background:#e3f4ec;padding:2px 9px;border-radius:999px;white-space:nowrap}' +
+    '.hs-sres a.on,.hs-sres a:hover{background:#eef3fe}.hs-sres p{padding:12px 16px;color:var(--muted,#4a5777);font-size:.88rem;margin:0}' +
+    'html.hs-find section[id],html.hs-find [id^="report-"]{scroll-margin-top:70px}' +
+    '@media(max-width:1179px){.hs-search{top:58px;padding:8px 14px}.hs-sin{max-width:none}html.hs-find section[id],html.hs-find [id^="report-"]{scroll-margin-top:126px}}' +
+    '@media(max-width:560px){.hs-sbox button{padding:8px 12px}.hs-sres a{grid-template-columns:62px minmax(0,1fr)}.hs-sres a em{grid-column:2;justify-self:start}}';
+  document.head.appendChild(css);
+
   var root = document.documentElement;
   var body = document.body;
   body.insertBefore(scrim, body.firstChild);
   body.insertBefore(side, body.firstChild);
+  body.insertBefore(bar, body.firstChild);
   body.insertBefore(top, body.firstChild);
   if (onHome && !document.getElementById('top')) {
     var anchor = document.createElement('span');
@@ -156,7 +181,7 @@
     Array.prototype.forEach.call(links, function (a) {
       var on = false;
       if (a.hasAttribute('data-stock')) on = page === 'stock.html' && a.getAttribute('data-stock') === hash;
-      else if (a.hasAttribute('data-page')) on = a.getAttribute('data-page') === page && !(page === 'stock.html' && hash && side.querySelector('a[data-stock="' + hash.replace(/[^A-Z.\-]/g, '') + '"]'));
+      else if (a.hasAttribute('data-page')) on = a.getAttribute('data-page') === page;
       else on = onHome && a.getAttribute('data-sec') === sec;
       a.classList.toggle('on', on);
       if (on) a.setAttribute('aria-current', a.hasAttribute('data-sec') ? 'location' : 'page'); else a.removeAttribute('aria-current');
@@ -191,6 +216,56 @@
     (window.requestAnimationFrame || setTimeout)(function () { ticking = false; spy(); });
   }, { passive: true });
   window.addEventListener('hashchange', function () { current = null; spy(); });
+
+  // ---- the stock search bar ----
+  (function () {
+    var inp = document.getElementById('hsQ'), box = document.getElementById('hsRes'), items = [], itemsFor = null, at = -1, timer = null, seq = 0;
+    var TK = /^[A-Z][A-Z.\-]{0,7}$/;
+    function close() { box.hidden = true; inp.setAttribute('aria-expanded', 'false'); at = -1; }
+    function go(t) {
+      close(); inp.value = ''; inp.blur();
+      if (page !== 'stock.html') { location.href = 'stock.html#' + encodeURIComponent(t); return; }
+      // already on the stock page: change the stock in place (asking again for the same one reloads it)
+      if (location.hash.replace('#', '').toUpperCase() === t) { try { window.dispatchEvent(new Event('hashchange')); } catch (e) { location.reload(); } } else location.hash = t;
+    }
+    function mark() { Array.prototype.forEach.call(box.querySelectorAll('a'), function (a, i) { a.classList.toggle('on', i === at); a.setAttribute('aria-selected', i === at ? 'true' : 'false'); }); }
+    function show(html) { box.innerHTML = html; box.hidden = false; inp.setAttribute('aria-expanded', 'true'); }
+    function draw(list, q) {
+      items = list; itemsFor = q; at = -1;
+      show(list.length ? list.map(function (x) { return '<a role="option" href="stock.html#' + esc(x.t) + '" data-t="' + esc(x.t) + '"><b>' + esc(x.t) + '</b><span>' + esc(tidy(x.name)) + '</span>' + (x.held ? '<em>In the portfolio</em>' : '') + '</a>'; }).join('')
+        : '<p>No company found. Check the spelling, or type the ticker.</p>');
+    }
+    function find(then) {
+      var q = inp.value.trim(), mine = ++seq; if (!q) { close(); return; }
+      if (!window.HSData || !window.HSData.search) { show('<p>Type a ticker and press Search.</p>'); return; }
+      window.HSData.search(q).then(function (list) {
+        if (mine !== seq) return;
+        if (then && list.length) { go(list[0].t); return; }
+        if (document.activeElement === inp || then) draw(list, q.toUpperCase());
+      }, function (e) {
+        if (mine !== seq) return; items = []; itemsFor = null;
+        show('<p>' + (e && e.message === 'signin' ? 'Sign in as a member to search.' : e && e.code === 'off' ? 'Suggestions are not switched on yet. Type a ticker and press Search.' : 'Suggestions could not be loaded. Type a ticker and press Search.') + '</p>');
+      });
+    }
+    inp.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(find, 220); });
+    inp.addEventListener('focus', function () { if (inp.value.trim()) find(); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { close(); return; }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length && !box.hidden) { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; mark(); }
+    });
+    box.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    box.addEventListener('click', function (e) { var a = e.target.closest ? e.target.closest('a[data-t]') : null; if (a) { e.preventDefault(); go(a.getAttribute('data-t')); } });
+    document.addEventListener('click', function (e) { if (!bar.contains(e.target)) close(); });
+    bar.addEventListener('submit', function (e) {
+      e.preventDefault(); clearTimeout(timer);
+      var q = inp.value.trim().toUpperCase(), hit = at >= 0 && items[at] ? items[at].t : null;
+      // suggestions already shown for exactly this text: the matching ticker if there is one, else the first suggestion
+      if (!hit && items.length && itemsFor === q) { var same = items.filter(function (x) { return x.t === q || x.t === q.replace(/\./g, '-'); })[0]; hit = same ? same.t : items[0].t; }
+      // entered before any suggestions came back: a short ticker is opened as typed, anything else is searched first
+      if (!hit && TK.test(q) && q.length <= 5) hit = q;
+      if (hit) go(hit); else if (q) find(true);
+    });
+  })();
 
   // ---- members' part: the list of holdings and the sign-out link ----
   var holdings = null, wasUnlocked = null;
@@ -271,6 +346,9 @@
       if (su) { su.setAttribute('href', 'signup.html'); su.removeAttribute('data-sec'); su.setAttribute('data-page', 'signup.html'); }
     }
     if (!auth.signedIn) holdings = null;
+    // the search bar is for active members
+    var member = auth.signedIn && !!(auth.account && auth.account.is_active);
+    bar.hidden = !member; root.classList.toggle('hs-find', member);
     wasUnlocked = unlocked();
     drawMembers();
     if (wasUnlocked) loadHoldings();

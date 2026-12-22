@@ -369,26 +369,8 @@
     .bs-line{grid-template-columns:40px minmax(0,1fr)}
   }
 
-  /* SEARCH BAR */
-  .sbar{position:relative;margin:0 0 22px;max-width:640px}
-  .sbar label{display:block;font-size:.78rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
-  .sbar-box{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 16px;transition:border-color .15s,box-shadow .15s}
-  .sbar-box:focus-within{border-color:var(--cyan);box-shadow:0 0 0 3px color-mix(in srgb,var(--cyan) 18%,transparent)}
-  .sbar-box svg{flex:none;color:var(--muted)}
-  .sbar input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--text);font:inherit;font-size:1rem;padding:9px 0}
-  .sbar input::-webkit-search-cancel-button{display:none}
-  .sbar button{flex:none;border:0;border-radius:10px;padding:10px 18px;font:inherit;font-size:.9rem;font-weight:700;color:#fff;background:var(--cyan);cursor:pointer}
-  .sbar button:hover{filter:brightness(1.08)}
-  .sres{position:absolute;left:0;right:0;top:100%;margin-top:6px;z-index:30;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px -18px rgba(23,42,110,.45);overflow:hidden}
-  .sres a{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:11px 16px;font-size:.93rem;border-top:1px solid var(--line)}
-  .sres a:first-child{border-top:0}
-  .sres a b{font-variant-numeric:tabular-nums}
-  .sres a span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .sres a em{font-style:normal;font-size:.72rem;font-weight:700;color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent);padding:2px 9px;border-radius:999px;white-space:nowrap}
-  .sres a.on,.sres a:hover{background:color-mix(in srgb,var(--cyan) 9%,transparent)}
-  .sres p{padding:13px 16px;color:var(--muted);font-size:.88rem}
+  /* A SEARCHED STOCK */
   .looked{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:700;color:var(--cyan);background:color-mix(in srgb,var(--cyan) 10%,transparent);padding:5px 12px;border-radius:999px;margin:0 0 18px}
-  @media(max-width:760px){.sbar button{padding:10px 13px}.sres a{grid-template-columns:62px minmax(0,1fr)}.sres a em{grid-column:2;justify-self:start}}
 
   /* PRICE CHART */
   .hcbox{padding:18px 20px 20px;margin-bottom:44px}
@@ -475,15 +457,6 @@
     </div>
 
     <div id="stockContent" style="display:none">
-      <form class="sbar" id="sbar" role="search" autocomplete="off">
-        <label for="sq">Search any US-listed stock</label>
-        <div class="sbar-box">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.6-3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <input id="sq" type="search" placeholder="Ticker or company name" role="combobox" aria-autocomplete="list" aria-controls="sres" aria-expanded="false" maxlength="40" spellcheck="false">
-          <button type="submit">Search</button>
-        </div>
-        <div class="sres" id="sres" role="listbox" hidden></div>
-      </form>
       <div class="crumbs"><a href="portfolio.html">&larr; Back to the portfolio</a><span id="otherHoldings"></span></div>
       <div id="stockBody"><p class="state">Loading&hellip;</p></div>
     </div>
@@ -881,7 +854,7 @@
       document.getElementById('otherHoldings').innerHTML=list.length?' &middot; '+list.map(function(s){return s.t===t?'<b>'+esc(s.t)+'</b>':'<a href="stock.html#'+esc(s.t)+'">'+esc(s.t)+'</a>'}).join(' '):'';
       if(!/^[A-Z][A-Z.\-]{0,7}$/.test(t)){
         document.title='Holding summaries — Honest Screens';
-        message(list.length?'<h3>Search for a stock above, or choose a holding</h3><p>'+list.map(function(s){return '<a class="pill" href="stock.html#'+esc(s.t)+'">'+esc(s.name||s.t)+' ('+esc(s.t)+')</a>'}).join(' ')+'</p>':'<h3>No holding selected</h3><p>Open this page from a stock name on the <a href="portfolio.html">portfolio</a>.</p>');
+        message(list.length?'<h3>Search for any stock in the bar at the top, or choose a holding</h3><p>'+list.map(function(s){return '<a class="pill" href="stock.html#'+esc(s.t)+'">'+esc(s.name||s.t)+' ('+esc(s.t)+')</a>'}).join(' ')+'</p>':'<h3>No holding selected</h3><p>Open this page from a stock name on the <a href="portfolio.html">portfolio</a>.</p>');
         return;
       }
       var held=list.some(function(s){return s.t===t});
@@ -895,41 +868,6 @@
       });
     });
   }
-  // ---- search bar: any US-listed stock, with suggestions as you type
-  (function(){
-    var form=document.getElementById('sbar'),inp=document.getElementById('sq'),box=document.getElementById('sres'),items=[],itemsFor=null,at=-1,timer=null,seq=0;
-    var TK=/^[A-Z][A-Z.\-]{0,7}$/;
-    function close(){box.hidden=true;inp.setAttribute('aria-expanded','false');at=-1}
-    function go(t){close();inp.value='';inp.blur();if((location.hash||'').replace('#','').toUpperCase()===t){document.getElementById('stockBody').innerHTML='<p class="state">Loading&hellip;</p>';load()}else location.hash=t}
-    function mark(){Array.prototype.forEach.call(box.querySelectorAll('a'),function(a,i){a.classList.toggle('on',i===at);a.setAttribute('aria-selected',i===at?'true':'false')})}
-    function show(html){box.innerHTML=html;box.hidden=false;inp.setAttribute('aria-expanded','true')}
-    function draw(list,q){items=list;itemsFor=q;at=-1;
-      show(list.length?list.map(function(x){return '<a role="option" href="stock.html#'+esc(x.t)+'" data-t="'+esc(x.t)+'"><b>'+esc(x.t)+'</b><span>'+esc(x.name)+'</span>'+(x.held?'<em>In the portfolio</em>':'')+'</a>'}).join(''):'<p>No company found. Check the spelling, or type the ticker.</p>')}
-    function find(then){
-      var q=inp.value.trim(),mine=++seq;if(!q){close();return}
-      if(!window.HSData||!HSData.search){show('<p>Sign in as a member to search.</p>');return}
-      HSData.search(q).then(function(list){if(mine!==seq)return;if(then&&list.length){go(list[0].t);return}if(document.activeElement===inp||then)draw(list,q.toUpperCase())},function(e){if(mine!==seq)return;items=[];itemsFor=null;
-        show('<p>'+(e&&e.message==='signin'?'Sign in as a member to search.':(e&&e.code==='off'?'Suggestions are not switched on yet. Type a ticker and press Search.':'Suggestions could not be loaded. Type a ticker and press Search.'))+'</p>')});
-    }
-    inp.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(find,220)});
-    inp.addEventListener('focus',function(){if(inp.value.trim())find()});
-    inp.addEventListener('keydown',function(e){
-      if(e.key==='Escape'){close();return}
-      if((e.key==='ArrowDown'||e.key==='ArrowUp')&&items.length&&!box.hidden){e.preventDefault();at=(at+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;mark()}
-    });
-    box.addEventListener('mousedown',function(e){e.preventDefault()});
-    box.addEventListener('click',function(e){var a=e.target.closest?e.target.closest('a[data-t]'):null;if(a){e.preventDefault();go(a.getAttribute('data-t'))}});
-    document.addEventListener('click',function(e){if(!form.contains(e.target))close()});
-    form.addEventListener('submit',function(e){e.preventDefault();
-      var q=inp.value.trim().toUpperCase(),hit=at>=0&&items[at]?items[at].t:null;
-      clearTimeout(timer);
-      // suggestions already shown for exactly this text: the matching ticker if there is one, else the first suggestion
-      if(!hit&&items.length&&itemsFor===q){var same=items.filter(function(x){return x.t===q||x.t===q.replace(/\./g,'-')})[0];hit=same?same.t:items[0].t}
-      // typed and entered before any suggestions came back: a ticker is opened as typed, a name is searched first
-      if(!hit&&TK.test(q)&&q.length<=5)hit=q;
-      if(hit)go(hit);else if(q)find(true);
-    });
-  })();
   window.addEventListener('hashchange',function(){document.getElementById('stockBody').innerHTML='<p class="state">Loading&hellip;</p>';load();window.scrollTo(0,0)});
 
   // ---- password gate: same hash and same remembered-unlock key as the home page ----
