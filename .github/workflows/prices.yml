@@ -6,7 +6,6 @@ name: Update prices
 
 on:
   schedule:
-    - cron: '7,37 13-21 * * 1-5'   # every half hour, 13:07 to 21:37 UTC, Monday to Friday
     - cron: '20 22 * * 1-5'        # after the close: closing prices, history and scores
   workflow_dispatch:
     inputs:
