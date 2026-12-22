@@ -48,32 +48,33 @@
 
   // id: section on the home page that the link points to (used to mark where the reader is)
   var MENU = [
-    { label: 'Home', icon: 'home', href: onHome ? '#top' : 'index.html', id: 'top' },
+    { label: 'Home', icon: 'home', key: 'home', sub: [
+      { label: 'Overview', href: onHome ? '#top' : 'index.html', id: 'top' },
+      { label: 'About me', id: 'about' },
+      { label: 'Trusted by', id: 'trusted-by' },
+      { label: 'Community', id: 'community' },
+      { label: 'Contact', id: 'contact' },
+      { label: 'Method', href: 'method.html', page: 'method.html' },
+      { label: 'Learn', id: 'learn' },
+      { label: 'Questions', id: 'faq' }
+    ] },
     { label: 'Portfolio', icon: 'layers', key: 'portfolio', sub: [
       { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' }
     ] },
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', href: 'research.html', page: 'research.html' },
-      { label: 'Updates', href: 'updates.html', page: 'updates.html' },
-      { label: 'Method', href: 'method.html', page: 'method.html' },
-      { label: 'Learn', id: 'learn' },
-      { label: 'Questions', id: 'faq' }
+      { label: 'Updates', href: 'updates.html', page: 'updates.html' }
     ] },
     { label: 'Stats', icon: 'bars', href: home('stats-section'), id: 'stats-section' },
-    { label: 'About', icon: 'user', key: 'about', sub: [
-      { label: 'About me', id: 'about' },
-      { label: 'Trusted by', id: 'trusted-by' },
-      { label: 'Community', id: 'community' },
-      { label: 'Contact', id: 'contact' }
-    ] },
     { label: 'Sign up', icon: 'plus', href: home('signup'), id: 'signup' }
   ];
 
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
-  if (page === 'updates.html' || page === 'method.html' || page === 'research.html' || page === 'report.html') openGroups.research = true;
+  if (page === 'updates.html' || page === 'research.html' || page === 'report.html') openGroups.research = true;
+  if (onHome || page === 'method.html') openGroups.home = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
-  var SECTION_GROUP = { updates: 'research', method: 'research' };
+  var SECTION_GROUP = { updates: 'research', method: 'home' };
 
   function build() {
     var h = '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + svg('mark') + '</span>Honest Screens</a>';

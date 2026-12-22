@@ -370,6 +370,7 @@
   }
 
   /* A SEARCHED STOCK */
+  .looked+.pills{margin-top:0}
   .looked{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:700;color:var(--cyan);background:color-mix(in srgb,var(--cyan) 10%,transparent);padding:5px 12px;border-radius:999px;margin:0 0 18px}
 
   /* PRICE CHART */
@@ -505,9 +506,11 @@
 
   function render(d,idx){
     var t=esc(d.t),cur=d.cur||'USD',p=d.pos,h=[];
-    document.title=d.name+' ('+d.t+') — Honest Screens';
-    document.getElementById('hName').innerHTML=esc(p&&p.n?p.n:d.name)+' <span class="grad-text">('+t+')</span>';
-    document.getElementById('hSub').textContent=[d.name,d.exch,d.sic].filter(Boolean).join(' · ');
+    document.title=(d.searched&&d.name===String(d.name).toUpperCase()?String(d.name).toLowerCase().replace(/(^|[\s.\-&\/(])([a-z])/g,function(m,a,b){return a+b.toUpperCase()}):d.name)+' ('+d.t+') — Honest Screens';
+    // the SEC writes many company names in capitals: "MICROSOFT CORP" reads better as "Microsoft Corp"
+    var tidy=function(n){n=String(n||'');return n&&n===n.toUpperCase()?n.toLowerCase().replace(/(^|[\s.\-&\/(])([a-z])/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(Lp|Llc|Plc|Adr|Nv|Sa|Ag|Se|Ii|Iii|Usa|Us)\b/g,function(m){return m.toUpperCase()}):n};
+    document.getElementById('hName').innerHTML=esc(p&&p.n?p.n:tidy(d.name))+' <span class="grad-text">('+t+')</span>';
+    document.getElementById('hSub').textContent=[tidy(d.name),d.exch,d.sic].filter(Boolean).join(' · ');
     if(has(d.price)){var a=document.getElementById('hAsOf');a.style.display='';a.innerHTML='Price <b>$'+num(d.price)+'</b> at the <b>'+esc(d.priceDate||'')+'</b> close';}
 
     // the position in the portfolio
