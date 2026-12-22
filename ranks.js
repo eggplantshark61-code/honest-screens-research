@@ -8,6 +8,8 @@
      safety    1 (safest) to 5, from strength and predictability
      range     the fair value range three years out, the gap from today's price, and the yearly return that gap implies
      graham    the Graham number, the square root of 22.5 x earnings per share x book value per share, and the price against it
+   scorecard(d) returns five ranks from 1 to 10 (financial strength, profitability, growth, value, momentum), each with
+   a green, amber or red light, and one overall score out of 100.
    The price-based parts use the price saved for the position, so they change as soon as a price is updated. */
 (function (root) {
   'use strict';
@@ -106,6 +108,54 @@
     if (!d || d.noData) return null;
     var pr = predict(d), st = strength(d, pr), pe = persist(d);
     return { strength: st, predict: pr, persist: pe, safety: safety(st, pr), range: range(d), graham: graham(d) };
+  }
+
+  // ------------------------------------------------------------------ scorecard: five ranks from 1 to 10 and one overall score
+  // Each rank is a weighted mix of plain measures, every one placed on a fixed scale that is the same for all companies.
+  // A rank needs at least half of its measures; otherwise it is left blank.
+  function mix(parts) {
+    var all = 0, w = 0, s = 0;
+    parts.forEach(function (p) { all += p[0]; if (ok(p[1])) { w += p[0]; s += p[0] * p[1]; } });
+    return w >= all * 0.5 ? s / w : null;
+  }
+  function ten(v) { return ok(v) ? Math.max(1, Math.min(10, Math.round(v * 10))) : null; }
+  function light(rank) { return rank === null ? 'na' : rank >= 7 ? 'good' : rank >= 4 ? 'fair' : 'weak'; }
+  function one(v, d) { return Number(v).toFixed(d == null ? 1 : d); }
+  function scorecard(d) {
+    if (!d || d.noData) return null;
+    var r = compute(d) || {}, p = d.profit || {}, g = d.growth || {}, h = d.hdr || {}, s = d.strength || {}, inc = d.income || {}, hist = d.hist || [], px = d.px || {};
+    var at = function (o, k, lo, hi) { return o && ok(o[k]) ? lin(o[k], lo, hi) : null; };
+    // financial strength: the same score that sets the A++ to C grade
+    var vStrength = r.strength ? r.strength.score / 100 : null;
+    // profitability: margins, returns on the money in the business, and how dependable the profits are
+    var yrs = p.yrsProfit && p.yrsProfit[1] ? p.yrsProfit[0] / p.yrsProfit[1] : null;
+    var omNow = hist.length ? hist[hist.length - 1].om : null, omThen = hist.length >= 4 ? hist[hist.length - 4].om : null;
+    var vProfit = mix([[20, lin(p.om, 0, 25)], [20, ok(p.roic) ? lin(p.roic, 0, 20) : lin(p.roe, 0, 25)], [15, lin(p.nm, 0, 20)], [15, lin(p.fcfm, 0, 20)], [10, lin(p.gm, 10, 60)],
+      [10, yrs], [5, ok(omNow) && ok(omThen) ? lin(omNow - omThen, -5, 5) : null], [5, ok(s.fscore) ? s.fscore / 9 : null]]);
+    // growth: sales first, then profit and free cash flow, and how often they rose
+    var vGrowth = mix([[25, at(g.rev, 'y3', -5, 20)], [15, at(g.rev, 'y5', -5, 20)], [15, at(g.rev, 'y1', -5, 20)], [15, at(g.ni, 'y3', -10, 25)], [15, at(g.fcf, 'y3', -10, 25)], [15, r.persist ? r.persist.score / 100 : null]]);
+    // value: the price against our fair value estimate, and against earnings, free cash flow and sales
+    var gap = d.fv && ok(d.fv.gap) ? d.fv.gap : null, vValue = null;
+    if (ok(h.mcap) && h.mcap > 0) vValue = mix([[35, ok(gap) ? 1 - lin(gap, -40, 40) : null], [20, lin(h.ey, 0, 8)],
+      [20, ok(h.pfcf) && h.pfcf > 0 ? lin(100 / h.pfcf, 0, 8) : ok(inc.fcf) ? 0 : null], [15, ok(h.evEbitda) && h.evEbitda > 0 ? 1 - lin(h.evEbitda, 8, 25) : ok(inc.ebitda) ? 0 : null], [10, ok(h.ps) ? 1 - lin(h.ps, 1, 10) : null]]);
+    // momentum: the share price over the last six and twelve months
+    var ch = px.change || {}, vMom = ok(ch.m6) || ok(ch.y1) ? mix([[50, lin(ch.m6, -20, 30)], [50, lin(ch.y1, -25, 50)]]) : px.momentum ? (6 - px.momentum.rank) / 5 : null;
+
+    var sg = function (v) { return (v > 0 ? '+' : '') + one(v) + '%'; }, why = {};
+    why.strength = r.strength ? 'Grade ' + r.strength.grade + (s.noDebt ? ', no borrowings' : ok(s.debtEbitda) ? ', debt ' + one(s.debtEbitda) + ' times yearly cash earnings' : '') : 'Not enough figures';
+    why.profit = ok(p.om) ? 'Operating margin ' + one(p.om) + '%' + (ok(p.roic) ? ', return on capital ' + one(p.roic) + '%' : ok(p.roe) ? ', return on equity ' + one(p.roe) + '%' : '') : 'Not enough figures';
+    why.growth = g.rev && ok(g.rev.y3) ? 'Sales ' + sg(g.rev.y3) + ' a year over 3 years' : g.rev && ok(g.rev.y1) ? 'Sales ' + sg(g.rev.y1) + ' in the last year' : 'Not enough figures';
+    why.value = vValue === null ? 'Needs a US dollar price and figures' : [ok(gap) ? (Math.abs(gap) < 10 ? 'Price close to our fair value estimate' : 'Price ' + one(Math.abs(gap), 0) + '% ' + (gap < 0 ? 'below' : 'above') + ' our fair value estimate') : null, ok(h.pe) ? one(h.pe) + ' times earnings' : null].filter(Boolean).join(', ') || 'From price against cash flow and sales';
+    why.momentum = vMom === null ? 'Needs a year of prices' : ok(ch.m6) && ok(ch.y1) ? 'Six months ' + sg(ch.m6) + ', one year ' + sg(ch.y1) : 'From the price over the last year';
+    var WORDS = { strength: ['Strong', 'Fair', 'Weak'], profit: ['Strong', 'Fair', 'Weak'], growth: ['Strong', 'Fair', 'Weak'], value: ['Low price', 'Fair price', 'High price'], momentum: ['Rising', 'Flat', 'Falling'] };
+    var list = [['strength', 'Financial strength', vStrength, 25], ['profit', 'Profitability', vProfit, 25], ['growth', 'Growth', vGrowth, 20], ['value', 'Value', vValue, 20], ['momentum', 'Momentum', vMom, 10]];
+    var ranks = list.map(function (x) {
+      var rank = ten(x[2]), l = light(rank);
+      return { key: x[0], name: x[1], rank: rank, light: l, word: l === 'na' ? 'Not rated' : WORDS[x[0]][l === 'good' ? 0 : l === 'fair' ? 1 : 2], why: why[x[0]], weight: x[3] };
+    });
+    var have = list.filter(function (x) { return ok(x[2]); }), w = have.reduce(function (a, x) { return a + x[3]; }, 0), overall = null;
+    if (have.length >= 3) { var sc = Math.round(have.reduce(function (a, x) { return a + x[3] * x[2]; }, 0) / w * 100); overall = { score: sc, light: sc >= 70 ? 'good' : sc >= 40 ? 'fair' : 'weak', word: sc >= 70 ? 'Strong' : sc >= 40 ? 'Fair' : 'Weak', of: have.length }; }
+    return { overall: overall, ranks: ranks };
   }
 
   // ------------------------------------------------------------------ page pieces (all values are numbers or fixed words)
@@ -232,6 +282,6 @@
       '<p class="foot-note">Safety runs from 1 (steadiest) to 5. Strength runs from A++ to C. Predictability and persistence run from 5 to 100. The last two columns compare today\'s price with the middle of our three-year fair value range; they are estimates, not forecasts. The Graham number is the square root of 22.5 times earnings per share times book value per share, shown with how far the price is above or below it. Open a stock to see how each figure is worked out.</p>';
   }
 
-  var api = { compute: compute, sectionHtml: sectionHtml, tableHtml: tableHtml, ownershipHtml: ownershipHtml };
+  var api = { compute: compute, scorecard: scorecard, sectionHtml: sectionHtml, tableHtml: tableHtml, ownershipHtml: ownershipHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HSRanks = api;
 })(typeof window !== 'undefined' ? window : this);

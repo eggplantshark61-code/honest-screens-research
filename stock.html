@@ -260,6 +260,114 @@
     .chartbox svg{height:170px}
     .gf .btn{white-space:normal;text-align:center;width:100%}
   }
+
+  /* SCORECARD: ranks with a green, amber or red light */
+  .good{--c:var(--green);--ct:#fff}.fair{--c:#e7a312;--ct:#3a2a00}.weak{--c:var(--red);--ct:#fff}.na{--c:#a3adc2;--ct:#fff}
+  .sc{display:grid;grid-template-columns:232px minmax(0,1fr);gap:14px;margin-bottom:12px}
+  .sc-all,.sc-rank{background:var(--card);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;align-items:center;text-align:center}
+  .sc-all{padding:24px 18px;justify-content:center}
+  .sc-ring{width:138px;height:138px;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--track,#232b45) 0)}
+  .sc-ring::before{content:'';position:absolute;inset:12px;border-radius:50%;background:var(--card)}
+  .sc-ring div{position:relative;line-height:1.05}
+  .sc-ring b{display:block;font-size:2.7rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .sc-ring small{font-size:.74rem;color:var(--muted)}
+  .sc-all h4{margin:14px 0 8px;font-size:1.02rem;font-weight:800}
+  .sc-all p{color:var(--muted);font-size:.76rem;margin-top:8px}
+  .sc-ranks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+  .sc-rank{padding:20px 12px 16px}
+  .sc-ico{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:var(--ct);font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums;box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 16%,transparent)}
+  .sc-rank h4{margin:14px 0 7px;font-size:.95rem;font-weight:800;line-height:1.25;min-height:2.5em;display:flex;align-items:center}
+  .sc-word{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;font-size:.78rem;font-weight:700;padding:3px 10px 3px 7px;border-radius:999px;color:var(--text);background:color-mix(in srgb,var(--c) 15%,transparent)}
+  .sc-word svg{color:var(--c);flex:none}
+  .fair .sc-word svg{color:#a86f00}
+  .sc-seg{display:flex;gap:2px;width:100%;max-width:150px;margin:12px 0 10px}
+  .sc-seg i{flex:1;height:6px;border-radius:2px;background:var(--track,#232b45)}
+  .sc-seg i.on{background:var(--c)}
+  .sc-rank p{color:var(--muted);font-size:.76rem;line-height:1.4}
+  .st{display:inline-block;width:9px;height:9px;margin-right:9px;flex:none;border-radius:50%;background:var(--c);vertical-align:.02em}
+  .st.fair{border-radius:1px;transform:rotate(45deg) scale(.92)}
+  .st.weak{border-radius:2px}
+  .st.na{background:none;box-shadow:inset 0 0 0 1.5px var(--c)}
+  .st.none{background:none}
+  .srow span small{margin-left:18px}
+  .gtab{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:2px}
+  .gtab>span{display:flex;align-items:baseline;grid-column:1 / -1}
+  .gtab>span:empty{display:none}
+  .gtab .st{position:relative;top:-1px}
+  .st-key{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;color:var(--muted);font-size:.8rem;margin:0 0 44px}
+  .st-key span{display:inline-flex;align-items:baseline}
+  .st-key span:last-child{flex-basis:100%}
+  .scards:has(+.st-key){margin-bottom:12px}
+
+  /* HOW IT MAKES ITS MONEY */
+  .flbox{--fl-in:#7f96dd}
+  .fl-svg{display:block;width:100%;height:auto;overflow:visible;margin-top:6px}
+  .fl-link{opacity:.2;transition:opacity .15s}
+  .fl-link.keep{fill:var(--green)}.fl-link.out{fill:var(--red)}
+  .fl-link:hover{opacity:.45}
+  .fl-n{font-size:13.5px;font-weight:700;fill:var(--text);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
+  .fl-v{font-size:12.5px;fill:var(--muted);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;font-variant-numeric:tabular-nums}
+  .fl-list{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  .fl-list summary{cursor:pointer;font-weight:700;font-size:.88rem;color:var(--cyan)}
+  .fl-list[open] summary{margin-bottom:8px}
+  .brow.fl-keep span,.brow.fl-in span{color:var(--text);font-weight:700}
+  .brow.fl-out span{padding-left:14px}
+  .flbox .brow{grid-template-columns:210px minmax(0,1fr) 110px 64px}
+
+  /* BALANCE SHEET */
+  .bsbox{--own:var(--green);--owe:var(--red);--eq:#4f6fd6}
+  .bs-years{--own:var(--green);--owe:var(--red)}
+  i.c-own,path.c-own{background:var(--own);fill:var(--own)}i.c-owe,path.c-owe{background:var(--owe);fill:var(--owe)}i.c-eq{background:var(--eq)}
+  .bs-sum{display:grid;gap:8px;margin-bottom:14px}
+  .bs-line{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:10px;font-size:.84rem;color:var(--muted);font-weight:700}
+  .bs-bar{display:flex;gap:2px;height:38px}
+  .bs-bar i{display:flex;align-items:center;min-width:3px;border-radius:6px;overflow:hidden;font-style:normal}
+  .bs-bar b{color:#fff;font-size:.84rem;font-weight:700;padding:0 12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .bsbox .legend{margin:0 0 18px;flex-wrap:wrap}
+  .bs-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 40px}
+  .bs-cols h4{display:flex;justify-content:space-between;font-size:.98rem;font-weight:800;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  .bs-cols h4 b{font-variant-numeric:tabular-nums}
+  .bs-row{display:grid;grid-template-columns:minmax(0,1fr) auto 52px;gap:5px 10px;align-items:baseline;padding:9px 0 10px;font-size:.9rem}
+  .bs-row span{color:var(--muted)}
+  .bs-row b{text-align:right;font-variant-numeric:tabular-nums}
+  .bs-row em{font-style:normal;color:var(--muted);text-align:right;font-size:.82rem;font-variant-numeric:tabular-nums}
+  .bs-track{grid-column:1 / -1;height:8px;border-radius:4px;background:var(--soft,var(--bg2))}
+  .bs-track i{display:block;height:100%;border-radius:4px;min-width:3px}
+  .bs-eq{border-top:1px solid var(--line);margin-top:6px;padding-top:14px}
+  .bs-eq span{color:var(--text);font-weight:700}
+  .bs-year h3{margin-bottom:8px}
+  .bs-year svg{display:block;width:100%;height:auto}
+  .bs-year .legend{flex-wrap:wrap;gap:6px 18px}
+  .bs-year .legend b{color:var(--text);font-variant-numeric:tabular-nums;margin-left:2px}
+  .bs-grid{stroke:var(--line);stroke-width:1}.bs-grid.base{stroke:#9aa5bd}
+  .bs-ax{font-size:12px;fill:var(--muted);font-variant-numeric:tabular-nums}
+  .bs-year path{transition:opacity .15s}.bs-year path:hover{opacity:.75}
+  .bsbox+.bs-years{margin-top:-28px}
+  @media(max-width:1040px){
+    .sc{grid-template-columns:minmax(0,1fr)}
+    .sc-all{flex-direction:row;flex-wrap:wrap;gap:6px 18px;text-align:left;justify-content:flex-start;padding:18px}
+    .sc-all h4{margin:0}
+    .sc-ring{width:96px;height:96px}.sc-ring::before{inset:9px}.sc-ring b{font-size:1.9rem}
+    .sc-ranks{gap:8px}
+    .sc-rank{padding:18px 8px 14px}
+  }
+  @media(max-width:760px){
+    .sc-ranks{grid-template-columns:minmax(0,1fr);gap:8px}
+    .sc-rank{display:grid;grid-template-columns:46px minmax(0,1fr) auto;column-gap:12px;align-items:center;text-align:left;padding:12px 14px}
+    .sc-ico{width:46px;height:46px;font-size:1.3rem;grid-row:1 / 3;box-shadow:none}
+    .sc-rank h4{margin:0;grid-column:2;min-height:0}
+    .sc-rank .sc-word{grid-column:3;grid-row:1}
+    .sc-rank .sc-seg{display:none}
+    .sc-rank p{grid-column:2 / 4}
+    .flbox .brow{grid-template-columns:minmax(0,1fr) auto}
+    .flbox .legend{flex-wrap:wrap;gap:6px 16px}
+    .bs-bar b{display:none}
+    .bs-bar{height:26px}
+
+    .bs-cols{grid-template-columns:minmax(0,1fr)}
+    .bs-cols>div+div{margin-top:18px}
+    .bs-line{grid-template-columns:40px minmax(0,1fr)}
+  }
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -394,12 +502,50 @@
       dpsHint='dividends paid divided by the share count';
     }
 
+    // scorecard: five ranks with a green, amber or red light, and one overall score
+    h.push(scorecardHtml(d));
+
     // headline numbers
     h.push('<div class="group-head"><h3>At a glance</h3><span>'+per+' &middot; balance sheet at '+dateLong(d.balanceDate)+'</span></div>');
     h.push('<div class="tiles six">'+[
       [big(H.mcap,'USD'),'Market value'],[big(I.rev,cur),'Revenue'],[big(I.ni,cur),'Net income'],
       [has(H.pe)?num(H.pe):'&ndash;','Price to earnings'],[pct(P.om),'Operating margin'],[pct(P.roe),'Return on equity']
     ].map(function(x){return '<div class="tile"><h3>'+x[0]+'</h3><p>'+x[1]+'</p></div>'}).join('')+'</div>');
+
+    // ratio cards, each line with a light against a fixed cut-off
+    var g3=function(g){g=g||{};return has(g.y3)?g.y3:(has(g.y5)?g.y5:g.y1)};
+    var profShare=P.yrsProfit[1]?P.yrsProfit[0]/P.yrsProfit[1]:null;
+    h.push('<div class="group-head"><h3>The numbers</h3><span>'+per+'</span></div><div class="scards">'+
+      card('Financial strength','',[
+        srow('Cash to debt',S.noDebt?'No debt':times(S.cashDebt),S.noDebt?'good':st(S.cashDebt,1,0.3)),srow('Equity to assets',has(S.eqAsset)?num(S.eqAsset):'&ndash;',st(S.eqAsset,0.5,0.25)),
+        srow('Debt to equity',has(S.debtEq)?num(S.debtEq):'&ndash;',S.noDebt?'good':(has(S.debtEq)?st(S.debtEq,0.5,1.5,true):(B.equity<0?'weak':'na'))),
+        srow('Debt to EBITDA',has(S.debtEbitda)?num(S.debtEbitda):'&ndash;',S.noDebt?'good':(has(S.debtEbitda)?st(S.debtEbitda,1.5,3.5,true):(has(I.ebitda)&&I.ebitda<=0?'weak':'na'))),
+        srow('Interest coverage',has(S.intCov)?times(S.intCov):(S.noDebt?'No debt':'&ndash;'),S.noDebt?'good':st(S.intCov,10,3)),
+        srow('Cash and short-term investments',big(B.cash,cur)),srow('Borrowings',big(B.debt,cur))])+
+      card('Profitability','',[
+        srow('Gross margin',pct(P.gm),st(P.gm,40,20)),srow('Operating margin',pct(P.om),st(P.om,15,5)),srow('Net margin',pct(P.nm),st(P.nm,10,3)),srow('Free cash flow margin',pct(P.fcfm),st(P.fcfm,10,3)),
+        srow('Return on equity',pct(P.roe),st(P.roe,15,8)),srow('Return on assets',pct(P.roa),st(P.roa,7,3)),srow('Return on invested capital',pct(P.roic),st(P.roic,12,6)),
+        srow('Profitable years',P.yrsProfit[0]+' of the last '+P.yrsProfit[1],st(profShare,1,0.7))])+
+      card('Growth','Yearly rate, full fiscal years',[
+        '<div class="gtab"><span></span><b>1 yr</b><b>3 yr</b><b>5 yr</b><b>10 yr</b></div>',
+        grow('Revenue',G.rev,st(g3(G.rev),10,0)),grow('Net income',G.ni,st(g3(G.ni),10,0)),grow('Free cash flow',G.fcf,st(g3(G.fcf),10,0))])+
+      card('Valuation',has(H.mcap)?'At the '+esc(d.priceDate||'')+' close':'',[
+        srow('Price to earnings',has(H.pe)?num(H.pe):'&ndash;',has(H.pe)?st(H.pe,15,30,true):(has(H.mcap)&&I.ni<=0?'weak':'na')),srow('Price to book',has(H.pb)?num(H.pb):'&ndash;',st(H.pb,3,8,true)),srow('Price to sales',has(H.ps)?num(H.ps):'&ndash;',st(H.ps,2,6,true)),
+        srow('Price to free cash flow',has(H.pfcf)?num(H.pfcf):'&ndash;',has(H.pfcf)?st(H.pfcf,15,30,true):(has(H.mcap)&&has(I.fcf)&&I.fcf<=0?'weak':'na')),
+        srow('Enterprise value to EBITDA',has(H.evEbitda)?num(H.evEbitda):'&ndash;',has(H.evEbitda)?st(H.evEbitda,10,20,true):(has(H.ev)&&has(I.ebitda)&&I.ebitda<=0?'weak':'na')),
+        srow('Enterprise value to revenue',has(H.evRev)?num(H.evRev):'&ndash;',st(H.evRev,2,6,true)),srow('Earnings yield',pct(H.ey),st(H.ey,6,3)),srow('Earnings per share',has(H.eps)?sym(cur)+num(H.eps):'&ndash;')])+
+      card('Liquidity','',[
+        srow('Current ratio',has(L.current)?num(L.current):'&ndash;',st(L.current,1.5,1)),srow('Quick ratio',has(L.quick)?num(L.quick):'&ndash;',st(L.quick,1,0.7)),srow('Cash ratio',has(L.cash)?num(L.cash):'&ndash;',st(L.cash,0.5,0.2)),
+        srow('Days sales outstanding',has(L.dso)?num(L.dso,0):'&ndash;'),srow('Days inventory',has(L.dio)?num(L.dio,0):'&ndash;'),srow('Days payable',has(L.dpo)?num(L.dpo,0):'&ndash;')])+
+      card('Dividends and buybacks','',[
+        srow('Dividend per share',has(D.dps)?sym(cur)+num(D.dps):'None reported','',dpsHint),srow('Dividend yield',pct(D.yield)),srow('Payout ratio',has(D.payout)?num(D.payout,0)+'%':'&ndash;',has(D.payout)?st(D.payout,60,90,true):''),
+        srow('Dividends paid',big(D.divPaid,cur)),srow('Shares bought back',big(D.buyback,cur)),
+        srow('Share count, 1 year',signed(D.sh1),st(D.sh1,0,2,true),'falling means buybacks'),srow('Share count, 3 years a year',signed(D.sh3),st(D.sh3,0,2,true))])+
+      '</div><p class="st-key"><span>'+dot('good')+'Good</span><span>'+dot('fair')+'Fair</span><span>'+dot('weak')+'Weak</span><span>'+dot('na')+'Not rated</span><span>The lights use fixed cut-offs that are the same for every company, so a thin-margin trade will show more red than a software company.</span></p>');
+
+    // how it makes its money, and the balance sheet
+    h.push(flowSection(d,per));
+    h.push(sheetSection(d));
 
     // scores
     var dots=S.ftests.map(function(x,i){return '<i class="'+(x===1?'on':(x===0?'off':'na'))+'" title="'+esc(F_TESTS[i])+': '+(x===1?'passed':(x===0?'not passed':'not available'))+'"></i>'}).join('');
@@ -421,38 +567,6 @@
       h.push('<div class="group-head"><h3>Checks</h3><span>Plain rules applied to the reported figures</span></div><div class="checks">'+col('severe','Concerns')+col('warn','Cautions')+col('good','Strengths')+'</div>');
     }
 
-    // ratio cards
-    h.push('<div class="group-head"><h3>The numbers</h3><span>'+per+'</span></div><div class="scards">'+
-      card('Financial strength','',[
-        row('Cash to debt',S.noDebt?'No debt':times(S.cashDebt)),row('Equity to assets',has(S.eqAsset)?num(S.eqAsset):'&ndash;'),row('Debt to equity',has(S.debtEq)?num(S.debtEq):'&ndash;'),
-        row('Debt to EBITDA',has(S.debtEbitda)?num(S.debtEbitda):'&ndash;'),row('Interest coverage',has(S.intCov)?times(S.intCov):(S.noDebt?'No debt':'&ndash;')),
-        row('Cash and short-term investments',big(B.cash,cur)),row('Borrowings',big(B.debt,cur))])+
-      card('Profitability','',[
-        row('Gross margin',pct(P.gm)),row('Operating margin',pct(P.om)),row('Net margin',pct(P.nm)),row('Free cash flow margin',pct(P.fcfm)),
-        row('Return on equity',pct(P.roe)),row('Return on assets',pct(P.roa)),row('Return on invested capital',pct(P.roic)),
-        row('Profitable years',P.yrsProfit[0]+' of the last '+P.yrsProfit[1])])+
-      card('Growth','Yearly rate, full fiscal years',[
-        '<div class="gtab"><span></span><b>1 yr</b><b>3 yr</b><b>5 yr</b><b>10 yr</b></div>',
-        grow('Revenue',G.rev),grow('Net income',G.ni),grow('Free cash flow',G.fcf)])+
-      card('Valuation',has(H.mcap)?'At the '+esc(d.priceDate||'')+' close':'',[
-        row('Price to earnings',has(H.pe)?num(H.pe):'&ndash;'),row('Price to book',has(H.pb)?num(H.pb):'&ndash;'),row('Price to sales',has(H.ps)?num(H.ps):'&ndash;'),
-        row('Price to free cash flow',has(H.pfcf)?num(H.pfcf):'&ndash;'),row('Enterprise value to EBITDA',has(H.evEbitda)?num(H.evEbitda):'&ndash;'),
-        row('Enterprise value to revenue',has(H.evRev)?num(H.evRev):'&ndash;'),row('Earnings yield',pct(H.ey)),row('Earnings per share',has(H.eps)?sym(cur)+num(H.eps):'&ndash;')])+
-      card('Liquidity','',[
-        row('Current ratio',has(L.current)?num(L.current):'&ndash;'),row('Quick ratio',has(L.quick)?num(L.quick):'&ndash;'),row('Cash ratio',has(L.cash)?num(L.cash):'&ndash;'),
-        row('Days sales outstanding',has(L.dso)?num(L.dso,0):'&ndash;'),row('Days inventory',has(L.dio)?num(L.dio,0):'&ndash;'),row('Days payable',has(L.dpo)?num(L.dpo,0):'&ndash;')])+
-      card('Dividends and buybacks','',[
-        row('Dividend per share',has(D.dps)?sym(cur)+num(D.dps):'None reported',dpsHint),row('Dividend yield',pct(D.yield)),row('Payout ratio',has(D.payout)?num(D.payout,0)+'%':'&ndash;'),
-        row('Dividends paid',big(D.divPaid,cur)),row('Shares bought back',big(D.buyback,cur)),
-        row('Share count, 1 year',signed(D.sh1),'falling means buybacks'),row('Share count, 3 years a year',signed(D.sh3))])+
-      '</div>');
-
-    // income statement breakdown
-    var items=[['Revenue',I.rev,'#7c5cff'],['Gross profit',I.gp,'#22d3ee'],['Operating income',I.oi,'#41d693'],['Net income',I.ni,'#b6f34a'],['Free cash flow',I.fcf,'#ffcf5c']].filter(function(x){return has(x[1])});
-    var mx=Math.max.apply(null,items.map(function(x){return Math.abs(x[1])}))||1;
-    h.push('<div class="group-head"><h3>Where the revenue goes</h3><span>'+per+'</span></div><div class="tcard pad">'+items.map(function(x){
-      return '<div class="brow"><span>'+x[0]+'</span><div class="btrack"><i style="width:'+Math.max(1,Math.abs(x[1])/mx*100).toFixed(1)+'%;background:'+(x[1]<0?'var(--red)':x[2])+'"></i></div><b>'+big(x[1],cur)+'</b><em>'+(I.rev?pct(x[1]/I.rev*100,1):'')+'</em></div>'}).join('')+'</div>');
-
     // ten-year history
     if(d.hist&&d.hist.length){
       h.push('<div class="group-head"><h3>Fiscal-year history</h3><span>'+d.hist.length+' years, as reported</span></div>'+chart(d.hist,cur)+
@@ -462,10 +576,145 @@
     }
 
     h.push(filings(d));h.push(guru(d));
-    h.push('<p class="foot-note method"><b>How these figures are made.</b> Every number comes from the financial data the company files with the U.S. Securities and Exchange Commission, read from the SEC\'s public EDGAR service and checked once a day. Twelve-month figures add the latest full fiscal year to this year so far and take away the same stretch of last year. Market value, and every ratio that uses the share price, uses the last price recorded on the portfolio page. Borrowings leave out lease liabilities. Return on invested capital is after-tax operating income over debt plus equity less cash. The Piotroski F-Score, Altman Z-Score (1968 form) and Beneish M-Score (eight-variable form) are published formulas, worked out here from the last two full fiscal years and the latest balance sheet; other sites can show different values because they use different periods or adjustments. The fair value estimate is our own: it takes the market value each company states in its annual report (the value of shares held by the public on one day a year, which runs a little below the full market value), divides it by that year\'s sales, earnings and free cash flow, keeps the measures whose multiples have been steadiest, and applies the usual multiple to the latest figures. Its projection uses the slowest of the 3, 5 and 10-year sales growth rates, kept between -10% and +25% a year; it does not use analyst forecasts. A dash means the company did not report what the calculation needs.</p>');
+    h.push('<p class="foot-note method"><b>How these figures are made.</b> The scorecard ranks, the overall score and the green, amber and red lights are our own work: each measure is placed on a fixed scale that is the same for every company, so they are not a ranking against other companies or an industry, and they are not ratings from any other service. Financial strength uses the same score as the A++ to C grade; profitability weighs margins, returns on capital and how dependable profits have been; growth weighs sales, profit and free cash flow over one to five years; value compares the price with our fair value estimate, earnings, free cash flow and sales; momentum uses the share price over six and twelve months. The money chart follows the last twelve months from revenue to net income, and each line called other is what remains after the named lines, so every step adds up to the reported totals. The balance sheet shows the latest reported quarter. Every number comes from the financial data the company files with the U.S. Securities and Exchange Commission, read from the SEC\'s public EDGAR service and checked once a day. Twelve-month figures add the latest full fiscal year to this year so far and take away the same stretch of last year. Market value, and every ratio that uses the share price, uses the last price recorded on the portfolio page. Borrowings leave out lease liabilities. Return on invested capital is after-tax operating income over debt plus equity less cash. The Piotroski F-Score, Altman Z-Score (1968 form) and Beneish M-Score (eight-variable form) are published formulas, worked out here from the last two full fiscal years and the latest balance sheet; other sites can show different values because they use different periods or adjustments. The fair value estimate is our own: it takes the market value each company states in its annual report (the value of shares held by the public on one day a year, which runs a little below the full market value), divides it by that year\'s sales, earnings and free cash flow, keeps the measures whose multiples have been steadiest, and applies the usual multiple to the latest figures. Its projection uses the slowest of the 3, 5 and 10-year sales growth rates, kept between -10% and +25% a year; it does not use analyst forecasts. A dash means the company did not report what the calculation needs.</p>');
 
     document.getElementById('stockBody').innerHTML=h.join('');
   }
+  // ---- traffic lights: green, amber or red against fixed cut-offs that are the same for every company
+  var ST_WORD={good:'Good',fair:'Fair',weak:'Weak',na:'Not rated'};
+  function st(v,good,fair,low){ // low=true when a smaller number is better
+    if(!has(v))return 'na';
+    return low?(v<=good?'good':(v<=fair?'fair':'weak')):(v>=good?'good':(v>=fair?'fair':'weak'));
+  }
+  function dot(s){return s?'<i class="st '+s+'" role="img" aria-label="'+ST_WORD[s]+'" title="'+ST_WORD[s]+'"></i>':'<i class="st none"></i>'}
+  function srow(label,val,s,hint){return '<div class="srow"><span>'+dot(s)+label+(hint?'<small>'+hint+'</small>':'')+'</span><b>'+val+'</b></div>'}
+  var GLYPH={good:'<path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+    fair:'<path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+    weak:'<path d="M12 5.5v8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="18.2" r="1.8" fill="currentColor"/>',
+    na:'<path d="M8 12h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="1 4"/>'};
+  function glyph(l){return '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">'+GLYPH[l]+'</svg>'}
+  function scorecardHtml(d){
+    if(!window.HSRanks||!HSRanks.scorecard)return '';
+    var sc;try{sc=HSRanks.scorecard(d)}catch(e){return ''} if(!sc)return '';
+    var o=sc.overall,h='<div class="group-head"><h3>Scorecard</h3><span>Honest Screens\' own ranks, worked out from the company\'s filings</span></div><div class="sc">';
+    h+='<div class="sc-all '+(o?o.light:'na')+'"><div class="sc-ring" style="--p:'+(o?o.score:0)+'" role="img" aria-label="Overall score '+(o?o.score+' out of 100, '+o.word:'not rated')+'"><div><b>'+(o?o.score:'&ndash;')+'</b><small>out of 100</small></div></div><h4>Overall score</h4><span class="sc-word">'+glyph(o?o.light:'na')+(o?o.word:'Not rated')+'</span>'+(o&&o.of<5?'<p>From '+o.of+' of the 5 ranks</p>':'')+'</div><div class="sc-ranks">';
+    sc.ranks.forEach(function(r){
+      var seg='';for(var i=1;i<=10;i++)seg+='<i'+(r.rank!==null&&i<=r.rank?' class="on"':'')+'></i>';
+      h+='<div class="sc-rank '+r.light+'"><div class="sc-ico" role="img" aria-label="'+esc(r.name)+': '+(r.rank===null?'not rated':r.rank+' out of 10, '+esc(r.word))+'">'+(r.rank===null?'&ndash;':r.rank)+'</div><h4>'+esc(r.name)+'</h4><span class="sc-word">'+glyph(r.light)+esc(r.word)+'</span><div class="sc-seg" aria-hidden="true">'+seg+'</div><p>'+esc(r.why)+'</p></div>';
+    });
+    return h+'</div></div><p class="st-key"><span>'+dot('good')+'7 to 10</span><span>'+dot('fair')+'4 to 6</span><span>'+dot('weak')+'1 to 3</span><span>Each rank runs from 1 to 10. The overall score weighs strength and profitability at 25% each, growth and value at 20% each, and momentum at 10%.</span></p>';
+  }
+
+  // ---- how it makes its money: revenue on the left, what is spent along the way, profit on the right
+  function flowParts(d){
+    var I=d.income||{},F=d.flow||{rev:I.rev,cogs:I.cogs,gp:I.gp,oi:I.oi,ni:I.ni};
+    var rev=F.rev,oi=F.oi,ni=F.ni; if(!(rev>0)||!has(oi)||!has(ni))return null;
+    var hasGp=has(F.gp)&&F.gp>0&&F.gp<=rev&&F.gp>=oi, top=hasGp?F.gp:rev, opex=top-oi, costs=[],left=opex;
+    [['rd','Research and development',F.rd],['sga','Selling and admin',F.sga]].forEach(function(x){if(has(x[2])&&x[2]>0&&x[2]<=left*1.001){var v=Math.min(x[2],left);costs.push({k:x[0],n:x[1],v:v});left-=v}});
+    if(left>opex*0.002||!costs.length)costs.push({k:'opx',n:costs.length?'Other operating costs':(hasGp?'Operating costs':'Costs and expenses'),v:Math.max(left,0)});
+    var tax=has(F.tax)&&F.tax>0?F.tax:0,int=has(F.int)&&F.int>0?F.int:0,rest=oi-ni-tax-int,named=tax||int;
+    var below=[];if(tax)below.push({k:'tax',n:'Income tax',v:tax});if(int)below.push({k:'int',n:'Interest',v:int});
+    if(rest>Math.abs(oi)*0.002)below.push({k:'oth',n:named?'Other costs':'Interest, tax and other',v:rest});
+    return {rev:rev,gp:hasGp?F.gp:null,cogs:hasGp?rev-F.gp:null,costs:costs,oi:oi,below:below,otherInc:rest<-Math.abs(oi)*0.002?-rest:0,ni:ni,detail:!!d.flow};
+  }
+  function flowRows(P,cur){
+    var rows=[['Revenue',P.rev,'in']];
+    if(P.gp!==null){rows.push(['Cost of revenue',-P.cogs,'out']);rows.push(['Gross profit',P.gp,'keep'])}
+    P.costs.forEach(function(c){rows.push([c.n,-c.v,'out'])});
+    rows.push(['Operating income',P.oi,'keep']);
+    if(P.otherInc)rows.push(['Other income',P.otherInc,'in2']);
+    P.below.forEach(function(c){rows.push([c.n,-c.v,'out'])});
+    rows.push(['Net income',P.ni,'keep']);
+    return rows.map(function(x){var neg=x[2]==='out'||x[1]<0,w=Math.max(1,Math.abs(x[1])/P.rev*100);
+      return '<div class="brow fl-'+x[2]+'"><span>'+x[0]+'</span><div class="btrack"><i style="width:'+Math.min(w,100).toFixed(1)+'%;background:'+(x[2]==='in'?'var(--fl-in)':(neg?'var(--red)':'var(--green)'))+'"></i></div><b>'+(x[2]==='out'?'&minus;':'')+big(Math.abs(x[1]),cur).replace(/^-/,'')+(x[2]!=='out'&&x[1]<0?' loss':'')+'</b><em>'+pct(Math.abs(x[1])/P.rev*100,1)+'</em></div>'}).join('');
+  }
+  function flowChart(P,cur){
+    var W=1000,H=430,nw=14,gap=12,minSlot=46,labelW=205;
+    var cols=[[{k:'rev',n:'Revenue',v:P.rev,c:'in'}]];
+    if(P.gp!==null)cols.push([{k:'gp',n:'Gross profit',v:P.gp,c:'keep'},{k:'cogs',n:'Cost of revenue',v:P.cogs,c:'out'}]);
+    var mid=[{k:'oi',n:'Operating income',v:P.oi,c:'keep'}];if(P.otherInc)mid.push({k:'inc',n:'Other income',v:P.otherInc,c:'in2'});
+    P.costs.forEach(function(c){mid.push({k:c.k,n:c.n,v:c.v,c:'out'})});cols.push(mid);
+    cols.push([{k:'ni',n:'Net income',v:P.ni,c:'keep'}].concat(P.below.map(function(c){return {k:c.k,n:c.n,v:c.v,c:'out'}})));
+    var by={};cols.forEach(function(col,i){col.forEach(function(n){n.col=i;by[n.k]=n})});
+    // links, in the order they leave each source (top to bottom)
+    var L=[],link=function(a,b,v){if(v>0)L.push({s:by[a],t:by[b],v:v})};
+    var top=P.gp!==null?'gp':'rev';
+    if(P.gp!==null){link('rev','gp',P.gp);link('rev','cogs',P.cogs)}
+    link(top,'oi',P.oi);P.costs.forEach(function(c){link(top,c.k,c.v)});
+    var outs=[{k:'ni',v:P.ni}].concat(P.below.map(function(c){return {k:c.k,v:c.v}})),ins=[{k:'oi',v:P.oi}];if(P.otherInc)ins.push({k:'inc',v:P.otherInc});
+    ins.forEach(function(a){outs.forEach(function(b){var v=Math.min(a.v,b.v);if(v>P.rev*1e-6){link(a.k,b.k,v);a.v-=v;b.v-=v}})});
+    // one scale for every column: the largest that lets the tallest column fit, giving small items room for a label
+    var colH=function(col,k){return col.reduce(function(a,n){return a+Math.max(n.v*k,minSlot)},0)+gap*(col.length-1)};
+    var lo=0,hi=H/P.rev;for(var i=0;i<40;i++){var m=(lo+hi)/2;if(cols.every(function(c){return colH(c,m)<=H}))lo=m;else hi=m}
+    var k=lo,step=(W-labelW-nw)/(cols.length-1);
+    cols.forEach(function(col,i){var y=0;col.forEach(function(n){n.x=i*step;n.y=y;n.h=Math.max(n.v*k,2);n.so=0;n.to=0;y+=Math.max(n.h,minSlot)+gap})});
+    var fill={in:'var(--fl-in)',in2:'var(--green)',keep:'var(--green)',out:'var(--red)'},s='';
+    L.forEach(function(l){
+      var w=Math.max(l.v*k,1),x0=l.s.x+nw,x1=l.t.x,y0=l.s.y+l.s.so,y1=l.t.y+l.t.to,mx=(x0+x1)/2;l.s.so+=l.v*k;l.t.to+=l.v*k;
+      s+='<path class="fl-link '+(l.t.c==='out'?'out':'keep')+'" d="M'+x0+' '+y0.toFixed(1)+'C'+mx+' '+y0.toFixed(1)+' '+mx+' '+y1.toFixed(1)+' '+x1+' '+y1.toFixed(1)+'L'+x1+' '+(y1+w).toFixed(1)+'C'+mx+' '+(y1+w).toFixed(1)+' '+mx+' '+(y0+w).toFixed(1)+' '+x0+' '+(y0+w).toFixed(1)+'Z"><title>'+l.s.n+' to '+l.t.n.toLowerCase()+': '+big(l.v,cur).replace(/&ndash;/,'-')+' ('+num(l.v/P.rev*100,1)+'% of revenue)</title></path>';
+    });
+    cols.forEach(function(col){col.forEach(function(n){
+      var ly=n.y+(n.h>=minSlot?n.h/2:Math.max(n.h/2,16));
+      s+='<rect x="'+n.x.toFixed(1)+'" y="'+n.y.toFixed(1)+'" width="'+nw+'" height="'+n.h.toFixed(1)+'" rx="3" fill="'+fill[n.c]+'"><title>'+n.n+': '+big(n.v,cur).replace(/&ndash;/,'-')+'</title></rect>'+
+        '<text class="fl-n" x="'+(n.x+nw+9).toFixed(1)+'" y="'+(ly-2).toFixed(1)+'">'+n.n+'</text><text class="fl-v" x="'+(n.x+nw+9).toFixed(1)+'" y="'+(ly+15).toFixed(1)+'">'+big(n.v,cur)+(n.k==='rev'?'':' &middot; '+num(n.v/P.rev*100,1)+'%')+'</text>';
+    })});
+    var hh=Math.max.apply(null,cols.map(function(c){return colH(c,k)}));
+    return '<svg class="fl-svg" viewBox="0 -6 '+W+' '+(hh+12).toFixed(0)+'" role="img" aria-label="Flow of revenue through costs to net income. The same figures are in the list below.">'+s+'</svg>';
+  }
+  function flowSection(d,per){
+    var cur=d.cur||'USD',P=flowParts(d);if(!P)return '';
+    var head='<div class="group-head"><h3>How it makes its money</h3><span>'+per+' &middot; share of revenue</span></div>';
+    var canDraw=P.oi>0&&P.ni>0&&window.innerWidth>=760;
+    var key='<div class="legend"><span><i style="background:var(--fl-in)"></i>Money coming in</span><span><i style="background:var(--green)"></i>Kept as profit</span><span><i style="background:var(--red)"></i>Spent</span></div>';
+    var note=P.oi>0&&P.ni>0?'':'<p class="fvnote">The company made a loss over this period, so the figures are shown as a list.</p>';
+    var more=P.detail?'':'<p class="fvnote">Research, selling, interest and tax lines appear here after the next daily update.</p>';
+    return head+'<div class="tcard pad flbox">'+key+(canDraw?flowChart(P,cur)+'<details class="fl-list"><summary>See the figures as a list</summary>'+flowRows(P,cur)+'</details>':flowRows(P,cur))+note+more+'</div>';
+  }
+
+  // ---- balance sheet: what it owns in green, what it owes in red, what is left for shareholders in blue
+  var OWN={cash:'Cash and short-term investments',recv:'Receivables',inv:'Inventory',curOther:'Other current assets',ppe:'Property and equipment',goodwill:'Goodwill',intang:'Other intangibles',ncOther:'Other long-term assets'};
+  var OWE={ap:'Accounts payable',stDebt:'Debt due within a year',curOther:'Other current liabilities',ltDebt:'Long-term debt',ncOther:'Other long-term liabilities'};
+  function sheetSection(d){
+    var cur=d.cur||'USD',B=d.bal||{},S=d.sheet;
+    if(!S){ if(!(B.assets>0)||!has(B.liab))return '';
+      S={date:d.balanceDate,assets:B.assets,liab:B.liab,equity:B.assets-B.liab,split:false,basic:true,own:{},owe:{}};
+      if(has(B.cash)&&B.cash>0&&B.cash<=B.assets){S.own.cash=B.cash;S.own.ncOther=B.assets-B.cash}else S.own.ncOther=B.assets;
+      if(has(B.debt)&&B.debt>0&&B.debt<=B.liab){S.owe.ltDebt=B.debt;S.owe.ncOther=B.liab-B.debt}else S.owe.ncOther=B.liab; }
+    var A=S.assets,Lb=S.liab,E=S.equity,scale=Math.max(A,Lb),w=function(v){return (Math.max(v,0)/scale*100).toFixed(2)},sh=function(v){return pct(v/A*100,1)};
+    var lab=function(n,v){return v/scale>=0.22?'<b>'+n+' '+big(v,cur)+'</b>':''};
+    var name=function(map,k){return !S.split&&k==='ncOther'?(map===OWN?'Other assets':'Other liabilities'):(!S.split&&k==='ltDebt'?'Borrowings':map[k])};
+    var rows=function(map,obj,cls){return Object.keys(map).filter(function(k){return has(obj[k])&&obj[k]>0}).map(function(k){
+      return '<div class="bs-row"><span>'+name(map,k)+'</span><b>'+big(obj[k],cur)+'</b><em>'+sh(obj[k])+'</em><div class="bs-track"><i class="'+cls+'" style="width:'+Math.max(0.6,obj[k]/scale*100).toFixed(1)+'%"></i></div></div>'}).join('')};
+    var h='<div class="group-head"><h3>Balance sheet</h3><span>At '+dateLong(S.date)+' &middot; share of total assets</span></div><div class="tcard pad bsbox">';
+    h+='<div class="bs-sum" role="img" aria-label="Total assets '+big(A,cur).replace(/&ndash;/,'-')+', total liabilities '+big(Lb,cur).replace(/&ndash;/,'-')+', shareholders\' equity '+big(E,cur).replace(/&ndash;/,'-')+'">'+
+      '<div class="bs-line"><span>Owns</span><div class="bs-bar"><i class="c-own" style="width:'+w(A)+'%">'+lab('Assets',A)+'</i></div></div>'+
+      '<div class="bs-line"><span>Owes</span><div class="bs-bar"><i class="c-owe" style="width:'+w(Lb)+'%">'+lab('Liabilities',Lb)+'</i>'+(E>0?'<i class="c-eq" style="width:'+w(E)+'%">'+lab('Equity',E)+'</i>':'')+'</div></div></div>';
+    h+='<div class="legend"><span><i class="c-own"></i>What it owns</span><span><i class="c-owe"></i>What it owes</span><span><i class="c-eq"></i>Left for shareholders</span></div>';
+    if(E<=0)h+='<p class="fvnote" style="margin:0 0 14px">The company owes more than it owns, so shareholders\' equity is negative ('+big(E,cur)+').</p>';
+    h+='<div class="bs-cols"><div><h4>What it owns <b>'+big(A,cur)+'</b></h4>'+rows(OWN,S.own,'c-own')+'</div><div><h4>What it owes <b>'+big(Lb,cur)+'</b></h4>'+rows(OWE,S.owe,'c-owe')+
+      '<div class="bs-row bs-eq"><span>Shareholders\' equity</span><b>'+big(E,cur)+'</b><em>'+sh(E)+'</em><div class="bs-track"><i class="c-eq" style="width:'+Math.max(0.6,Math.max(E,0)/scale*100).toFixed(1)+'%"></i></div></div></div></div>';
+    if(S.basic)h+='<p class="fvnote">A fuller breakdown (receivables, inventory, goodwill, payables and the split of debt) appears here after the next daily update.</p>';
+    h+='</div>';
+    var Y=d.byYear||[];
+    if(Y.length>=2)h+='<div class="two bs-years">'+pairChart(Y,'assets','liab','Assets','Liabilities',cur,'Assets and liabilities by fiscal year')+pairChart(Y.filter(function(y){return has(y.cash)||has(y.debt)}),'cash','debt','Cash and investments','Borrowings',cur,'Cash and borrowings by fiscal year')+'</div>';
+    return h;
+  }
+  // two bars per fiscal year on one scale: green for what helps, red for what is owed
+  function pairChart(Y,ka,kb,na,nb,cur,title){
+    if(Y.length<2)return '';
+    var sm=window.innerWidth<760,W=sm?350:520,H=sm?230:250,L=6,R=sm?52:58,T=10,Bm=26,n=Y.length,mx=Math.max.apply(null,Y.map(function(y){return Math.max(y[ka]||0,y[kb]||0)}))||1;
+    var raw=mx/3.2,pw=Math.pow(10,Math.floor(Math.log(raw)/Math.LN10)),nn=raw/pw,tick=(nn<1.5?1:(nn<3?2:(nn<7?5:10)))*pw,top=Math.ceil(mx/tick)*tick;
+    var ph=H-T-Bm,y=function(v){return T+(1-v/top)*ph},slot=(W-L-R)/n,bw=Math.max(3,Math.min(22,(slot-(sm?5:8))/2)),s='';
+    for(var v=0;v<=top*1.0001;v+=tick){var yy=y(v).toFixed(1);s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" class="bs-grid'+(v===0?' base':'')+'"/><text class="bs-ax" x="'+(W-R+8)+'" y="'+(+yy+4)+'">'+(v===0?'0':big(v,cur).replace(/\.0+(?=[A-Z]|$)/,'').replace(/(\.\d)0(?=[A-Z])/,'$1'))+'</text>'}
+    var bar=function(x,v,cls,label,fy){if(!has(v)||v<=0)return '';var hgt=Math.max(v/top*ph,1.5),r=Math.min(4,hgt,bw/2),y0=T+ph-hgt;
+      return '<path class="'+cls+'" d="M'+x.toFixed(1)+' '+(T+ph)+'V'+(y0+r).toFixed(1)+'q0 -'+r+' '+r+' -'+r+'h'+(bw-2*r).toFixed(1)+'q'+r+' 0 '+r+' '+r+'V'+(T+ph)+'Z"><title>'+label+', '+fyLabel(fy)+': '+big(v,cur).replace(/&ndash;/,'-')+'</title></path>'};
+    var every=n>8?(sm?3:2):(sm&&n>5?2:1);
+    Y.forEach(function(yr,i){var cx=L+i*slot+slot/2;s+=bar(cx-bw-1,yr[ka],'c-own',na,yr.fy)+bar(cx+1,yr[kb],'c-owe',nb,yr.fy);
+      if((n-1-i)%every===0)s+='<text class="bs-ax" text-anchor="middle" x="'+cx.toFixed(1)+'" y="'+(H-7)+'">'+yr.fy.slice(0,4)+'</text>'});
+    var last=Y[n-1];
+    return '<div class="scard bs-year"><h3>'+title+'</h3><div class="legend"><span><i class="c-own"></i>'+na+'</span><span><i class="c-owe"></i>'+nb+'</span></div><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+title+'. '+na+' '+big(last[ka],cur).replace(/&ndash;/,'-')+' and '+nb.toLowerCase()+' '+big(last[kb],cur).replace(/&ndash;/,'-')+' in '+last.fy.slice(0,4)+'.">'+s+'</svg></div>';
+  }
+
   // ---- price against our own fair value estimate (see the method note; not GuruFocus's GF Value)
   function fvSection(d){
     var f=d.fv,head='<div class="group-head"><h3>Price against fair value</h3><span>Our own estimate, from the company\'s filings</span></div>';
@@ -509,7 +758,7 @@
     return '<svg viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="Market value against the fair value estimate by year, with a three-year projection">'+s+'</svg>';
   }
 
-  function grow(label,g){g=g||{};return '<div class="gtab"><span>'+label+'</span>'+['y1','y3','y5','y10'].map(function(k){return '<b>'+signed(g[k],has(g[k])&&Math.abs(g[k])>=100?0:1)+'</b>'}).join('')+'</div>'}
+  function grow(label,g,s){g=g||{};return '<div class="gtab"><span>'+dot(s)+label+'</span>'+['y1','y3','y5','y10'].map(function(k){return '<b>'+signed(g[k],has(g[k])&&Math.abs(g[k])>=100?0:1)+'</b>'}).join('')+'</div>'}
   function filings(d){
     var facts=[['Industry',d.sic],['Listed on',d.exch],['Fiscal year ends',d.fye?MONTHS[+d.fye.split('-')[0]-1]+' '+(+d.fye.split('-')[1]):null],['Filer type',d.cat],['Incorporated in',d.state]].filter(function(x){return x[1]});
     var f=(d.filings||[]).map(function(x){return '<a class="frow" href="'+esc(x.url)+'" target="_blank" rel="noopener"><b>'+esc(x.form)+'</b><span>'+dateLong(x.date)+'</span><em>Open &#8599;</em></a>'}).join('');
