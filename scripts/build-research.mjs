@@ -6,7 +6,14 @@
 //      and keeps the parts that say what the business does and what is driving its numbers;
 //   3. saves both on the report and marks it "ready". The database then tells the writer (n8n) to draft it.
 //
+// It also works out the rating and the twelve-month price target the report is written around (ratingView below).
+// Both come from fixed rules applied to the figures, so the writer explains a view; it does not invent one.
+//
 // Nothing is written by AI here. This step only gathers facts.
+
+import { createRequire } from 'node:module';
+// the scorecard formulas live in ranks.js, the same file the stock page uses
+let Ranks = null; try { Ranks = createRequire(import.meta.url)('../ranks.js'); } catch (e) { Ranks = null; }
 
 const DAY = 86400000;
 const T = (s) => Date.parse(s + 'T00:00:00Z');
@@ -116,9 +123,43 @@ export function latestQuarter(facts, series, TAGS) {
 }
 
 // A compact set of figures for the writer. Every number the writer may use is in here or in the filing excerpts.
-export function digest(d, peers) {
+// The rating and price target for a report. Fixed rules, the same for every stock:
+//   price target  the price closes half of the gap to our fair value estimate within twelve months, and the figures
+//                 grow at the rate the fair value estimate already assumes: (price + fair value) / 2 x (1 + growth)
+//   Overweight    at least 15% upside to the target and an overall scorecard of 50 or more
+//   Underweight   the target is 10% or more below the price, or the overall scorecard is under 35
+//   Neutral       anything else
+// A stock with no fair value estimate (too little history, or figures not in US dollars) gets no rating and no target.
+export function ratingView(d, today = new Date()) {
+  const f = d.fv, price = d.price;
+  if (!f || !(f.perShare > 0) || !(price > 0)) return null;
+  const r = (v, n = 2) => Math.round(v * 10 ** n) / 10 ** n, k = 1 + (f.g || 0) / 100, fair = f.perShare;
+  const raw = (price + fair) / 2 * k, target = raw >= 20 ? Math.round(raw) : Math.round(raw * 2) / 2, upside = r((target / price - 1) * 100, 1);
+  let card = null; try { card = Ranks && Ranks.scorecard ? Ranks.scorecard(d) : null; } catch (e) { card = null; }
+  const overall = card && card.overall ? card.overall.score : null;
+  const rating = upside >= 15 && (overall === null || overall >= 50) ? 'Overweight' : upside <= -10 || (overall !== null && overall < 35) ? 'Underweight' : 'Neutral';
+  const t = new Date(today), names = { rev: 'timesSales', ni: 'timesEarnings', fcf: 'timesFreeCashFlow' }, mult = {};
+  for (const key of Object.keys(f.mult || {})) mult[names[key] || key] = f.mult[key];
+  // the prices at which the upside would cross the two lines, everything else unchanged
+  const cross = (u) => { const den = 2 * (1 + u / 100) - k; return den > 0 ? r(fair * k / den) : null; };
+  const ranks = {}; if (card) for (const x of card.ranks) if (x.rank !== null) ranks[x.name] = x.rank;
+  return {
+    rating, priceTarget: target, targetDate: MONTHS[t.getUTCMonth()] + ' ' + (t.getUTCFullYear() + 1), price, priceDate: d.priceDate || null, upsidePct: upside,
+    howTheTargetIsSet: {
+      fairValuePerShareToday: fair, multiplesTheMarketHasUsuallyPaid: mult, yearsOfHistoryBehindThem: f.years, growthAssumedPctPerYear: f.g || 0,
+      fairValuePerShareInTwelveMonths: r(fair * k), priceInTwelveMonthsIfTodaysMultiplesHold: r(price * k),
+      assumption: 'Within twelve months the price closes half of the gap to the fair value estimate, while sales, earnings and cash flow grow at the assumed rate. The target is the midpoint of the two twelve-month figures, rounded.'
+    },
+    scorecard: card ? { overallOutOf100: overall, ranksOutOf10: ranks } : null,
+    ratingRule: 'Overweight: at least 15% upside to the price target and an overall scorecard of 50 or more out of 100. Underweight: the price target is 10% or more below the price, or the overall scorecard is under 35. Neutral: anything else.',
+    ratingWouldChange: { overweightNeedsPriceBelow: cross(15), underweightIfPriceAbove: cross(-10) }
+  };
+}
+
+export function digest(d, peers, today) {
   const p = d.pos || {};
   return {
+    view: ratingView(d, today),
     ticker: d.t, company: p.n || d.name, legalName: d.name, industry: d.sic || null, exchange: d.exch || null,
     price: d.price, priceDate: d.priceDate, figuresBasis: d.basis, figuresThrough: d.periodEnd,
     position: { opened: p.d || null, openPrice: p.open || null, lastPrice: p.last || null, weightPctOfBook: p.w == null ? null : p.w, group: p.group || null, notes: p.notes || '' },
