@@ -266,9 +266,11 @@
           <div class="pf-prices" id="pfPrices"></div>
           <div class="post-actions" style="margin-top:14px">
             <div class="fld" style="margin:0"><label for="pfAsOf">Prices as of</label><input class="inp" id="pfAsOf" type="date" style="max-width:190px"></div>
+            <button class="btn btn-s" type="button" id="pfFillPrices">Fill closing prices for this date</button>
             <button class="btn btn-p" type="button" id="pfSavePrices">Save prices</button>
             <span class="post-hint">Recent price and Return update for members straight away.</span>
           </div>
+          <p class="post-hint" id="pfFillHint" style="margin:10px 0 0">Prices also refresh on their own about every half hour while the market is open, so a price saved here lasts until the next refresh.</p>
         </div>
         <div class="post-form">
           <h3>Book figures</h3>
@@ -284,8 +286,10 @@
         <div id="pfList"></div>
         <div class="post-form" id="pfAdd"><h3>Add a position</h3>
           <p class="post-hint" style="margin:0 0 12px">The weight is a share of the whole book, stocks plus cash together. A new position is paid for out of cash, so cash goes down by the same amount.</p><div id="pfAddForm"></div>
+          <p style="margin:10px 0 0"><button class="btn btn-s" type="button" id="pfAddLookup">Look up prices</button> <span class="post-hint" id="pfAddPxHint">Type the ticker and pick the open date, and the closing prices are filled in from Marketstack.</span></p>
           <p style="margin:10px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddFromCash" checked> Take this weight out of cash</label> <span class="post-hint" id="pfAddHint"></span></p>
           <p style="margin:6px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddResearch" checked> Start a research draft for this stock</label> <span class="post-hint">It appears under Research when it is written.</span></p>
+          <p style="margin:6px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddAnnounce" checked> Announce on Discord</label> <span class="post-hint">The post says only &ldquo;Position bought&rdquo;. The stock is never named.</span></p>
           <div class="post-actions"><button class="btn btn-p" type="button" id="pfAddGo">Add position</button><span class="post-hint">Its summary page fills in after the next morning update.</span></div></div>
       </div>
       <div id="researchTab" hidden>
@@ -499,7 +503,7 @@
     var h=$('annHint'); h.textContent='';
     if(!channels.length){ h.textContent='No Discord channel is connected yet, so nothing will be announced. Run discord-webhooks.sql in Supabase to connect them.'; return; }
     h.appendChild(document.createTextNode('Connected: '));
-    Object.keys(CHANNEL).forEach(function(k){ h.appendChild(el('span','chan '+(channels.indexOf(k)>-1?'on':'off'),CHANNEL[k]+(channels.indexOf(k)>-1?'':' (not connected)'))); });
+    Object.keys(CHANNEL).forEach(function(k){ h.appendChild(el('span','chan '+(channels.indexOf(k)>-1?'on':'off'),CHANNEL[k]+(channels.indexOf(k)>-1?'':' (not connected)'))); });    h.appendChild(el('span','ann-warn',' The headline is shown in the Discord post, and anyone in the server can read it, so leave the stock out of the headline if it should stay with members.'));
   }
   function drawUpdates(){
     var box=$('updList'); box.textContent='';
@@ -593,7 +597,7 @@
         color:inputs.color.value,report_id:inputs.report_id.value.trim().toLowerCase()||null,sort:Math.round(num(inputs.sort.value)||0),notes:inputs.notes.value.trim()};
       if(!/^[A-Z][A-Z.\-]{0,7}$/.test(r.ticker)) return {bad:'The ticker should be 1 to 8 capital letters.'};
       if(!r.name) return {bad:'Give the position a name.'};
-      if(!r.group_name) return {bad:'Give it a group, such as New buys.'};
+      if(!r.group_name) return {bad:'Give it a group, such as Core holdings.'};
       if(!/^\d{4}-\d{2}-\d{2}$/.test(r.opened_on)) return {bad:'Pick the open date.'};
       if(!(r.open_price>0)||!(r.last_price>0)) return {bad:'Both prices have to be above zero.'};
       if(r.weight===null||r.weight<0||r.weight>100) return {bad:'The weight has to be between 0 and 100.'};
@@ -608,12 +612,56 @@
   function moveCash(delta){ var next=r2(cashNow()+delta); if(next<0) next=0;
     return HS.client.from('portfolio_settings').update({cash_pct:next}).eq('id',true).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'not saved'}; return next; }); }
   // after a position change: move the cash, then report. If the cash step fails the position is already saved, so say what to set by hand.
-  function settle(delta,useCash,text){
-    if(!useCash||!delta) return pfDone(text+(delta?' Cash was left as it is, so check that the weights and cash still come to 100%.':''));
+  function settle(delta,useCash,text,tail){
+    tail=tail||'';
+    if(!useCash||!delta) return pfDone(text+(delta?' Cash was left as it is, so check that the weights and cash still come to 100%.':'')+tail);
     var want=r2(cashNow()+delta);
-    return moveCash(delta).then(function(next){ return pfDone(text+' Cash is now '+pct(next)+' of the book.'); },
-      function(){ return pfDone(text+' The cash figure could not be updated, so set cash to '+pct(want)+' under Book figures.'); });
+    return moveCash(delta).then(function(next){ return pfDone(text+' Cash is now '+pct(next)+' of the book.'+tail); },
+      function(){ return pfDone(text+' The cash figure could not be updated, so set cash to '+pct(want)+' under Book figures.'+tail); });
   }
+  // Closing prices from Marketstack. The page asks the database, the database asks Marketstack; the key stays in the database.
+  // Answers with {prices:[{t,d,c,name}],missing:[...]} or fails with a message that can be shown as it is.
+  function pxLookup(tickers,date){
+    return HS.client.rpc('price_lookup',{p_tickers:tickers,p_date:date}).then(function(res){ if(res.error) throw res.error; var id=res.data, tries=0;
+      return new Promise(function(done,fail){ (function poll(){ HS.client.rpc('price_lookup_result',{p_id:id}).then(function(r){ if(r.error){ fail(r.error); return; } var d=r.data||{};
+        if(d.status==='done'){ done(d); return; } if(d.status==='failed'){ fail({message:d.message||'Marketstack did not answer.'}); return; }
+        if(++tries>=40){ fail({message:'Marketstack took too long to answer. Try again.'}); return; } setTimeout(poll,500); },fail); })(); }); });
+  }
+  function pxWhy(err){ var m=(err&&err.message)||'', c=(err&&err.code)||'';
+    if(/price_lookup|schema cache/i.test(m)||c==='PGRST202') return 'Price lookup is not switched on yet. Run supabase-step7-price-lookup.sql in Supabase, then marketstack-key.sql.';
+    return m||'The price could not be looked up.'; }
+  function pxMoney(n){ return '$'+(+n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4}); }
+  // put a looked-up value into a field, but never over something typed by hand (unless asked to)
+  function pxFill(input,value,force){ var v=String(value); var blank=input.value===''||(input.type==='number'&&!(parseFloat(input.value)>0)); if(!force&&!blank&&input.getAttribute('data-auto')!==input.value) return false; input.value=v; input.setAttribute('data-auto',v); input.dispatchEvent(new Event('input',{bubbles:true})); return true; }
+  var addPx={seq:0};
+  function addLookup(force){
+    if(!readAdd) return; var I=readAdd.inputs, t=I.ticker.value.trim().toUpperCase(), d=I.opened_on.value, hint=$('pfAddPxHint');
+    if(!/^[A-Z][A-Z.\-]{0,7}$/.test(t)||!/^\d{4}-\d{2}-\d{2}$/.test(d)){ if(force) hint.textContent='Type the ticker and pick the open date first.'; return; }
+    var my=++addPx.seq, today=HS.today(), same=d>=today; hint.textContent='Looking up '+t+'\u2026';
+    Promise.all([pxLookup([t],same?today:d), same?null:pxLookup([t],today)]).then(function(res){
+      if(my!==addPx.seq) return; var a=(res[0].prices||[])[0], b=same?a:((res[1].prices||[])[0]);
+      if(!a&&!b){ hint.textContent='Marketstack has no prices for '+t+'. Check the ticker, or type the prices in.'; return; }
+      var said=[];
+      if(a){ pxFill(I.open_price,a.c,force); said.push('closed at '+pxMoney(a.c)+' on '+HS.fmtDate(a.d)+' (open price)'); } else said.push('has no close on or before '+HS.fmtDate(d));
+      if(b){ pxFill(I.last_price,b.c,force); said.push('last closed at '+pxMoney(b.c)+' on '+HS.fmtDate(b.d)+' (recent price)'); }
+      var nm=(a&&a.name)||(b&&b.name)||''; if(nm) pxFill(I.name,nm,false);
+      hint.textContent=t+' '+said.join(', and ')+'. These are closing prices from Marketstack; change the open price if you bought at a different one.';
+    }).catch(function(err){ if(my!==addPx.seq) return; hint.textContent=pxWhy(err); });
+  }
+  // A Discord note for a trade. Only the kind of change is sent (buy, sell, add, trim); the stock, price and weight never leave this page.
+  // It always answers with a sentence for the status line and never stops the save.
+  var TRADE_SAID={buy:'Position bought',sell:'Position sold',add:'Position increased',trim:'Position reduced'};
+  function announceTrade(kind,on){
+    if(!on||!TRADE_SAID[kind]) return Promise.resolve('');
+    return HS.client.rpc('announce_trade',{p_kind:kind}).then(function(res){
+      if(res.error){ return /announce_trade|schema cache|PGRST202/i.test((res.error.message||'')+' '+(res.error.code||''))?' Discord: nothing was posted. Run supabase-step6-announce.sql in Supabase to switch this on.':' Discord: the note could not be sent.'; }
+      var a=String(res.data||'');
+      if(a.indexOf('sent:')===0) return ' Discord: \u201c'+TRADE_SAID[kind]+'\u201d was posted.';
+      if(a.indexOf('no_channel:')===0) return ' Discord: nothing was posted, because the '+a.slice(11).replace(/_/g,' ')+' channel is not connected.';
+      return ' Discord: the note could not be sent.';
+    },function(){ return ' Discord: the note could not be sent.'; });
+  }
+  function announceBox(){ var l=cashBox('Announce on Discord (never names the stock)'); l.className='pf-annopt'; l.style.marginLeft='14px'; return l; }
   function cashBox(text){ var l=el('label','pf-cashopt'), c=el('input'); c.type='checkbox'; c.checked=true; l.style.cssText='display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer'; l.appendChild(c); l.appendChild(document.createTextNode(text)); l.box=c; return l; }
   function pfDone(text){ if(window.HSData) window.HSData.clear(); return loadPortfolio().then(function(){ show($('pfMsg'),'ok',text); $('pfMsg').scrollIntoView({block:'nearest'}); }); }
   function pfFail(err){ show($('pfMsg'),'err',/positions_one_open_per_ticker|duplicate key/.test((err&&err.message)||'')?'That stock is already an open position.':HS.explain(err)); $('pfMsg').scrollIntoView({block:'nearest'}); }
@@ -632,23 +680,28 @@
       var formBox=el('div'); details.appendChild(formBox); var read=pfForm(formBox,r,true);
       var actions=el('div','mem-actions');
       function btn(text,cls,fn){ var b=el('button','btn '+cls,text); b.type='button'; b.addEventListener('click',fn); actions.appendChild(b); return b; }
-      var useCash=cashBox('Move weight changes to or from cash');
+      var useCash=cashBox('Move weight changes to or from cash'), tell=announceBox();
       btn('Save changes','btn-p',function(){ var x=read(); if(x.bad){ pfFail({message:x.bad}); return; } delete x.row.ticker;
         var diff=r2(x.row.weight-(+r.weight)), viaCash=useCash.box.checked;
         if(viaCash&&diff>cashNow()+0.005){ pfFail({message:'Cash is '+pct(cashNow())+' of the book, so it cannot cover raising '+r.ticker+' by '+pct(diff)+'. Lower the weight, trim another position first, or untick the cash box.'}); return; }
-        HS.client.from('positions').update(x.row).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return settle(-diff,viaCash,'Saved '+r.ticker+'.'); }).catch(pfFail); });
+        HS.client.from('positions').update(x.row).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; return announceTrade(diff>0?'add':'trim',tell.box.checked&&diff!==0).then(function(note){ return settle(-diff,viaCash,'Saved '+r.ticker+'.',note); }); }).catch(pfFail); });
       var closeBox=el('span','pf-close'); closeBox.hidden=true;
       var cd=el('input','inp'); cd.type='date'; cd.value=HS.today(); cd.setAttribute('aria-label','Close date');
-      var cp=el('input','inp'); cp.type='number'; cp.step='0.0001'; cp.min='0'; cp.placeholder='Close price'; cp.value=String(+r.last_price); cp.setAttribute('aria-label','Close price');
+      var cp=el('input','inp'); cp.type='number'; cp.step='0.0001'; cp.min='0'; cp.placeholder='Close price'; cp.value=String(+r.last_price); cp.setAttribute('aria-label','Close price'); cp.setAttribute('data-auto',cp.value);
+      var cnote=el('span','post-hint pf-closenote',''), cseq=0;
+      function closeLookup(){ if(!/^\d{4}-\d{2}-\d{2}$/.test(cd.value)) return; var my=++cseq; cnote.textContent='Looking up the close\u2026';
+        pxLookup([r.ticker],cd.value).then(function(d){ if(my!==cseq) return; var x=(d.prices||[])[0]; if(!x){ cnote.textContent='Marketstack has no close for '+r.ticker+' on or before that date.'; return; }
+          var put=pxFill(cp,x.c,false); cnote.textContent=r.ticker+' closed at '+pxMoney(x.c)+' on '+HS.fmtDate(x.d)+(put?'.':'. Your typed price was kept.'); }).catch(function(err){ if(my!==cseq) return; cnote.textContent=pxWhy(err); }); }
+      cd.addEventListener('change',closeLookup);
       var cgo=el('button','btn btn-d','Confirm close'); cgo.type='button';
       cgo.addEventListener('click',function(){ var price=num(cp.value); if(!/^\d{4}-\d{2}-\d{2}$/.test(cd.value)||!(price>0)){ pfFail({message:'Closing needs a date and a price above zero.'}); return; }
         HS.client.from('positions').update({status:'closed',closed_on:cd.value,close_price:price,weight:0}).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'};
-          return settle(+r.weight,useCash.box.checked,'Closed '+r.ticker+'. It now shows under closed positions.'+(useCash.box.checked&&+r.weight?' Its '+pct(+r.weight)+' went back to cash.':'')); }).catch(pfFail); });
-      closeBox.appendChild(cd); closeBox.appendChild(cp); closeBox.appendChild(cgo);
-      btn('Close position\u2026','btn-s',function(){ closeBox.hidden=!closeBox.hidden; });
+          return announceTrade('sell',tell.box.checked).then(function(note){ return settle(+r.weight,useCash.box.checked,'Closed '+r.ticker+'. It now shows under closed positions.'+(useCash.box.checked&&+r.weight?' Its '+pct(+r.weight)+' went back to cash.':''),note); }); }).catch(pfFail); });
+      closeBox.appendChild(cd); closeBox.appendChild(cp); closeBox.appendChild(cgo); closeBox.appendChild(cnote);
+      btn('Close position\u2026','btn-s',function(){ closeBox.hidden=!closeBox.hidden; if(!closeBox.hidden&&!cnote.textContent) closeLookup(); });
       var del=btn('Delete','btn-d',function(){ if(del.getAttribute('data-armed')!=='1'){ del.setAttribute('data-armed','1'); del.textContent='Click again to delete for good'; setTimeout(function(){ del.removeAttribute('data-armed'); del.textContent='Delete'; },4000); return; }
         HS.client.from('positions').delete().eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; return settle(+r.weight,useCash.box.checked,'Deleted '+r.ticker+'. Use this only for a mistake; a real exit should be closed instead.'+(useCash.box.checked&&+r.weight?' Its '+pct(+r.weight)+' went back to cash.':'')); }).catch(pfFail); });
-      actions.appendChild(closeBox); actions.appendChild(useCash); details.appendChild(actions); card.appendChild(details); list.appendChild(card);
+      actions.appendChild(closeBox); actions.appendChild(useCash); actions.appendChild(tell); details.appendChild(actions); card.appendChild(details); list.appendChild(card);
     });
     if(!pf.open.length) list.appendChild(el('p','empty','There are no open positions.'));
   }
@@ -664,10 +717,23 @@
       if(res[0].error) throw res[0].error; if(res[1].error) throw res[1].error;
       pf.open=res[0].data||[]; pf.settings=(res[1].data||[])[0]||null; drawPortfolio();
       var last=pf.open[pf.open.length-1];
-      readAdd=pfForm($('pfAddForm'),{ticker:'',name:'',group_name:last?last.group_name:'New buys',group_note:'',opened_on:HS.today(),open_price:'',last_price:'',weight:'',color:'#4b7bec',report_id:'',sort:last?(+last.sort+10):10,notes:''},false);
+      readAdd=pfForm($('pfAddForm'),{ticker:'',name:'',group_name:'Core holdings',group_note:'',opened_on:HS.today(),open_price:'',last_price:'',weight:'',color:'#4b7bec',report_id:'',sort:last?(+last.sort+10):10,notes:''},false);
       readAdd.inputs.weight.addEventListener('input',addHint); addHint();
+      readAdd.inputs.ticker.addEventListener('change',function(){ addLookup(false); }); readAdd.inputs.opened_on.addEventListener('change',function(){ addLookup(false); });
     }).catch(function(err){ show($('pfMsg'),'err','The portfolio could not be loaded. '+HS.explain(err)); });
   }
+  $('pfAddLookup').addEventListener('click',function(){ addLookup(true); });
+  $('pfFillPrices').addEventListener('click',function(){
+    var asOf=$('pfAsOf').value, hint=$('pfFillHint'), btn=$('pfFillPrices'); if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf)){ hint.textContent='Pick the date first.'; return; }
+    if(!pf.open.length){ hint.textContent='There are no open positions.'; return; }
+    var byId={}; pf.open.forEach(function(r){ byId[r.id]=r.ticker; }); btn.disabled=true; hint.textContent='Looking up '+pf.open.length+' prices\u2026';
+    pxLookup(pf.open.map(function(r){ return r.ticker; }),asOf).then(function(d){
+      var price={}, days={}; (d.prices||[]).forEach(function(x){ price[x.t]=x; days[x.d]=1; }); var n=0;
+      Array.prototype.forEach.call($('pfPrices').querySelectorAll('input'),function(i){ var x=price[byId[i.getAttribute('data-id')]]; if(x){ i.value=String(x.c); n++; } });
+      var dl=Object.keys(days).sort(), when=dl.length===1?'the close on '+HS.fmtDate(dl[0]):'the last close on or before '+HS.fmtDate(asOf);
+      hint.textContent='Filled '+n+' of '+pf.open.length+' prices with '+when+'.'+((d.missing||[]).length?' No price for '+d.missing.join(', ')+'.':'')+' Nothing is saved until you click Save prices. The half-hourly refresh will replace them with newer prices.';
+    }).catch(function(err){ hint.textContent=pxWhy(err); }).then(function(){ btn.disabled=false; });
+  });
   $('pfSavePrices').addEventListener('click',function(){
     var inputs=Array.prototype.slice.call($('pfPrices').querySelectorAll('input')), changed=[], bad=false;
     inputs.forEach(function(i){ var v=num(i.value); if(!(v>0)) bad=true; else if(String(v)!==i.getAttribute('data-was')) changed.push({id:+i.getAttribute('data-id'),price:v}); });
@@ -696,9 +762,11 @@
     var w=x.row.weight, viaCash=$('pfAddFromCash').checked;
     if(viaCash&&w>cashNow()+0.005){ pfFail({message:'Cash is '+pct(cashNow())+' of the book, so it cannot cover a '+pct(w)+' position. Lower the weight, trim or close another position first, or untick the cash box.'}); return; }
     HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; var said='Added '+x.row.ticker+' at '+pct(w)+' of the book.';
-      if(!$('pfAddResearch').checked) return settle(-w,viaCash,said);
-      return startReport(x.row.ticker).then(function(){ return said+' A research draft has been requested.'; },function(e){ return said+' The research draft could not be started ('+(/already being prepared/.test((e&&e.message)||'')?'one is already being prepared':'the research tables may not be set up yet')+').'; })
-        .then(function(text){ return settle(-w,viaCash,text); }); }).catch(pfFail);
+      var tellIt=$('pfAddAnnounce').checked;
+      var first=!$('pfAddResearch').checked?Promise.resolve(said):startReport(x.row.ticker).then(function(){ return said+' A research draft has been requested.'; },function(e){ return said+' The research draft could not be started ('+(/already being prepared/.test((e&&e.message)||'')?'one is already being prepared':'the research tables may not be set up yet')+').'; });
+      return first.then(function(text){
+        if(tellIt&&!(w>0)) return settle(-w,viaCash,text,' Discord: nothing was posted, because the weight is 0%.');
+        return announceTrade('buy',tellIt).then(function(note){ return settle(-w,viaCash,text,note); }); }); }).catch(pfFail);
   });
 
   // ---------------- research ----------------
