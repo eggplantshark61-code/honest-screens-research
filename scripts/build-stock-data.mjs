@@ -63,6 +63,9 @@ const TAGS = {
   debtCur: ['LongTermDebtCurrent', 'DebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent', 'CurrentPortionOfNoncurrentBorrowings', 'ShorttermBorrowings'],
   debtSt: ['ShortTermBorrowings', 'CommercialPaper'],
   float: ['EntityPublicFloat'],
+  rd: ['ResearchAndDevelopmentExpense', 'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost', 'ResearchAndDevelopmentExpenseSoftwareExcludingAcquiredInProcessCost'],
+  goodwill: ['Goodwill'],
+  intang: ['IntangibleAssetsNetExcludingGoodwill', 'FiniteLivedIntangibleAssetsNet', 'IntangibleAssetsOtherThanGoodwill'],
 };
 
 // All facts for a list of tag names. The tag the company is using now comes first; older tags only fill gaps
@@ -187,7 +190,7 @@ export function buildStock(meta, facts, subs) {
   const gpAt = (e) => { const g = near(ann.gp, e); if (g != null) return g; const r = near(ann.rev, e), c = near(ann.cogs, e); return r != null && c != null ? r - c : null; };
 
   // ---- trailing twelve months
-  const tt = {}; for (const k of ['rev', 'cogs', 'gp', 'oi', 'ni', 'eps', 'cfo', 'capex', 'da', 'intExp', 'tax', 'pretax', 'sga', 'dps', 'divPaid', 'buyback']) tt[k] = ttm(S[k]);
+  const tt = {}; for (const k of ['rev', 'cogs', 'gp', 'oi', 'ni', 'eps', 'cfo', 'capex', 'da', 'intExp', 'tax', 'pretax', 'sga', 'rd', 'dps', 'divPaid', 'buyback']) tt[k] = ttm(S[k]);
   for (const k of Object.keys(tt)) if (tt[k] && T(tt.rev.end) - T(tt[k].end) > 300 * DAY) tt[k] = null;
   const v = (k) => (tt[k] ? tt[k].val : null);
   out.basis = tt.rev.basis; out.periodEnd = tt.rev.end; out.fyEnd = E0;
@@ -280,6 +283,31 @@ export function buildStock(meta, facts, subs) {
 
   out.income = { rev: r2(rev, 0), cogs: r2(cogs, 0), gp: r2(gp, 0), oi: r2(oi, 0), ni: r2(ni, 0), fcf: r2(fcf, 0), cfo: r2(cfo, 0), ebitda: r2(ebitda, 0) };
   out.bal = { assets: r2(b0.assets, 0), liab: r2(b0.liab, 0), equity: r2(b0.equity, 0), cash: r2(cashAll, 0), debt: r2(debt, 0) };
+  // ---- where the revenue goes (twelve months) and what the balance sheet is made of, for the charts on the page.
+  // Each "other" line is what is left after the named lines, so every column adds up to its reported total.
+  { const pos = (x) => (x != null && x > 0 ? x : null);
+    out.flow = { rev: r2(rev, 0), cogs: r2(cogs, 0), gp: r2(gp, 0), rd: r2(pos(v('rd')), 0), sga: r2(pos(v('sga')), 0), oi: r2(oi, 0), int: r2(intExp, 0), tax: r2(v('tax'), 0), pretax: r2(v('pretax'), 0), ni: r2(ni, 0) };
+    // named parts that fit inside a total, plus the remainder; a part that would push the sum past the total is dropped
+    const fit = (total, parts) => { const o = {}; let left = total; for (const [k, x] of parts) { if (x != null && x > 0 && x <= left * 1.001) { o[k] = r2(Math.min(x, left), 0); left -= Math.min(x, left); } } return [o, r2(Math.max(left, 0), 0)]; };
+    const gw = at('goodwill'), ig = at('intang');
+    if (b0.assets > 0 && b0.liab != null) {
+      const sh = { date: B, assets: r2(b0.assets, 0), liab: r2(b0.liab, 0), equity: r2(b0.assets - b0.liab, 0), split: b0.curAssets != null && b0.curLiab != null };
+      const stDebt = debt != null && b0.ltDebt != null ? Math.max(debt - b0.ltDebt, 0) : null, ltDebt = debt != null ? (b0.ltDebt != null ? Math.min(b0.ltDebt, debt) : debt) : null;
+      if (sh.split) {
+        const [ca, caO] = fit(b0.curAssets, [['cash', cashAll], ['recv', b0.recv], ['inv', b0.inv]]);
+        const [na, naO] = fit(b0.assets - b0.curAssets, [['ppe', b0.ppe], ['goodwill', gw], ['intang', ig]]);
+        const [cl, clO] = fit(b0.curLiab, [['ap', b0.ap], ['stDebt', stDebt]]);
+        const [nl, nlO] = fit(Math.max(b0.liab - b0.curLiab, 0), [['ltDebt', ltDebt]]);
+        sh.own = { ...ca, curOther: caO, ...na, ncOther: naO }; sh.owe = { ...cl, curOther: clO, ...nl, ncOther: nlO };
+      } else {
+        const [a1, aO] = fit(b0.assets, [['cash', cashAll], ['recv', b0.recv], ['inv', b0.inv], ['ppe', b0.ppe], ['goodwill', gw], ['intang', ig]]);
+        const [l1, lO] = fit(Math.max(b0.liab, 0), [['ap', b0.ap], ['ltDebt', debt]]);
+        sh.own = { ...a1, ncOther: aO }; sh.owe = { ...l1, ncOther: lO };
+      }
+      out.sheet = sh;
+    }
+    out.byYear = ends.slice(-10).map((e) => { const y = bal(e); return { fy: e, assets: r2(y.assets, 0), liab: r2(y.liab, 0), cash: r2(y.cashAll, 0), debt: r2(y.debt, 0) }; }).filter((y) => y.assets != null && y.liab != null);
+  }
   out.hist = ends.slice(-10).map((e) => { const r = near(ann.rev, e), n = near(ann.ni, e), o = near(ann.oi, e), gg = gpAt(e); return { fy: e, rev: r2(r, 0), ni: r2(n, 0), fcf: r2(fcfA.has(e) ? fcfA.get(e) : null, 0), gm: r2(pctOf(gg, r), 1), om: r2(pctOf(o, r), 1) }; });
 
   out.fv = fairValue(instants(S.float).map((x) => [x.end, x.val]), out.hist, out.income, out.growth.rev, out.hdr, out.periodEnd, out.cur === 'USD' && S.float.unit === 'USD');
