@@ -173,6 +173,12 @@
   .pt.tr th:nth-child(1){width:5%}.pt.tr th:nth-child(2){width:25%}.pt.tr th:nth-child(3){width:10%}.pt.tr th:nth-child(4){width:10%}
   .pt.tr th:nth-child(5){width:14%}.pt.tr th:nth-child(6){width:18%}.pt.tr th:nth-child(7){width:18%}
   .pt.tr th.num,.pt.tr td.num{text-align:right}
+  .tr-sort{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;display:inline-flex;align-items:flex-end;gap:5px;text-align:inherit}
+  .tr-sort i{font-style:normal;font-size:.7rem;opacity:.45}
+  .tr-sort:hover,.tr-sort.on{color:var(--cyan)}
+  .tr-sort.on i{opacity:1}
+  .tr-pick{display:none;font-size:.86rem;color:var(--muted);margin:0 0 12px 14px;vertical-align:middle}
+  .tr-pick select{font:inherit;font-size:.9rem;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);margin-left:6px;max-width:100%}
   .pt.tr td{vertical-align:middle}
   .pt.tr td.inv small{display:block;color:var(--muted);font-weight:400;font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pt.tr td small.sub{display:block;font-size:.76rem;color:var(--muted);font-weight:400}
@@ -184,7 +190,7 @@
   #trAsOf span{display:block}
   #trAsOf b{margin:0 2px}
   .tr-foot{font-size:.82rem;color:var(--muted);margin-top:14px;max-width:920px;line-height:1.55}
-  @media(max-width:1040px){.tr-how{grid-template-columns:minmax(0,1fr)}.pt.tr td.num{text-align:right}.pt.tr td small.sub{display:inline;margin-left:6px}}
+  @media(max-width:1040px){.tr-pick{display:block;margin-left:0}.tr-how{grid-template-columns:minmax(0,1fr)}.pt.tr td.num{text-align:right}.pt.tr td small.sub{display:inline;margin-left:6px}}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -237,7 +243,7 @@
 
     <div id="topContent" data-nosnippet style="display:none">
       <div class="tr-how">
-        <div><b>Rank</b><span>The overall score on the Honest Screens scorecard, out of 100: financial strength, profitability, growth and value.</span></div>
+        <div><b>Rank</b><span>The overall score on the Honest Screens scorecard, out of 100: financial strength, profitability, growth, value and momentum. It is the same score each stock's own page shows.</span></div>
         <div><b>Graham number</b><span>Benjamin Graham's yardstick for the most a cautious investor should pay. The further the price is below it, the higher the score.</span></div>
         <div><b>Discount to the projected price</b><span>How far the price is below the middle of our fair value range three years out. A bigger discount scores higher.</span></div>
       </div>
@@ -270,6 +276,10 @@
      to a signed-in member whose plan is active (or to the admin). Nothing here is typed in by hand. */
   var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var rows=null,loading=false,page=0,PER=100;
+  // sorting the hundred on show: which column, and which way (1 smallest first, -1 largest first)
+  var SORTS={r:['Position',1,function(x){return x.r}],n:['Name',1,function(x){return tidy(x.n||x.t).toLowerCase()}],p:['Price',-1,function(x){return +x.p}],s:['Score',-1,function(x){return +x.s}],
+    o:['Rank',-1,function(x){return +x.o}],gp:['Price against the Graham number',1,function(x){return +x.gp}],d:['Discount to the projected price',-1,function(x){return +x.d}]};
+  var sortKey='r',sortDir=1;
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function money(v){return '$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
   function cap(v){return v>=1e12?'$'+(v/1e12).toFixed(2)+'T':v>=1e9?'$'+(v/1e9).toFixed(1)+'B':'$'+(v/1e6).toFixed(0)+'M'}
@@ -300,11 +310,15 @@
   document.addEventListener('hs-auth',load);
   function draw(){
     var pages=Math.ceil(rows.length/PER),from=page*PER,part=rows.slice(from,from+PER),h='';
+    part.forEach(function(x,i){if(!isFinite(x.r))x.r=from+i+1});
+    var get=SORTS[sortKey][2];part.sort(function(a,b){var va=get(a),vb=get(b);return (va<vb?-1:va>vb?1:0)*sortDir||a.r-b.r});
+    var th=function(key,label,cls){var on=key===sortKey;return '<th'+(cls?' class="'+cls+'"':'')+' aria-sort="'+(on?(sortDir>0?'ascending':'descending'):'none')+'"><button type="button" class="tr-sort'+(on?' on':'')+'" data-sort="'+key+'">'+label+'<i aria-hidden="true">'+(on?(sortDir>0?'&#9650;':'&#9660;'):'&#8597;')+'</i></button></th>'};
     if(pages>1){h+='<div class="tr-tabs" role="group" aria-label="Which hundred to show">';for(var i=0;i<pages;i++)h+='<button type="button" data-page="'+i+'"'+(i===page?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+(i*PER+1)+' to '+Math.min(rows.length,(i+1)*PER)+'</button>';h+='</div>'}
-    h+='<div class="tcard"><table class="pt tr"><thead><tr><th class="num">#</th><th>Stock</th><th class="num">Price</th><th class="num">Score</th><th class="num">Rank (of 100)</th><th class="num">Graham number</th><th class="num">Projected price</th></tr></thead><tbody>';
+    h+='<label class="tr-pick">Sort this table by <select id="trSort">'+Object.keys(SORTS).map(function(k){return '<option value="'+k+'"'+(k===sortKey?' selected':'')+'>'+SORTS[k][0]+'</option>'}).join('')+'</select></label>';
+    h+='<div class="tcard"><table class="pt tr"><thead><tr>'+th('r','#','num')+th('n','Stock','')+th('p','Price','num')+th('s','Score','num')+th('o','Rank (of 100)','num')+th('gp','Graham number','num')+th('d','Projected price','num')+'</tr></thead><tbody>';
     part.forEach(function(x,i){
       var light=x.ol==='good'||x.ol==='fair'||x.ol==='weak'?x.ol:(x.o>=70?'good':x.o>=40?'fair':'weak'),gp=Number(x.gp),d=Number(x.d);
-      h+='<tr><td class="num" data-label="#">'+(from+i+1)+'</td>'+
+      h+='<tr><td class="num" data-label="#">'+x.r+'</td>'+
         '<td class="inv" data-label="Stock"><a href="stock.html#'+esc(x.t)+'">'+esc(tidy(x.n)||x.t)+' ('+esc(x.t)+')</a><small>'+esc(x.ind||'')+(x.mc?(x.ind?' &middot; ':'')+cap(x.mc):'')+'</small></td>'+
         '<td class="num" data-label="Price">'+money(x.p)+'</td>'+
         '<td class="num" data-label="Score"><span class="tr-score">'+Number(x.s).toFixed(1)+'</span></td>'+
@@ -312,10 +326,14 @@
         '<td class="num" data-label="Graham number">'+money(x.g)+'<small class="sub '+(gp<=0?'up':'dn')+'">price '+(isFinite(gp)?Math.abs(gp).toFixed(0)+'% '+(gp<=0?'below':'above'):'')+'</small></td>'+
         '<td class="num" data-label="Projected price">'+money(x.m)+'<small class="sub '+(d>=0?'up':'dn')+'">'+(isFinite(d)?Math.abs(d).toFixed(0)+'% '+(d>=0?'discount':'premium'):'')+'</small></td></tr>';
     });
-    h+='</tbody></table></div><p class="tr-foot">The score is the plain average of three parts, each from 0 to 100: the scorecard rank; the Graham score (100 when the price is 60% of the Graham number or less, 0 at four times it); and the discount score (100 when the price is 60% or more below the projected price, 0 at or above it). The projected price is the middle of our fair value range three years out, which is an estimate from each stock\'s own past multiples and not a forecast. Banks, insurers and other financial companies are left out, as are companies that do not report in US dollars, shares under $5, companies worth under $1 billion, and companies with losses or under five years of history. The list is a screen, a place to start reading, and not a recommendation.</p>';
+    h+='</tbody></table></div><p class="tr-foot">The score is the plain average of three parts, each from 0 to 100: the scorecard rank; the Graham score (100 when the price is 60% of the Graham number or less, 0 at four times it); and the discount score (100 when the price is 60% or more below the projected price, 0 at or above it). The projected price is the middle of our fair value range three years out, which is an estimate from each stock\'s own past multiples and not a forecast. Banks, insurers and other financial companies are left out, as are companies that do not report in US dollars, shares under $5, companies worth under $1 billion, and companies with losses or under five years of history. Click a column heading to sort the hundred on show; the # column keeps each stock\'s place in the full list. The list is a screen, a place to start reading, and not a recommendation.</p>';
     document.getElementById('trBody').innerHTML=h;
   }
-  document.getElementById('trBody').addEventListener('click',function(e){var b=e.target.closest?e.target.closest('button[data-page]'):null;if(!b)return;page=+b.getAttribute('data-page');draw();var top=document.getElementById('trBody').getBoundingClientRect().top+window.scrollY-130;if(window.scrollY>top)window.scrollTo(0,top)});
+  document.getElementById('trBody').addEventListener('change',function(e){if(e.target&&e.target.id==='trSort'&&SORTS[e.target.value]){sortKey=e.target.value;sortDir=SORTS[sortKey][1];draw()}});
+  document.getElementById('trBody').addEventListener('click',function(e){
+    var sb=e.target.closest?e.target.closest('button[data-sort]'):null;
+    if(sb){var k=sb.getAttribute('data-sort');if(k===sortKey)sortDir=-sortDir;else{sortKey=k;sortDir=SORTS[k][1]}draw();var again=document.querySelector('#trBody button[data-sort="'+k+'"]');if(again)again.focus();return}
+    var b=e.target.closest?e.target.closest('button[data-page]'):null;if(!b)return;page=+b.getAttribute('data-page');draw();var top=document.getElementById('trBody').getBoundingClientRect().top+window.scrollY-130;if(window.scrollY>top)window.scrollTo(0,top)});
 
   // ---- password gate: same hash and same remembered-unlock key as the home page ----
   var SENSITIVE_HASH='aa05fc69e203da92c20e2bc5843f771b3de8b88294e27fe9247450c421ba3c35';
