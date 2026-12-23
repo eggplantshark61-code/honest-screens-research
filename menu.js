@@ -51,6 +51,7 @@
     { label: 'Home', icon: 'home', key: 'home', sub: [
       { label: 'Overview', href: onHome ? '#top' : 'index.html', id: 'top' },
       // in the order the sections come down the home page
+      { label: 'See it in use', id: 'features' },
       { label: 'About me', id: 'about' },
       { label: 'Trusted by', id: 'trusted-by' },
       { label: 'Method', href: 'method.html', page: 'method.html' },

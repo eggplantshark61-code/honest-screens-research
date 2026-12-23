@@ -91,6 +91,8 @@
   .pt td.inv a:hover{color:#fff;text-decoration-color:var(--cyan)}
   .pt td.inv .tk{color:var(--muted);font-weight:600}
   .pt td.notes{color:var(--muted);font-size:.88rem}
+  .pt td.inv .inv-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .pt td.inv .inv-tags .rep-link{margin-left:0}
   .up{color:var(--green);font-weight:700}
   .dn{color:var(--red);font-weight:700}
   .flat{color:var(--muted);font-weight:700}
@@ -337,7 +339,9 @@
     else if(r.rep) label='<a href="research.html#report-'+r.rep+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
     if(r.first) label+=' <span class="rep-link" title="One of the first buys: alerted in June 2025 and measured over one year, from the first close after the alert">First buy</span>';
     if(r.cc) label+=' <span class="rep-link" title="'+ccNote(r)+'">Covered call</span>';
-    return '<td class="inv" data-label="Investment">'+label+'</td>';
+    // the small labels (Report, First buy, Covered call, option) sit on their own line under the name, starting where the name starts
+    var tags=[];label=label.replace(/ (<(a|span) class="rep-link"[^>]*>[^<]*<\/\2>)/g,function(m,t){tags.push(t);return ''});
+    return '<td class="inv" data-label="Investment">'+label+(tags.length?'<span class="inv-tags">'+tags.join('')+'</span>':'')+'</td>';
   }
 
   function render(){
