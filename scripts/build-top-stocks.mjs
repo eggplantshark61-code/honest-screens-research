@@ -1,6 +1,6 @@
-// Honest Screens: the daily list of top ranked stocks.
+// Honest Screens: the list of top ranked stocks, and the figures behind the Screener page.
 //
-// Run by .github/workflows/top-stocks.yml after each market close. It takes the largest US-listed companies
+// Run by .github/workflows/top-stocks.yml (weekly, after the close). It takes the largest US-listed companies
 // (the SEC's list of companies is in order of size), gets each one's closing price from Marketstack and its
 // filings from the SEC, works out the same figures the stock pages show, and keeps the 200 with the best score.
 //
@@ -16,6 +16,13 @@
 // companies (their balance sheets do not fit the scorecard), companies that do not report in US dollars or
 // whose listed share is not one ordinary share, shares under $5, companies worth less than $1 billion, and
 // companies with no Graham number (losses or negative book value) or no fair value estimate (under five years of history).
+//
+// Two more things come out of the same run, with no further price requests:
+//   the Screener   one compact row of figures for every company worked out (not only the 200 kept), saved for the
+//                  Screener page, where a member filters and sorts them in the browser
+//   ready pages    each of the 200 is asked for through the site's own "stock-lookup" function, so that its stock
+//                  page opens at once instead of being built on the first click (that asks Marketstack for each
+//                  stock's price history: about three requests a stock)
 //
 // The Marketstack key and the database key come from GitHub secrets and are never printed.
 
@@ -50,6 +57,62 @@ export function scoreOne(d, sic) {
   };
 }
 
+// ---- the Screener: one row of figures per company, as an array in the order of SCREEN_COLS (smaller than objects)
+export const SCREEN_COLS = ['t', 'n', 'ind', 'sec', 'ex', 'p', 'mc', 'rev', 'ni',
+  'pe', 'pb', 'ps', 'pfcf', 'evEbitda', 'yld', 'payout',
+  'gm', 'om', 'nm', 'fcfm', 'roe', 'roa', 'roic',
+  'rev1', 'rev3', 'rev5', 'ni1', 'ni3', 'ni5',
+  'de', 'cur', 'ic', 'alt', 'fs',
+  'ov', 'rS', 'rP', 'rG', 'rV', 'rM', 'saf', 'pred', 'pers',
+  'g', 'gp', 'm', 'd', 'm6', 'y1', 's', 'q'];
+// An approximate sector from the SEC's industry code, for one simple filter (the industry description is kept as well).
+export function sectorOf(sic) {
+  const c = +sic || 0, within = (a, b) => c >= a && c <= b;
+  if (!c) return '';
+  if (c === 6798 || within(6500, 6599)) return 'Real estate';
+  if (within(6000, 6799)) return 'Financials';
+  if (within(4900, 4999)) return 'Utilities';
+  if (within(1200, 1399) || within(2900, 2999) || within(4610, 4619) || c === 5171 || c === 5172) return 'Energy';
+  if (within(2830, 2836) || within(3840, 3851) || within(8000, 8099) || c === 5122 || c === 5047 || c === 8731 || c === 6324) return 'Health care';
+  if (within(3570, 3579) || within(3660, 3679) || within(7370, 7379) || within(3810, 3829) || c === 3559 || c === 3690 || c === 5045 || c === 5065) return 'Technology';
+  if (within(4800, 4899) || within(2700, 2799) || within(7800, 7841) || c === 7310 || c === 7311) return 'Communication';
+  if (within(100, 999) || within(2000, 2199) || within(2840, 2844) || within(5400, 5499) || c === 5140 || c === 5141 || c === 5150 || c === 5912) return 'Consumer staples';
+  if (within(1000, 1099) || within(1400, 1499) || within(2400, 2499) || within(2600, 2699) || within(2800, 2899) || within(3200, 3399)) return 'Materials';
+  if (within(2200, 2399) || within(2500, 2599) || within(3000, 3199) || within(3630, 3659) || within(3700, 3716) || c === 3751 || within(3900, 3999) || within(5000, 5999) || within(7000, 7299) || within(7500, 7549) || within(7900, 7999) || within(8200, 8299)) return 'Consumer discretionary';
+  if (within(1500, 1799) || within(3400, 3599) || within(3600, 3629) || within(3720, 3799) || within(4000, 4799) || within(7300, 7399) || within(8700, 8799) || within(8100, 8199) || within(8300, 8999)) return 'Industrials';
+  return 'Other';
+}
+// A figure for the Screener: rounded, or null when there is none.
+const fig = (v, n = 1) => (typeof v === 'number' && isFinite(v) ? r(v, n) : null);
+export function screenRow(d, sic, top) {
+  if (!d || d.noData || !(d.price > 0)) return null;
+  const h = d.hdr || {}, pf = d.profit || {}, g = d.growth || {}, st = d.strength || {}, dv = d.div || {}, liq = d.liq || {}, inc = d.income || {}, ch = (d.px && d.px.change) || {};
+  let card = null, ranks = null; try { card = Ranks.scorecard(d); ranks = Ranks.compute(d); } catch (e) { /* the row keeps the plain figures */ }
+  const rk = {}; for (const x of (card && card.ranks) || []) rk[x.key] = x.light === 'na' ? null : x.rank;
+  const gr = ranks && ranks.graham && ranks.graham.gap !== null ? ranks.graham : null, range = ranks && ranks.range && ranks.range.mid > 0 ? ranks.range : null, usd = (d.cur || 'USD') === 'USD';
+  // figures worth a second look before trusting the per-share numbers:
+  //   s  the share count disagrees with the one implied by profit and earnings per share (often more than one share class)
+  //   g  profit is far above operating profit, so it includes large one-off gains
+  //   p  the projected price is more than six times the share price
+  let q = '';
+  if (h.shares > 0 && h.eps > 0 && inc.ni > 0) { const ratio = h.shares / (inc.ni / h.eps); if (ratio < 0.8 || ratio > 1.25) q += 's'; }
+  if (inc.ni > 0 && typeof inc.oi === 'number' && inc.ni > 1.8 * Math.max(inc.oi, 0)) q += 'g';
+  if (range && range.mid > 6 * d.price) q += 'p';
+  const o = {
+    t: d.t, n: String(d.name || d.t).slice(0, 60), ind: d.sic ? String(d.sic).slice(0, 48) : '', sec: sectorOf(sic), ex: d.exch ? String(d.exch).slice(0, 8) : '',
+    p: fig(d.price, 2), mc: h.mcap > 0 ? Math.round(h.mcap / 1e6) : null, rev: typeof inc.rev === 'number' ? Math.round(inc.rev / 1e6) : null, ni: typeof inc.ni === 'number' ? Math.round(inc.ni / 1e6) : null,
+    pe: fig(h.pe), pb: fig(h.pb), ps: fig(h.ps), pfcf: fig(h.pfcf), evEbitda: fig(h.evEbitda), yld: fig(dv.yield, 2), payout: fig(dv.payout, 0),
+    gm: fig(pf.gm), om: fig(pf.om), nm: fig(pf.nm), fcfm: fig(pf.fcfm), roe: fig(pf.roe), roa: fig(pf.roa), roic: fig(pf.roic),
+    rev1: fig(g.rev && g.rev.y1), rev3: fig(g.rev && g.rev.y3), rev5: fig(g.rev && g.rev.y5), ni1: fig(g.ni && g.ni.y1), ni3: fig(g.ni && g.ni.y3), ni5: fig(g.ni && g.ni.y5),
+    de: fig(st.debtEq, 2), cur: fig(liq.current, 2), ic: fig(st.intCov), alt: fig(st.altman), fs: typeof st.fscore === 'number' ? st.fscore : null,
+    ov: card && card.overall ? card.overall.score : null, rS: rk.strength ?? null, rP: rk.profit ?? null, rG: rk.growth ?? null, rV: rk.value ?? null, rM: rk.momentum ?? null,
+    saf: ranks && ranks.safety ? ranks.safety.rank : null, pred: ranks && ranks.predict ? ranks.predict.score : null, pers: ranks && ranks.persist ? ranks.persist.score : null,
+    g: gr && usd ? fig(gr.value, 2) : null, gp: gr && usd ? fig(gr.gap) : null, m: range ? fig(range.mid, 2) : null, d: range ? fig((1 - d.price / range.mid) * 100) : null,
+    m6: fig(ch.m6), y1: fig(ch.y1), s: top ? top.s : null, q,
+  };
+  return SCREEN_COLS.map((k) => (o[k] === undefined ? null : o[k]));
+}
+
 // The largest companies on the SEC's list, one share class each, with the ticker spelled the way the price source spells it.
 export function universeOf(tickers, size = UNIVERSE) {
   const seen = new Set(), out = [];
@@ -62,7 +125,7 @@ export function universeOf(tickers, size = UNIVERSE) {
   return out;
 }
 
-export async function run({ db, get, key, fetchFn = fetch, log = console.log, now = new Date(), size = UNIVERSE, keep = KEEP, workers = 4, pause = 350 }) {
+export async function run({ db, get, key, fetchFn = fetch, log = console.log, now = new Date(), size = UNIVERSE, keep = KEEP, workers = 4, pause = 350, warm = null, warmPause = 250 }) {
   const list = universeOf(await get('https://www.sec.gov/files/company_tickers.json'), size);
   if (!list.length) throw new Error('The SEC list of companies could not be read.');
   // closing prices, a hundred tickers at a time
@@ -97,7 +160,7 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
   log('Companies considered: ' + list.length + ', with a closing price: ' + priced.length + (priceDate ? ' (' + short(priceDate) + ')' : ''));
   if (priced.length < list.length * 0.25) throw new Error('Too few closing prices came back from Marketstack, so the list was left as it is.');
   // filings and figures, a few companies at a time and well under the SEC's request limit
-  const asOf = priceDate ? short(priceDate) : '', rows = []; let next = 0, failed = 0, built = 0;
+  const asOf = priceDate ? short(priceDate) : '', rows = [], screen = []; let next = 0, failed = 0, built = 0;
   const work = async () => {
     for (;;) {
       const x = priced[next++]; if (!x) return;
@@ -109,6 +172,7 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
         const d = buildStock({ t: x.t, n: x.name, price: price[msSymbol(x.t)], priceDate: asOf }, facts, subs); built++;
         const m6 = change(msSymbol(x.t), 'm6'), y1 = change(msSymbol(x.t), 'y1'); if (m6 !== null || y1 !== null) d.px = { change: { m6, y1 } };   // what the stock page's momentum rank reads
         const row = scoreOne(d, +subs.sic || 0); if (row) rows.push(row);
+        const wide = screenRow(d, +subs.sic || 0, row); if (wide) screen.push(wide);
       } catch (e) { failed++; }
     }
   };
@@ -119,7 +183,25 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
   if (rows.length < Math.min(keep, 20)) throw new Error('Too few companies could be scored, so the list was left as it is.');
   await db.call('POST', 'top_stocks?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, considered: list.length, priced: priced.length, scored: rows.length, rows: top }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
   log('Top ranked stocks saved. First: ' + top.slice(0, 5).map((x) => x.t + ' ' + x.s).join(', '));
-  return { considered: list.length, priced: priced.length, scored: rows.length, kept: top.length };
+  // The Screener's figures: every company worked out above, largest first. Nothing more is asked of Marketstack.
+  let screened = 0;
+  try {
+    const mcAt = SCREEN_COLS.indexOf('mc'); screen.sort((a, b) => (b[mcAt] || 0) - (a[mcAt] || 0) || (a[0] < b[0] ? -1 : 1));
+    await db.call('POST', 'screener?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, cols: SCREEN_COLS, rows: screen }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    screened = screen.length; log('Screener figures saved for ' + screened + ' companies.');
+  } catch (e) { log('The Screener figures were not saved (' + String(e.message || e).slice(0, 120) + '). If the Screener has not been set up yet, run supabase-step17-screener.sql.'); }
+  // Have each of the kept stocks' pages built now, two at a time, so they open at once for members.
+  let ready = 0, already = 0, missed = 0;
+  if (warm) {
+    let at = 0, stop = false;
+    const lane = async () => { for (;;) { const x = top[at++]; if (!x || stop) return;
+      let res = null; try { res = await warm(x.t); } catch (e) { res = null; }
+      if (res && res.ok) { if (res.cached) already++; else ready++; } else { missed++; if (missed >= 8 && ready + already === 0) stop = true; }   // the function is not answering: do not keep asking
+      await new Promise((done) => setTimeout(done, warmPause)); } };
+    await Promise.all([lane(), lane()]);
+    log(stop ? 'The stock pages were not built ahead: the "stock-lookup" function did not accept the request (deploy its latest version).' : 'Stock pages built ahead: ' + ready + ' new, ' + already + ' already up to date' + (missed ? ', ' + missed + ' could not be built' : '') + '.');
+  }
+  return { considered: list.length, priced: priced.length, scored: rows.length, kept: top.length, screened, ready, already, missed };
 }
 
 async function main() {
@@ -140,7 +222,13 @@ async function main() {
     }
     throw new Error('SEC request failed');
   };
-  await run({ db: database(cfg.url, secret), get, key });
+  // the site's own lookup function, asked with the database key (it accepts that key for building a lookup and nothing else)
+  const fnUrl = String(cfg.url).replace(/\/$/, '') + '/functions/v1/stock-lookup';
+  const warm = async (t) => {
+    const res = await fetch(fnUrl, { method: 'POST', headers: { apikey: secret, Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'stock', t, warm: true }), signal: AbortSignal.timeout(90000) });
+    return res.ok ? res.json() : null;
+  };
+  await run({ db: database(cfg.url, secret), get, key, warm });
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => { console.error(String(e.message || e).replace(/access_key=[^&\s]+/g, 'access_key=[hidden]')); process.exit(1); });
