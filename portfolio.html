@@ -284,7 +284,11 @@
     {n:'ExlService Holdings',s:'EXLS',d:'Nov 27, 2026',open:45.76,x:'Nov 30, 2026',close:44.67},
     {n:'Qualys',s:'QLYS',d:'Nov 27, 2026',open:206.33,x:'Nov 30, 2026',close:217.00},
     {n:'',s:'ECHO',d:'Jul 8, 2026',open:96.28,x:'Nov 30, 2026',close:90.91},
-    {n:'SK Telecom',s:'SKM',d:'Jul 8, 2026',open:32.32,x:'Nov 30, 2026',close:27.45}
+    {n:'SK Telecom',s:'SKM',d:'Jul 8, 2026',open:32.32,x:'Nov 30, 2026',close:27.45},
+    // the first buys: the three alerts of June 2025, each measured from the first close after the alert to the close one year later
+    {n:'Advanced Micro Devices',s:'AMD',d:'Jun 27, 2025',open:143.81,x:'Jun 29, 2026',close:539.49,first:1},
+    {n:'ON Semiconductor',s:'ON',d:'Jun 27, 2025',open:52.93,x:'Jun 29, 2026',close:88.57,first:1},
+    {n:'Vera Therapeutics',s:'VERA',d:'Jun 30, 2025',open:23.56,x:'Jun 30, 2026',close:42.91,first:1}
   ];
   // closed Apr to early Jul 2026: result is the return on the last portfolio snapshot (d) before the close
   var SNAP=[
@@ -321,6 +325,7 @@
     else if(open) label='<a href="stock.html#'+r.s+'" title="Open the holding summary">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>'+(r.repUrl?' <a class="rep-link" href="'+r.repUrl+'" title="Open the research report">Report</a>':'');
     else if(r.repUrl) label='<a href="'+r.repUrl+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
     else if(r.rep) label='<a href="research.html#report-'+r.rep+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
+    if(r.first) label+=' <span class="rep-link" title="One of the first buys: alerted in June 2025 and measured over one year, from the first close after the alert">First buy</span>';
     return '<td class="inv" data-label="Investment">'+label+'</td>';
   }
 
