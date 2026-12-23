@@ -73,6 +73,10 @@
   /* fixed column widths so the columns line up from one table to the next */
   .pt.open th:nth-child(1){width:25%}.pt.open th:nth-child(2){width:13%}.pt.open th:nth-child(3){width:11%}.pt.open th:nth-child(4){width:12%}
   .pt.open th:nth-child(5){width:9%}.pt.open th:nth-child(6){width:10%}.pt.open th:nth-child(7){width:20%}
+  /* with the Day change column there are eight columns: each gets its own share, so Notes (the last) is not squeezed to nothing */
+  .pt.open.day th:nth-child(1){width:22%}.pt.open.day th:nth-child(2){width:12%}.pt.open.day th:nth-child(3){width:10%}.pt.open.day th:nth-child(4){width:11%}
+  .pt.open.day th:nth-child(5){width:10%}.pt.open.day th:nth-child(6){width:8%}.pt.open.day th:nth-child(7){width:10%}.pt.open.day th:nth-child(8){width:17%}
+  @media(min-width:1041px){.pt.open.day th,.pt.open.day td{padding-left:12px;padding-right:12px}.pt.open.day th:first-child,.pt.open.day td:first-child{padding-left:18px}.pt.open.day th.num{white-space:normal}}
   .pt.closed th:nth-child(1){width:30%}.pt.closed th:nth-child(2),.pt.closed th:nth-child(4){width:15%}
   .pt.closed th:nth-child(3),.pt.closed th:nth-child(5){width:14%}.pt.closed th:nth-child(6){width:12%}
   .pt th,.pt td{text-align:left;padding:15px 18px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -355,7 +359,7 @@
     function dayCell(r){return r.day&&typeof r.day.pct==='number'?'<span title="'+(r.day.chg>0?'+':(r.day.chg<0?'\u2212':''))+'$'+Math.abs(r.day.chg).toFixed(2)+' a share">'+pct(r.day.pct)+'</span>':'<span class="flat">&ndash;</span>'}
     document.getElementById('groups').innerHTML=GROUPS.map(function(g){
       return '<div class="group"><div class="group-head"><h3>'+g.name+'</h3><span>'+g.note+'</span></div>'+
-        '<div class="tcard"><table class="pt open"><thead><tr><th>Investment</th><th>Open date</th><th class="num">Open price</th><th class="num">Recent price</th>'+(showDay?'<th class="num">Day change</th>':'')+'<th class="num">Weight</th><th class="num">Return</th><th>Notes</th></tr></thead><tbody>'+
+        '<div class="tcard"><table class="pt open'+(showDay?' day':'')+'"><thead><tr><th>Investment</th><th>Open date</th><th class="num">Open price</th><th class="num">Recent price</th>'+(showDay?'<th class="num">Day change</th>':'')+'<th class="num">Weight</th><th class="num">Return</th><th>Notes</th></tr></thead><tbody>'+
         g.rows.map(function(r){
           return '<tr>'+invCell(r,true)+
             '<td class="num" data-label="Open date">'+r.d+'</td>'+
