@@ -50,13 +50,14 @@
   var MENU = [
     { label: 'Home', icon: 'home', key: 'home', sub: [
       { label: 'Overview', href: onHome ? '#top' : 'index.html', id: 'top' },
+      // in the order the sections come down the home page
       { label: 'About me', id: 'about' },
       { label: 'Trusted by', id: 'trusted-by' },
-      { label: 'Community', id: 'community' },
-      { label: 'Contact', id: 'contact' },
       { label: 'Method', href: 'method.html', page: 'method.html' },
       { label: 'Learn', id: 'learn' },
-      { label: 'Questions', id: 'faq' }
+      { label: 'Questions', id: 'faq' },
+      { label: 'Community', id: 'community' },
+      { label: 'Contact', id: 'contact' }
     ] },
     { label: 'Portfolio', icon: 'layers', key: 'portfolio', sub: [
       { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' }
