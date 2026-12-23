@@ -329,6 +329,11 @@
     // the saved charts of stocks already looked up, for the Recent page (nothing is fetched from the price service)
     // the daily Markets notes that have been published, newest first
     marketNotes: function (limit) { if (!active()) return Promise.reject(new Error('signin')); return auth().client.from('market_notes').select('id,day,title,body,words,facts,published_at').eq('status', 'published').order('day', { ascending: false }).limit(limit || 30).then(function (res) { if (res.error) throw res.error; return res.data || []; }); },
+    // the events log for the days ahead (Fed decisions, the jobs report, CPI and other scheduled reports), soonest first
+    marketEvents: function (days) { if (!active()) return Promise.reject(new Error('signin'));
+      var ny = function (d) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); } catch (e) { return d.toISOString().slice(0, 10); } };
+      var from = ny(new Date()), to = ny(new Date(Date.now() + (days || 14) * 86400000));
+      return auth().client.from('market_events').select('id,day,time_et,event,covers,source,importance').gte('day', from).lte('day', to).order('day', { ascending: true }).order('importance', { ascending: true }).order('event', { ascending: true }).limit(120).then(function (res) { if (res.error) throw res.error; return res.data || []; }); },
     recentCharts: function (list) { return ask({ action: 'recent', t: (list || []).slice(0, RECENT_MAX) }); },
     getJSON: getJSON,
     search: search,

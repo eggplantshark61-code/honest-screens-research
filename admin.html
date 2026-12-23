@@ -310,6 +310,19 @@
             <small>Write this yourself, in your own words. The writer uses it to decide what to emphasise and never quotes it or repeats a number from it. Do not paste text or figures from research you subscribe to.</small></div>
           <div class="post-actions"><button class="btn btn-p" type="button" id="mkSave">Save settings</button><span class="post-hint" id="mkSaved"></span></div>
         </div>
+        <div class="post-form">
+          <h3>Events log</h3>
+          <p class="post-hint" style="margin:0 0 12px">The calendar the writer looks ahead to, and the "two weeks ahead" list members see on the Markets page. It comes filled in for 2027 from the official schedules. Add your own events here, such as an earnings date or a speech. Times are New York time.</p>
+          <div class="pf-grid" style="margin:0 0 12px">
+            <div class="fld"><label for="evDay">Date</label><input class="inp" id="evDay" type="date"></div>
+            <div class="fld"><label for="evTime">Time (optional)</label><input class="inp" id="evTime" type="text" maxlength="20" placeholder="8:30 AM"></div>
+            <div class="fld pf-wide"><label for="evName">Event</label><input class="inp" id="evName" type="text" maxlength="160" placeholder="Nvidia reports earnings"></div>
+            <div class="fld"><label for="evCovers">What it covers (optional)</label><input class="inp" id="evCovers" type="text" maxlength="200" placeholder="fourth quarter"></div>
+            <div class="fld"><label for="evImp">How much it matters</label><select class="inp" id="evImp"><option value="2">A regular event</option><option value="1">One of the most watched</option><option value="3">Market closed or early close</option></select></div>
+          </div>
+          <div class="post-actions"><button class="btn btn-p" type="button" id="evAdd">Add event</button><span class="post-hint" id="evCount"></span></div>
+          <div id="evList" style="margin-top:14px"></div>
+        </div>
         <div class="group-head"><h3>Notes</h3><span id="mkCount"></span></div>
         <div id="mkList"></div>
       </div>
@@ -886,7 +899,7 @@
       var s=(r[0].data&&r[0].data[0])||{enabled:true,auto_publish:false,outlook:''};
       $('mkEnabled').checked=s.enabled!==false; $('mkAuto').checked=!!s.auto_publish; $('mkOutlook').value=s.outlook||''; $('mkSaved').textContent='';
       mkDraw(r[1].data||[]);
-    }).catch(mkFail);
+    }).catch(mkFail).then(loadEvents);
   }
   function mkDraw(list){
     var box=$('mkList'); box.textContent=''; $('mkCount').textContent=list.length?list.length+' most recent':'';
@@ -912,6 +925,29 @@
   }
   $('mkSave').addEventListener('click',function(){
     HS.client.from('market_settings').update({enabled:$('mkEnabled').checked,auto_publish:$('mkAuto').checked,outlook:$('mkOutlook').value.trim().slice(0,6000)}).eq('id',true).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'market_settings'}; mkMsg('ok','Saved the writer\'s settings.'); $('mkSaved').textContent='Saved.'; }).catch(mkFail);
+  });
+
+  // the events log: the next 45 days, each with a remove button; adding is the small form above the list
+  function loadEvents(){
+    var ny=function(d){ try{ return new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(d); }catch(e){ return d.toISOString().slice(0,10); } };
+    var from=ny(new Date()), to=ny(new Date(Date.now()+45*86400000));
+    return HS.client.from('market_events').select('id,day,time_et,event,covers,importance').gte('day',from).lte('day',to).order('day',{ascending:true}).order('importance',{ascending:true}).order('event',{ascending:true}).limit(200).then(function(res){
+      if(res.error) throw res.error; var box=$('evList'), list=res.data||[]; box.textContent=''; $('evCount').textContent=list.length?list.length+' in the next 45 days':'Nothing in the next 45 days yet.';
+      list.forEach(function(e){ var row=el('div'); row.setAttribute('data-ev',e.id); row.style.cssText='display:grid;grid-template-columns:120px 78px 1fr auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:.9rem';
+        row.appendChild(el('span','',HS.fmtDate(e.day))); row.appendChild(el('span','post-hint',e.time_et||'')); var name=el('span','',e.event+(e.covers?' ('+e.covers+')':'')); if(e.importance===1) name.style.fontWeight='800'; if(e.importance===3) name.style.color='var(--muted)'; row.appendChild(name);
+        var del=el('button','btn btn-s','Remove'); del.type='button'; del.style.padding='4px 12px'; row.appendChild(del);
+        del.addEventListener('click',function(){ if(del.getAttribute('data-sure')!=='1'){ del.setAttribute('data-sure','1'); del.textContent='Click again'; setTimeout(function(){ del.removeAttribute('data-sure'); del.textContent='Remove'; },5000); return; }
+          HS.client.from('market_events').delete().eq('id',e.id).select('id').then(function(r){ if(r.error) throw r.error; mkMsg('ok','Removed "'+e.event+'" on '+HS.fmtDate(e.day)+' from the events log.'); return loadEvents(); }).catch(evFail); });
+        box.appendChild(row); });
+    }).catch(evFail);
+  }
+  function evFail(err){ var m=((err&&err.message)||'')+((err&&err.code)||''); mkMsg('err',/market_events_day_event_key|duplicate key|23505/.test(m)?'That event is already in the log for that day.':(/market_events|PGRST205|42P01/.test(m)?'The events log is not set up yet. Run supabase-step25-market-events.sql in Supabase.':HS.explain(err))); }
+  $('evAdd').addEventListener('click',function(){
+    var day=$('evDay').value, name=$('evName').value.trim();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)){ mkMsg('err','Pick the date of the event.'); return; }
+    if(name.length<2){ mkMsg('err','Type what the event is.'); return; }
+    HS.client.from('market_events').insert({day:day,time_et:$('evTime').value.trim()||null,event:name,covers:$('evCovers').value.trim()||null,source:'Added by the editor',importance:parseInt($('evImp').value,10)||2}).select('id').then(function(res){ if(res.error) throw res.error;
+      mkMsg('ok','Added "'+name+'" on '+HS.fmtDate(day)+' to the events log.'); $('evName').value=''; $('evCovers').value=''; $('evTime').value=''; return loadEvents(); }).catch(evFail);
   });
 
   // ---------------- research ----------------

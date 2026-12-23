@@ -203,6 +203,9 @@
   .mk-tile small{display:block;color:var(--muted);font-size:.74rem;font-variant-numeric:tabular-nums;margin-top:1px}
   .mk-text p{font-size:1.02rem;line-height:1.7;max-width:760px;margin:0 0 14px}
   .mk-text p:last-child{margin-bottom:0}
+  .mk-points{list-style:none;margin:0 0 20px;padding:14px 18px;border-left:3px solid var(--cyan);background:var(--bg2);border-radius:0 12px 12px 0;max-width:760px}
+  .mk-points li{position:relative;padding:4px 0 4px 18px;font-weight:600;line-height:1.5}
+  .mk-points li::before{content:'';position:absolute;left:0;top:.85em;width:6px;height:6px;border-radius:50%;background:var(--cyan)}
   .mk-sub{font-size:.8rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:26px 0 10px}
   .mk-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 26px}
   .mk-row{display:grid;grid-template-columns:1fr 64px 58px;align-items:center;gap:8px;font-size:.88rem;padding:4px 0}
@@ -213,7 +216,20 @@
   .mk-chip{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.84rem;background:var(--card)}
   .mk-chip b{font-weight:700}
   .mk-foot{color:var(--muted);font-size:.8rem;line-height:1.55;margin-top:22px;max-width:760px}
+  .mk-src{font-size:.86rem;line-height:1.7;max-width:760px}
+  .mk-src a{color:var(--cyan);text-decoration:underline;text-underline-offset:2px}
   .mk-older{margin-top:34px}
+  .mk-cal{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+  .mk-day{display:grid;grid-template-columns:190px 1fr;gap:14px;padding:12px 18px;border-top:1px solid var(--line)}
+  .mk-day:first-child{border-top:0}
+  .mk-dayname{font-weight:700;font-size:.92rem}
+  .mk-day ul{list-style:none;margin:0;padding:0}
+  .mk-day li{display:grid;grid-template-columns:78px 1fr;gap:10px;padding:2px 0;font-size:.92rem;line-height:1.5}
+  .mk-day li time{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.84rem;padding-top:1px}
+  .mk-day li b{font-weight:500}
+  .mk-day li.top b{font-weight:800}
+  .mk-day li.shut b{font-weight:600;color:var(--muted)}
+  .mk-day li em{font-style:normal;color:var(--muted);font-size:.86rem}
   .mk-list{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
   .mk-list a{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:12px 18px;border-top:1px solid var(--line);color:var(--text);text-decoration:none;font-size:.94rem}
   .mk-list a:first-child{border-top:0}
@@ -221,7 +237,7 @@
   .mk-list a.on{background:color-mix(in srgb,var(--cyan) 8%,transparent)}
   .mk-list a span{color:var(--muted);font-variant-numeric:tabular-nums}
   .mk-list a b{font-weight:700}
-  @media(max-width:640px){.mk-card{padding:20px 18px}.mk-list a{grid-template-columns:1fr;gap:2px}.mk-row{grid-template-columns:1fr 50px 56px}}
+  @media(max-width:640px){.mk-day{grid-template-columns:1fr;gap:4px}.mk-card{padding:20px 18px}.mk-list a{grid-template-columns:1fr;gap:2px}.mk-row{grid-template-columns:1fr 50px 56px}}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -299,7 +315,7 @@
   /* ================= MARKETS =================
      One short note for each trading day, written after the close and saved by the note writer. This page reads the
      published notes (members.js) and shows the newest, with the day's own figures beside it and the earlier notes below. */
-  var notes=null,failed='',shownDay='';
+  var notes=null,failed='',shownDay='',events=null;
   function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
   function has(v){return typeof v==='number'&&isFinite(v)}
   function pct(v){return has(v)?(v>0?'+':'')+v.toFixed(2)+'%':'\u2013'}
@@ -325,23 +341,41 @@
     if(fed&&fed.decisionToday&&has(fed.decisionToday.targetHigh))t.push(tile('Fed target range',fed.decisionToday.targetLow.toFixed(2)+'\u2013'+fed.decisionToday.targetHigh.toFixed(2)+'%','',fed.decisionToday.action==='held'?'Held today':(fed.decisionToday.action==='raised'?'Raised today':'Lowered today')));
     else if(fed&&has(fed.targetHigh))t.push(tile('Fed target range',fed.targetLow.toFixed(2)+'\u2013'+fed.targetHigh.toFixed(2)+'%','',''));
     h='<article class="mk-card" id="mkNote" data-day="'+esc(n.day)+'"><div class="mk-date">'+esc(longDay(n.day))+'</div><h2>'+esc(n.title)+'</h2>'+(t.length?'<div class="mk-tiles">'+t.join('')+'</div>':'')+
-      '<div class="mk-text">'+String(n.body||'').split(/\n{2,}/).map(function(p){return '<p>'+esc(p.trim())+'</p>'}).join('')+'</div>';
+      '<div class="mk-text">'+String(n.body||'').split(/\n{2,}/).map(function(p){
+        // a block whose lines all begin with a bullet is the list of takeaways
+        var lines=p.trim().split(/\n/).map(function(l){return l.trim()}).filter(Boolean);
+        if(lines.length&&lines.every(function(l){return /^[\u2022\-] ?\S/.test(l)}))return '<ul class="mk-points">'+lines.map(function(l){return '<li>'+esc(l.replace(/^[\u2022\-] ?/,''))+'</li>'}).join('')+'</ul>';
+        return '<p>'+esc(p.trim())+'</p>'}).join('')+'</div>';
     if((f.reports||[]).length)h+='<div class="mk-sub">Released today</div><div class="mk-chips">'+f.reports.map(function(r){return '<span class="mk-chip"><b>'+esc(r.report)+'</b>, '+esc(r.month)+(figs(r.figures)?': '+figs(r.figures):'')+'</span>'}).join('')+'</div>';
     if((f.sectors||[]).length)h+='<div class="mk-sub">Sectors on the day</div>'+rows(f.sectors);
     if((f.otherMarkets||[]).length)h+='<div class="mk-sub">Other markets</div>'+rows(f.otherMarkets);
-    return h+'<p class="mk-foot">Index, sector and other-market moves are measured by the funds that track them. Yields are US Treasury par yields. This note is written with the help of an AI model from public market figures and official releases, and its numbers are checked against them. It is educational commentary, not a forecast and not investment advice.</p></article>';
+    var ahead=(f.ahead||[]).filter(function(a){return a&&/^\d{4}-\d{2}-\d{2}$/.test(a.date||'')&&a.event});
+    if(ahead.length)h+='<div class="mk-sub">Coming up</div><div class="mk-chips">'+ahead.map(function(a){return '<span class="mk-chip"><b>'+esc(shortDay(a.date).replace(/, \d{4}$/,''))+'</b> '+esc(a.event)+'</span>'}).join('')+'</div>';
+    // only plain https addresses are linked
+    var src=(f.sources||[]).filter(function(x){return x&&/^https:\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(\/[^\s"'<>]*)?$/.test(x.url||'')});
+    if(src.length)h+='<div class="mk-sub">Sources for today\'s news</div><p class="mk-src">'+src.map(function(x){return '<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer nofollow">'+esc(x.name||x.url.split('/')[2])+'</a>'}).join(' &middot; ')+'</p>';
+    return h+'<p class="mk-foot">Index, sector and other-market moves are measured by the funds that track them. Yields are US Treasury par yields. This note is written with the help of an AI model from public market figures, official releases, the Federal Reserve\'s published projections and the day\'s news coverage'+(src.length?' listed above':'')+'. Its numbers are checked against those. Forecasts mentioned belong to whoever is named as making them. It is educational commentary, not investment advice.</p></article>';
   }
   function draw(){
     var box=document.getElementById('mkBody');
     if(failed){box.innerHTML='<p class="tr-msg">'+esc(failed)+'</p>';return}
     if(!notes){box.innerHTML='<p class="tr-msg">Loading the latest note&hellip;</p>';return}
-    if(!notes.length){box.innerHTML='<p class="tr-msg">No notes yet. The first one appears after the next market close.</p>';return}
+    if(!notes.length){box.innerHTML='<p class="tr-msg">No notes yet. The first one appears after the next market close.</p>'+calendar();return}
     var want=(location.hash||'').replace('#',''),n=notes.filter(function(x){return x.day===want})[0]||notes[0];shownDay=n.day;
-    box.innerHTML=note(n)+(notes.length>1?'<div class="mk-older"><div class="group-head"><h3>All notes</h3><span>'+notes.length+' most recent trading days</span></div><div class="mk-list">'+notes.map(function(x){return '<a href="#'+esc(x.day)+'"'+(x.day===n.day?' class="on" aria-current="true"':'')+'><span>'+esc(shortDay(x.day))+'</span><b>'+esc(x.title)+'</b></a>'}).join('')+'</div></div>':'');
+    box.innerHTML=note(n)+calendar()+(notes.length>1?'<div class="mk-older"><div class="group-head"><h3>All notes</h3><span>'+notes.length+' most recent trading days</span></div><div class="mk-list">'+notes.map(function(x){return '<a href="#'+esc(x.day)+'"'+(x.day===n.day?' class="on" aria-current="true"':'')+'><span>'+esc(shortDay(x.day))+'</span><b>'+esc(x.title)+'</b></a>'}).join('')+'</div></div>':'');
+  }
+  // the official calendar for the next two weeks, grouped by day
+  function calendar(){
+    if(!events||!events.length)return '';
+    var days=[],by={};events.forEach(function(e){if(!by[e.day]){by[e.day]=[];days.push(e.day)}by[e.day].push(e)});
+    return '<div class="mk-older" id="mkCal"><div class="group-head"><h3>The two weeks ahead</h3><span>Scheduled reports and Fed decisions &middot; New York time</span></div><div class="mk-cal">'+days.map(function(d){
+      return '<div class="mk-day"><div class="mk-dayname">'+esc(longDay(d).replace(/, \d{4}$/,''))+'</div><ul>'+by[d].map(function(e){
+        return '<li class="'+(e.importance===1?'top':(e.importance===3?'shut':''))+'">'+(e.time_et?'<time>'+esc(e.time_et)+'</time>':'<time></time>')+'<span><b>'+esc(e.event)+'</b>'+(e.covers?' <em>'+esc(e.covers)+'</em>':'')+'</span></li>'}).join('')+'</ul></div>'}).join('')+'</div><p class="mk-foot">Dates and times are the publishing agencies\' own schedules and can change. Bold marks the events markets watch most.</p></div>';
   }
   function load(){
     if(!window.HSData||!HSData.marketNotes){setTimeout(load,150);return}
     draw();
+    if(HSData.marketEvents)HSData.marketEvents(14).then(function(list){events=list;if(notes)draw()},function(){events=[]});
     HSData.marketNotes(60).then(function(list){failed='';notes=list;draw()},function(e){
       failed=e&&e.message==='signin'?'Sign in as a member to read the Markets notes.':(e&&(e.code==='PGRST205'||e.code==='42P01')?'The Markets notes are not set up yet.':'The notes could not be loaded just now. Please reload the page.');draw()});
   }
