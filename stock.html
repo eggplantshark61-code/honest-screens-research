@@ -517,6 +517,8 @@
 
   // the stock on screen, and the line under its name: price, when it is from, and the day's change
   var shown=null;
+  // a holding with a call sold against it (a covered call): the premium counts, and the shares count at no more than the strike
+  function posWorth(p){return window.HSData&&HSData.worth?HSData.worth(p.last,p.cc):p.last}
   function priceLine(d){
     if(!has(d.price))return;
     var a=document.getElementById('hAsOf');a.style.display='';
@@ -528,7 +530,7 @@
     HSData.priceOf(d.t).then(function(x){
       if(!x||shown!==d||!has(x.price))return;
       d.price=x.price;d.priceDate=x.priceDate;if(x.day)d.day=x.day;else delete d.day;d.pos.last=x.price;priceLine(d);
-      var r=document.getElementById('tRet');if(r&&d.pos.open>0)r.innerHTML=signed(Math.round((d.pos.last/d.pos.open-1)*10000)/100,2);
+      var r=document.getElementById('tRet');if(r&&d.pos.open>0)r.innerHTML=signed(Math.round((posWorth(d.pos)/d.pos.open-1)*10000)/100,2);
     },function(){});
   });
   // a searched stock: its insider filings are read once the page is up, and the section is filled in when they arrive
@@ -551,12 +553,13 @@
 
     // the position in the portfolio
     if(p){
-      var r=Math.round((p.last/p.open-1)*10000)/100;
+      var r=Math.round((posWorth(p)/p.open-1)*10000)/100;
       h.push('<div class="tiles">'+
         '<div class="tile"><h3>'+esc(p.d)+'</h3><p>Opened at $'+num(p.open)+'</p></div>'+
-        '<div class="tile"><h3 id="tRet">'+signed(r,2)+'</h3><p>Return since the open price</p></div>'+
+        '<div class="tile"><h3 id="tRet">'+signed(r,2)+'</h3><p>'+(p.cc?(p.cc.strike?'Return, with the call premium and no more than the strike':'Return, with the call premium kept'):'Return since the open price')+'</p></div>'+
         '<div class="tile"><h3>'+num(p.w)+'%</h3><p>Share of the whole book</p></div>'+
-        '<div class="tile"><h3 class="tile-s">'+esc(p.group||'')+'</h3><p>'+(p.notes?esc(p.notes):'Portfolio group')+'</p></div></div>');
+        '<div class="tile"><h3 class="tile-s">'+esc(p.group||'')+'</h3><p>'+(p.notes?esc(p.notes):'Portfolio group')+'</p></div></div>'+
+        (p.cc&&window.HSData&&HSData.ccText?'<p class="foot-note" id="ccNote" style="margin:-28px 0 44px">'+esc(HSData.ccText(p.cc))+'</p>':''));
     }
     if(!p&&d.searched){
       h.push('<div class="looked">Not in the tracked portfolio &middot; looked up from SEC filings'+(d.lookup&&d.lookup.built?' on '+dateLong(String(d.lookup.built).slice(0,10)):'')+'</div>');

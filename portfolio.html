@@ -317,6 +317,11 @@
 
   function money(v){return '$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
   function ret(a,b){return Math.round((b/a-1)*10000)/100}
+  // a covered call (r.cc): the premium counts toward the return, and the shares count at no more than the strike
+  function worth(r,price){var c=r.cc;return c?Math.min(price,c.strike||price)+(c.premium||0):price}
+  function ccNote(r){var c=r.cc;if(!c)return '';
+    return c.strike?'Covered call: a '+money(c.strike)+' call expiring '+c.expiry+' is sold against the shares for '+money(c.premium)+' a share. The return includes the premium and counts the shares at no more than '+money(c.strike)+'.'
+      :'Call premium of '+money(c.premium)+' a share was kept and is included in the return.'}
   function pct(v){var c=v>0?'up':(v<0?'dn':'flat');return '<span class="'+c+'">'+(v>0?'+':'')+v.toFixed(2)+'%</span>'}
   function invCell(r,open){
     var label=(r.n&&r.n!==r.s)?r.n+' <span class="tk">('+r.s+')</span>':r.s;
@@ -326,6 +331,7 @@
     else if(r.repUrl) label='<a href="'+r.repUrl+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
     else if(r.rep) label='<a href="research.html#report-'+r.rep+'" title="Open the research report">'+((r.n&&r.n!==r.s)?r.n+' ('+r.s+')':r.s)+'</a>';
     if(r.first) label+=' <span class="rep-link" title="One of the first buys: alerted in June 2025 and measured over one year, from the first close after the alert">First buy</span>';
+    if(r.cc) label+=' <span class="rep-link" title="'+ccNote(r)+'">Covered call</span>';
     return '<td class="inv" data-label="Investment">'+label+'</td>';
   }
 
@@ -356,8 +362,8 @@
             '<td class="num" data-label="Recent price">'+money(r.last)+'</td>'+
             (showDay?'<td class="num" data-label="Day change">'+dayCell(r)+'</td>':'')+
             '<td class="num" data-label="Weight">'+r.w.toFixed(2)+'%</td>'+
-            '<td class="num" data-label="Return">'+pct(ret(r.open,r.last))+'</td>'+
-            '<td class="notes" data-label="Notes">'+(r.notes||'')+'</td></tr>';
+            '<td class="num" data-label="Return">'+pct(ret(r.open,worth(r,r.last)))+'</td>'+
+            '<td class="notes" data-label="Notes">'+(r.cc?ccNote(r)+(r.notes?' ':''):'')+(r.notes||'')+'</td></tr>';
         }).join('')+'</tbody></table></div></div>';
     }).join('');
 
@@ -368,7 +374,7 @@
     bar.setAttribute('aria-label','Book split: '+invested.toFixed(2)+'% invested, '+CASH.toFixed(2)+'% cash');
 
     // closed positions
-    var gains=SNAP.map(function(r){return r.g}).concat(EARLIER.map(function(r){return r.g})).concat(CLOSED.map(function(r){return ret(r.open,r.close)}));
+    var gains=SNAP.map(function(r){return r.g}).concat(EARLIER.map(function(r){return r.g})).concat(CLOSED.map(function(r){return ret(r.open,worth(r,r.close))}));
     var wins=gains.filter(function(g){return g>0}).length;
     var avg=gains.reduce(function(a,b){return a+Math.round(b*100)},0)/100/gains.length; // summed in hundredths, same as the home page
     document.getElementById('closedStats').innerHTML=
@@ -384,7 +390,7 @@
           '<td class="num" data-label="Open price">'+money(r.open)+'</td>'+
           '<td class="num" data-label="Close date">'+r.x+'</td>'+
           '<td class="num" data-label="Close price">'+money(r.close)+'</td>'+
-          '<td class="num" data-label="Return">'+pct(ret(r.open,r.close))+'</td></tr>';
+          '<td class="num" data-label="Return">'+pct(ret(r.open,worth(r,r.close)))+'</td></tr>';
       }).join('')+'</tbody>';
     document.getElementById('snapCount').textContent=SNAP.length+' positions, result from the last portfolio snapshot before the close';
     document.getElementById('snapChips').innerHTML=SNAP.map(function(r){

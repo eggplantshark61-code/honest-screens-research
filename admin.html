@@ -286,11 +286,11 @@
         <div class="group-head"><h3>Open positions</h3><span id="pfCount"></span></div>
         <div id="pfList"></div>
         <div class="post-form" id="pfAdd"><h3>Add a position</h3>
-          <p class="post-hint" style="margin:0 0 12px">The weight is a share of the whole book, stocks plus cash together. A new position is paid for out of cash, so cash goes down by the same amount.</p><div class="pf-grid" style="margin:0 0 12px"><div class="fld"><label for="pfAddKind">Type</label><select class="inp" id="pfAddKind"><option value="stock">Stock or ETF</option><option value="call">Call option</option><option value="put">Put option</option></select></div>
+          <p class="post-hint" style="margin:0 0 12px">The weight is a share of the whole book, stocks plus cash together. A new position is paid for out of cash, so cash goes down by the same amount.</p><div class="pf-grid" style="margin:0 0 12px"><div class="fld"><label for="pfAddKind">Type</label><select class="inp" id="pfAddKind"><option value="stock">Stock or ETF</option><option value="covered">Covered call (shares, with a call sold)</option><option value="call">Call option</option><option value="put">Put option</option></select></div>
             <div class="fld pf-opt" hidden><label for="pfOptUnder">Underlying ticker</label><input class="inp" id="pfOptUnder" type="text" maxlength="5" autocomplete="off" style="text-transform:uppercase" placeholder="NVDA"></div>
             <div class="fld pf-opt" hidden><label for="pfOptStrike">Strike price</label><input class="inp" id="pfOptStrike" type="number" step="0.01" min="0"></div>
             <div class="fld pf-opt" hidden><label for="pfOptExpiry">Expiry date</label><input class="inp" id="pfOptExpiry" type="date"></div></div>
-          <p class="post-hint pf-opt" id="pfOptHint" hidden style="margin:0 0 12px">For an option, the open price and recent price are the premium per share, typed by hand. The weight is the premium paid as a share of the whole book. The ticker and name below fill in from these three boxes.</p><div id="pfAddForm"></div>
+          <p class="post-hint pf-opt" id="pfOptHint" hidden style="margin:0 0 12px">For an option, the open price and recent price are the premium per share, typed by hand. The weight is the premium paid as a share of the whole book. The ticker and name below fill in from these three boxes.</p><p class="post-hint" id="pfCcHint" hidden style="margin:0 0 12px">For a covered call, type the stock&rsquo;s own ticker. The open price is what you paid for the shares, and the weight is the cost of the shares as a share of the whole book. Fill in the three boxes for the call at the end of the form: the premium counts toward the return, and the shares count at no more than the strike.</p><div id="pfAddForm"></div>
           <datalist id="pfGroupList"></datalist>
           <p style="margin:10px 0 0"><button class="btn btn-s" type="button" id="pfAddLookup">Look up prices</button> <span class="post-hint" id="pfAddPxHint">Type the ticker and pick the open date, and the closing prices are filled in from Marketstack.</span></p>
           <p style="margin:10px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddFromCash" checked> Take this weight out of cash</label> <span class="post-hint" id="pfAddHint"></span></p>
@@ -584,12 +584,21 @@
   var PF_COLOURS=['#2f6fed','#7c5cff','#12a594','#e5484d','#f5a524','#0ea5e9','#d6409f','#46a758','#8e4ec6','#e8590c','#3e63dd','#0b7285','#a16207','#be123c','#4d7c0f','#64748b','#0f766e','#9333ea','#b45309','#1d4ed8'];
   var PF_FIELDS=[['ticker','Ticker','text'],['name','Name','text'],['group_name','Category','text'],['group_note','Category note','text'],
     ['opened_on','Open date','date'],['open_price','Open price','number'],['last_price','Recent price','number'],['weight','Weight, % of the whole book','number'],
-    ['color','Chart colour','color'],['report_id','Report id (optional)','text'],['sort','Order','number'],['notes','Notes','text']];
+    ['color','Chart colour','color'],['report_id','Report id (optional)','text'],['sort','Order','number'],['notes','Notes','text'],
+    // a call sold against the shares (a covered call). Shown for a stock position once supabase-step22-covered-calls.sql has been run.
+    ['cc_strike','Call sold: strike price','number'],['cc_expiry','Call sold: expiry date','date'],['cc_premium','Call premium kept, per share','number']];
+  var CC_FIELDS={cc_strike:1,cc_expiry:1,cc_premium:1};
+  // what a share brings in when it is sold: the price, no higher than the strike of a call that is on, plus the premium kept
+  function ccIs(r){ return !!r&&(r.cc_strike!=null||r.cc_premium!=null)&&(!r.kind||r.kind==='stock'); }
+  function ccWorth(r,price){ if(!ccIs(r)) return +price; var k=r.cc_strike!=null?+r.cc_strike:null; return Math.min(+price,k>0?k:+price)+(+r.cc_premium||0); }
+  function ccText(r){ var k=r.cc_strike!=null?+r.cc_strike:null, pr=+r.cc_premium||0; return k>0?'Covered call \u00b7 $'+k.toFixed(2).replace(/\.00$/,'')+' call sold, expires '+HS.fmtDate(r.cc_expiry)+' \u00b7 premium '+money2(pr)+' a share':'Call premium of '+money2(pr)+' a share kept (no call on now)'; }
   function num(v){var n=parseFloat(v);return isFinite(n)?n:null;}
   function pfForm(box,values,lockTicker){
     box.textContent=''; var grid=el('div','pf-grid'), inputs={};
+    var withCall=('cc_strike' in values)&&(!values.kind||values.kind==='stock');
     PF_FIELDS.forEach(function(f){
-      var w=el('div','fld'+(f[0]==='notes'?' pf-wide':'')), l=el('label','',f[1]), i=el('input','inp'); i.type=f[2];
+      if(CC_FIELDS[f[0]]&&!withCall) return;
+      var w=el('div','fld'+(f[0]==='notes'?' pf-wide':'')+(CC_FIELDS[f[0]]?' pf-ccf':'')), l=el('label','',f[1]), i=el('input','inp'); i.type=f[2];
       i.id='pf'+Math.random().toString(36).slice(2); l.htmlFor=i.id;
       if(f[2]==='number'){ i.step=f[0]==='sort'?'1':'0.0001'; if(f[0]!=='sort') i.min='0'; }
       var v=values[f[0]]; i.value=(v===null||v===undefined)?'':(f[2]==='number'?String(+v):String(v));
@@ -611,6 +620,11 @@
       if(!(r.open_price>0)||!(r.last_price>0)) return {bad:'Both prices have to be above zero.'};
       if(r.weight===null||r.weight<0||r.weight>100) return {bad:'The weight has to be between 0 and 100.'};
       if(r.report_id&&!/^[a-z0-9_\-]{1,40}$/.test(r.report_id)) return {bad:'The report id can only use lowercase letters, numbers, - and _.'};
+      if(inputs.cc_strike){ var ck=num(inputs.cc_strike.value), ce=inputs.cc_expiry.value, cpr=num(inputs.cc_premium.value);
+        if(ck!==null||ce){ if(!(ck>0)||!/^\d{4}-\d{2}-\d{2}$/.test(ce)) return {bad:'A call that is sold needs both its strike price and its expiry date. Clear both once it has expired.'};
+          if(cpr===null) return {bad:'Type the premium received for the call, per share.'}; }
+        if(cpr!==null&&cpr<0) return {bad:'The premium cannot be below zero.'};
+        r.cc_strike=ck; r.cc_expiry=ce||null; r.cc_premium=cpr; }
       return {row:r};
     }
   }
@@ -684,8 +698,8 @@
     $('pfCount').textContent=pf.open.length+(pf.open.length===1?' position':' positions');
     var list=$('pfList'); list.textContent='';
     pf.open.forEach(function(r){
-      var card=el('div','mem'), top=el('div','mem-top'), who=el('div'); who.appendChild(el('h3','',r.name+' ('+r.ticker+')')); if(optIs(r)){ var ol=el('p','',optText(r)+' \u00b7 prices are the premium per share'); ol.style.fontWeight='600'; who.appendChild(ol); } who.appendChild(el('p','',r.group_name+' \u00b7 '+(+r.weight).toFixed(2)+'% of the book \u00b7 opened '+HS.fmtDate(r.opened_on)+(r.avg_cost!=null&&Math.abs(+r.avg_cost-(+r.open_price))>0.00005?' \u00b7 average cost '+money2(r.avg_cost):'')));
-      top.appendChild(who); var ret=(r.last_price/(+(r.avg_cost||r.open_price))-1)*100; top.appendChild(el('span','badge '+(ret>=0?'active':'expired'),(ret>=0?'+':'')+ret.toFixed(2)+'%')); card.appendChild(top);
+      var card=el('div','mem'), top=el('div','mem-top'), who=el('div'); who.appendChild(el('h3','',r.name+' ('+r.ticker+')')); if(optIs(r)){ var ol=el('p','',optText(r)+' \u00b7 prices are the premium per share'); ol.style.fontWeight='600'; who.appendChild(ol); } if(ccIs(r)){ var cl=el('p','',ccText(r)+' \u00b7 the return counts the premium'+(r.cc_strike!=null?' and no more than the strike':'')); cl.style.fontWeight='600'; who.appendChild(cl); } who.appendChild(el('p','',r.group_name+' \u00b7 '+(+r.weight).toFixed(2)+'% of the book \u00b7 opened '+HS.fmtDate(r.opened_on)+(r.avg_cost!=null&&Math.abs(+r.avg_cost-(+r.open_price))>0.00005?' \u00b7 average cost '+money2(r.avg_cost):'')));
+      top.appendChild(who); var ret=(ccWorth(r,r.last_price)/(+(r.avg_cost||r.open_price))-1)*100; top.appendChild(el('span','badge '+(ret>=0?'active':'expired'),(ret>=0?'+':'')+ret.toFixed(2)+'%')); card.appendChild(top);
       var details=el('details','pf-edit'); details.appendChild(el('summary','','Edit or close'));
       var formBox=el('div'); details.appendChild(formBox); var read=pfForm(formBox,r,true);
       var dnote=el('p','post-hint pf-datenote',''); dnote.style.margin='8px 0 0'; formBox.appendChild(dnote);
@@ -711,7 +725,7 @@
           var said='Saved '+r.ticker+'.', line=Promise.resolve('');
           if(res.noStep) said+=' The weight change was not recorded as a trade; run supabase-step9-trades.sql in Supabase to have buys and sales recorded.';
           else if(counted&&diff>0){ var nc=res.data[0]&&res.data[0].avg_cost!=null?+res.data[0].avg_cost:null; said+=' Recorded as a buy of '+pct(diff)+' of the book at '+pxMoney(x.row.last_price)+(nc!==null?'; average cost is now '+money2(nc):'')+'.'; }
-          else if(counted&&diff<0){ var rt=(x.row.last_price/cost-1)*100;
+          else if(counted&&diff<0){ var rt=(ccWorth('cc_premium' in x.row?x.row:r,x.row.last_price)/cost-1)*100;
             line=HS.client.from('portfolio_settings').select('total_gain').limit(1).then(function(g){ var now=g&&!g.error&&g.data&&g.data[0]?+g.data[0].total_gain:null;
               return ' Recorded as a sale of '+pct(-diff)+' of the book at '+pxMoney(x.row.last_price)+' ('+(rt>=0?'+':'')+rt.toFixed(2)+'% against a cost of '+money2(cost)+')'+(now!==null&&was!==null?'; total tracked gain went from '+(was>=0?'+':'')+was.toFixed(2)+'% to '+(now>=0?'+':'')+now.toFixed(2)+'%':'')+'.'; },function(){ return ''; }); }
           else if(diff!==0) said+=' Saved as a correction, so no trade was recorded.';
@@ -724,12 +738,13 @@
         pxLookup([r.ticker],cd.value).then(function(d){ if(my!==cseq) return; var x=(d.prices||[])[0]; if(!x){ cnote.textContent='Marketstack has no close for '+r.ticker+' on or before that date.'; return; }
           var put=pxFill(cp,x.c,false); cnote.textContent=r.ticker+' closed at '+pxMoney(x.c)+' on '+HS.fmtDate(x.d)+(put?'.':'. Your typed price was kept.'); }).catch(function(err){ if(my!==cseq) return; cnote.textContent=pxWhy(err); }); }
       if(!optIs(r)) cd.addEventListener('change',closeLookup); else cnote.textContent='Type the premium you sold at. If it expired worthless, use 0.01.';
+      if(ccIs(r)){ var ccn=el('span','post-hint',' Type what the shares were sold for'+(r.cc_strike!=null?' (the strike, '+money2(r.cc_strike)+', if they were called away)':'')+'. The premium of '+money2(+r.cc_premium||0)+' a share is added on its own.'); closeBox.appendChild(ccn); }
       var cgo=el('button','btn btn-d','Confirm close'); cgo.type='button';
       cgo.addEventListener('click',function(){ var price=num(cp.value); if(!/^\d{4}-\d{2}-\d{2}$/.test(cd.value)||!(price>0)){ pfFail({message:'Closing needs a date and a price above zero.'}); return; }
         HS.client.from('positions').update({status:'closed',closed_on:cd.value,close_price:price,weight:0}).eq('id',r.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'};
           var was=pf.settings&&pf.settings.total_gain!=null?+pf.settings.total_gain:null, gainLine=Promise.resolve('');
           if(was!==null) gainLine=HS.client.from('portfolio_settings').select('total_gain').limit(1).then(function(g){ var now=g&&!g.error&&g.data&&g.data[0]?+g.data[0].total_gain:null; if(now===null) return '';
-            var d=now-was, rt=(price/(+(r.avg_cost||r.open_price))-1)*100;
+            var d=now-was, rt=(ccWorth(r,price)/(+(r.avg_cost||r.open_price))-1)*100;
             return Math.abs(d)>=0.00005?' Total tracked gain went from '+(was>=0?'+':'')+was.toFixed(2)+'% to '+(now>=0?'+':'')+now.toFixed(2)+'% ('+(rt>=0?'+':'')+rt.toFixed(2)+'% on '+pct(+r.weight)+' of the book).':(+r.weight>0&&Math.abs(rt)>=0.005?' Total tracked gain did not change; run supabase-step8-track-record.sql in Supabase to have sales added on their own.':''); },function(){ return ''; });
           return gainLine.then(function(gl){ return announceTrade('sell',tell.box.checked).then(function(note){ return settle(+r.weight,useCash.box.checked,'Closed '+r.ticker+'. It now shows under closed positions.'+(useCash.box.checked&&+r.weight?' Its '+pct(+r.weight)+' went back to cash.':'')+gl,note); }); }); }).catch(pfFail); });
       closeBox.appendChild(cd); closeBox.appendChild(cp); closeBox.appendChild(cgo); closeBox.appendChild(cnote);
@@ -763,7 +778,7 @@
       var last=pf.open[pf.open.length-1];
       var usedCol={}; pf.open.forEach(function(r){ usedCol[String(r.color||'').toLowerCase()]=1; }); var freeCol=PF_COLOURS.filter(function(c){ return !usedCol[c]; })[0]||PF_COLOURS[pf.open.length%PF_COLOURS.length];
       var dl=$('pfGroupList'); dl.textContent=''; PF_GROUPS.concat(pf.open.map(function(r){ return r.group_name; })).filter(function(g,i,a){ return g&&a.indexOf(g)===i; }).forEach(function(g){ var o=el('option'); o.value=g; dl.appendChild(o); });
-      readAdd=pfForm($('pfAddForm'),{ticker:'',name:'',group_name:'',group_note:'',opened_on:HS.today(),open_price:'',last_price:'',weight:'',color:freeCol,report_id:'',sort:last?(+last.sort+10):10,notes:''},false);
+      readAdd=pfForm($('pfAddForm'),{ticker:'',name:'',group_name:'',group_note:'',opened_on:HS.today(),open_price:'',last_price:'',weight:'',color:freeCol,report_id:'',sort:last?(+last.sort+10):10,notes:'',cc_strike:null,cc_expiry:null,cc_premium:null},false); optFill();
       readAdd.inputs.weight.addEventListener('input',addHint); addHint();
       readAdd.inputs.ticker.addEventListener('change',function(){ addLookup(false); }); readAdd.inputs.opened_on.addEventListener('change',function(){ addLookup(false); });
     }).catch(function(err){ show($('pfMsg'),'err','The portfolio could not be loaded. '+HS.explain(err)); });
@@ -810,11 +825,13 @@
   function optIs(r){ return !!r&&(r.kind==='call'||r.kind==='put'); }
   function optDay(iso){ var p=String(iso).split('-'); return PF_MON[+p[1]-1]+' '+(+p[2])+', '+p[0]; }
   function optText(r){ return (r.kind==='call'?'Call':'Put')+' option on '+r.underlying+' \u00b7 strike $'+(+r.strike).toFixed(2).replace(/\.00$/,'')+' \u00b7 expires '+optDay(r.expiry); }
-  function optRead(){ var k=$('pfAddKind').value; if(k==='stock') return null;
+  function ccAdding(){ return $('pfAddKind').value==='covered'; }
+  function optRead(){ var k=$('pfAddKind').value; if(k==='stock'||k==='covered') return null;
     return {kind:k,underlying:$('pfOptUnder').value.trim().toUpperCase(),strike:num($('pfOptStrike').value),expiry:$('pfOptExpiry').value}; }
   function optSymbol(o){ var base=o.underlying+'-'+(o.kind==='call'?'C':'P'), used={}; (pf.open||[]).forEach(function(r){ used[r.ticker]=1; });
     if(!used[base]) return base; for(var i=0;i<26;i++){ var s=base+String.fromCharCode(65+i); if(s.length<=8&&!used[s]) return s; } return base; }
   function optFill(){ var o=optRead(), on=!!o; Array.prototype.forEach.call(document.querySelectorAll('.pf-opt'),function(e){ e.hidden=!on; });
+    Array.prototype.forEach.call(document.querySelectorAll('#pfAddForm .pf-ccf'),function(e){ e.hidden=!ccAdding(); }); $('pfCcHint').hidden=!ccAdding();
     $('pfAddLookup').disabled=on; if(on){ $('pfAddResearch').checked=false; $('pfAddPxHint').textContent='Option premiums are not looked up. Type the premium per share in both price boxes.'; }
     if(!on&&/not looked up/.test($('pfAddPxHint').textContent)) $('pfAddPxHint').textContent='Type the ticker and pick the open date, and the closing prices are filled in from Marketstack.';
     if(!on||!readAdd) return; var I=readAdd.inputs;
@@ -824,14 +841,17 @@
   $('pfAddFromCash').addEventListener('change',addHint);
   $('pfAddGo').addEventListener('click',function(){
     var x=readAdd(); if(x.bad){ pfFail({message:x.bad}); return; }
-    var opt=optRead();
+    var opt=optRead(), covered=ccAdding();
+    if(covered){ if(!(x.row.cc_strike>0)||!x.row.cc_expiry){ pfFail({message:'For a covered call, type the strike price and the expiry date of the call you sold.'}); return; }
+      if(x.row.cc_expiry<x.row.opened_on){ pfFail({message:'The expiry date of the call cannot be before the open date.'}); return; } }
+    else { delete x.row.cc_strike; delete x.row.cc_expiry; delete x.row.cc_premium; }
     if(opt){ if(!/^[A-Z][A-Z.]{0,4}$/.test(opt.underlying)){ pfFail({message:'Type the underlying ticker for the option, such as NVDA.'}); return; }
       if(!(opt.strike>0)){ pfFail({message:'Type the strike price of the option.'}); return; }
       if(!/^\d{4}-\d{2}-\d{2}$/.test(opt.expiry)||opt.expiry<x.row.opened_on){ pfFail({message:'Pick the expiry date of the option. It cannot be before the open date.'}); return; }
       x.row.kind=opt.kind; x.row.underlying=opt.underlying; x.row.strike=opt.strike; x.row.expiry=opt.expiry; }
     var w=x.row.weight, viaCash=$('pfAddFromCash').checked;
     if(viaCash&&w>cashNow()+0.005){ pfFail({message:'Cash is '+pct(cashNow())+' of the book, so it cannot cover a '+pct(w)+' position. Lower the weight, trim or close another position first, or untick the cash box.'}); return; }
-    HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error&&opt&&/kind|underlying|strike|expiry/.test(res.error.message||'')) throw {message:'Option positions need one more database step first. Run supabase-step11-options.sql in Supabase, then add it again.'}; if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; $('pfAddKind').value='stock'; $('pfOptUnder').value=''; $('pfOptStrike').value=''; $('pfOptExpiry').value=''; optFill(); var said='Added '+x.row.ticker+' at '+pct(w)+' of the book.';
+    HS.client.from('positions').insert(x.row).select('id').then(function(res){ if(res.error&&covered&&/cc_strike|cc_expiry|cc_premium|permission denied/.test(res.error.message||'')) throw {message:'Covered calls need one more database step first. Run supabase-step22-covered-calls.sql in Supabase, then add it again.'}; if(res.error&&opt&&/kind|underlying|strike|expiry/.test(res.error.message||'')) throw {message:'Option positions need one more database step first. Run supabase-step11-options.sql in Supabase, then add it again.'}; if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'Nothing was saved. Reload the page and try again.'}; $('pfAddKind').value='stock'; $('pfOptUnder').value=''; $('pfOptStrike').value=''; $('pfOptExpiry').value=''; optFill(); var said='Added '+x.row.ticker+' at '+pct(w)+' of the book.';
       var tellIt=$('pfAddAnnounce').checked;
       var first=(opt||!$('pfAddResearch').checked)?Promise.resolve(said):startReport(x.row.ticker).then(function(){ return said+' A research draft has been requested.'; },function(e){ return said+' The research draft could not be started ('+(/already being prepared/.test((e&&e.message)||'')?'one is already being prepared':'the research tables may not be set up yet')+').'; });
       return first.then(function(text){

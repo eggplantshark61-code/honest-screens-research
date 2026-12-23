@@ -110,8 +110,23 @@
   }
   // A call or a put is its own position, priced by hand, with no filings page of its own.
   function isStock(r) { return !r.kind || r.kind === 'stock'; }
+  // A covered call: a call sold against the shares of a stock position. strike is null once the call has expired and
+  // only its premium is left. The premium counts toward the return, and the shares count at no more than the strike.
+  function ccOf(r) {
+    if (!r || !isStock(r)) return undefined;
+    var k = r.cc_strike != null ? +r.cc_strike : null, pr = r.cc_premium != null ? +r.cc_premium : null;
+    if (!(k > 0) && pr === null) return undefined;
+    return { strike: k > 0 ? k : null, expiry: k > 0 && r.cc_expiry ? shortDate(r.cc_expiry) : '', premium: pr || 0 };
+  }
+  // what a share is worth to the position at a price: the price, no higher than the strike, plus the premium kept
+  function worth(price, cc) { return cc ? Math.min(+price, cc.strike || +price) + (cc.premium || 0) : +price; }
+  function ccText(cc) {
+    var m = function (v) { return '$' + (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    return cc.strike ? 'Covered call: a ' + m(cc.strike) + ' call expiring ' + cc.expiry + ' is sold against the shares for ' + m(cc.premium) + ' a share. The return includes the premium and counts the shares at no more than ' + m(cc.strike) + '.'
+      : 'Call premium of ' + m(cc.premium) + ' a share was kept and is included in the return.';
+  }
   function posForPage(r) {
-    return { n: r.name, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, rep: r.report_id || undefined, notes: r.notes || '', group: r.group_name };
+    return { n: r.name, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, rep: r.report_id || undefined, notes: r.notes || '', group: r.group_name, cc: ccOf(r) };
   }
   // Stands in for the old data/stocks/*.json files on the holding summary page.
   function getJSON(url) {
@@ -201,7 +216,7 @@
   function priceOf(t) {
     return portfolio().then(function (p) {
       var r = p.open.filter(function (x) { return x.ticker === t && isStock(x); })[0]; if (!r) return null;
-      return { price: +r.last_price, open: +(r.avg_cost || r.open_price), priceDate: p.settings ? pricedLabel(p.settings) : '', day: dayOf(r, p.settings) };
+      return { price: +r.last_price, open: +(r.avg_cost || r.open_price), cc: ccOf(r), priceDate: p.settings ? pricedLabel(p.settings) : '', day: dayOf(r, p.settings) };
     });
   }
   function lookup(t) { return ask({ action: 'stock', t: t }).then(function (j) { if (!j.data || typeof j.data !== 'object') throw new Error('failed'); return j.data; }); }
@@ -270,7 +285,7 @@
     reports: reports,
     portfolio: portfolio,
     recent: { list: recentList, add: recentAdd, clear: function () { recentSave([]); } },
-    insiders: insiders, screener: screener, priceOf: priceOf,
+    insiders: insiders, screener: screener, priceOf: priceOf, worth: worth, ccText: ccText,
     getJSON: getJSON,
     search: search,
     bars: bars,
@@ -405,12 +420,12 @@
       p.open.forEach(function (r) {
         if (!byName[r.group_name]) { byName[r.group_name] = { name: esc(r.group_name), note: esc(r.group_note), rows: [] }; order.push(byName[r.group_name]); }
         if (!byName[r.group_name].note && r.group_note) byName[r.group_name].note = esc(r.group_note);
-        byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), notes: esc(r.notes), opt: isStock(r) ? undefined : r.kind, day: dayOf(r, p.settings) });
+        byName[r.group_name].rows.push({ n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), last: +r.last_price, w: +r.weight, c: r.color, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), notes: esc(r.notes), opt: isStock(r) ? undefined : r.kind, day: dayOf(r, p.settings), cc: ccOf(r) });
       });
       window.GROUPS = order;
       if (p.settings) { window.AS_OF = pricedLabel(p.settings); window.CASH = +p.settings.cash_pct; window.TOTAL_GAIN = +p.settings.total_gain; }
       if (closedStatic === null) closedStatic = (window.CLOSED || []).slice();
-      window.CLOSED = p.closed.map(function (r) { return { n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), x: shortDate(r.closed_on), close: +r.close_price, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker) }; }).concat(closedStatic);
+      window.CLOSED = p.closed.map(function (r) { return { n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), x: shortDate(r.closed_on), close: +r.close_price, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), cc: ccOf(r) }; }).concat(closedStatic);
       window.render(); gainNote();
       if (p.closed.length) {
         var count = document.getElementById('closedCount'), head = count && count.previousElementSibling;
