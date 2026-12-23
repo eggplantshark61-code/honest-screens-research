@@ -224,16 +224,25 @@ export function buildStock(meta, facts, subs) {
 
   // ---- shares, market value (US dollar reporters whose listed share equals one ordinary share)
   const sdItems = S.sharesDil.items.filter((x) => x.start).sort((a, b) => (a.end < b.end ? -1 : 1)); const sdTop = sdItems[sdItems.length - 1]; const sdLast = sdTop && T(tt.rev.end) - T(sdTop.end) <= 300 * DAY ? sdTop.val : null;
-  const soI = instants(S.sharesOut); let shares = soI.length ? soI[soI.length - 1].val : null;
+  // The overall share count must be a recent one. Companies with more than one class of share often stopped
+  // reporting a single count years ago (each class is reported on its own after that), and the old figure is far
+  // from today's. Without a recent count the average diluted count of the latest period is used; failing that,
+  // the count implied by profit and reported earnings per share; failing that, no market value is worked out.
+  const soI = instants(S.sharesOut), soTop = soI[soI.length - 1], soOld = !!soTop && T(tt.rev.end) - T(soTop.end) > 400 * DAY;
+  let shares = soTop && !soOld ? soTop.val : null;
   if (shares == null || (sdLast && (shares < sdLast * 0.5 || shares > sdLast * 2))) shares = sdLast;
+  const epsRep = v('eps');
+  if (shares == null && ni > 0 && epsRep >= 0.05) { shares = ni / epsRep; out.notes.push('The share count is net income divided by reported earnings per share, because the SEC data has no recent share count for this company.'); }
+  if (shares == null) out.notes.push('The SEC data has no recent overall share count for this company (companies with more than one class of share often report each class separately), so market value and ratios based on it are not calculated.');
   const priceOk = out.price != null && out.cur === 'USD' && (!out.foreign || meta.ads === 1);
   if (out.price != null && !priceOk) out.notes.push(out.cur !== 'USD' ? 'This company reports in ' + out.cur + ', so ratios that compare the US share price with reported figures are not calculated.' : 'This is a foreign listing and the number of ordinary shares per listed share is not confirmed, so price-based ratios are not calculated.');
   const mcap = priceOk && shares ? out.price * shares : null;
   const ev = mcap != null ? mcap + (debt || 0) - (cashAll || 0) : null;
-  let eps = v('eps');
-  { const calc = ni != null && shares ? ni / shares : null; if (calc != null && (eps == null || eps / calc > 2 || eps / calc < 0.5)) { eps = calc; out.notes.push('Earnings per share is net income divided by the share count, because the per-share figure in the SEC data was missing or did not match the current share count.'); } }
+  let eps = epsRep, epsOff = false;   // epsOff: the reported per-share figure and the share count disagree, so the per-share numbers deserve a second look
+  { const calc = ni != null && shares ? ni / shares : null; if (calc != null && (eps == null || eps / calc > 2 || eps / calc < 0.5)) { epsOff = eps != null; eps = calc; out.notes.push('Earnings per share is net income divided by the share count, because the per-share figure in the SEC data was missing or did not match the current share count.'); } }
 
   out.hdr = { mcap: r2(mcap, 0), ev: r2(ev, 0), pe: priceOk && eps > 0 ? r2(out.price / eps) : null, pb: r2(div(mcap, b0.equity > 0 ? b0.equity : null)), ps: r2(div(mcap, rev)), pfcf: fcf > 0 ? r2(div(mcap, fcf)) : null, evEbitda: ebitda > 0 ? r2(div(ev, ebitda)) : null, evRev: r2(div(ev, rev)), ey: priceOk && eps != null ? r2(pctOf(eps, out.price)) : null, eps: r2(eps), shares: r2(shares, 0) };
+  if (epsOff) out.hdr.epsOff = true;
 
   // ---- Piotroski F-Score on the last two full fiscal years
   const f0 = bal(E0), f1 = bal(E1); const P = [];

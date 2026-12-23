@@ -91,11 +91,12 @@ export function screenRow(d, sic, top) {
   const rk = {}; for (const x of (card && card.ranks) || []) rk[x.key] = x.light === 'na' ? null : x.rank;
   const gr = ranks && ranks.graham && ranks.graham.gap !== null ? ranks.graham : null, range = ranks && ranks.range && ranks.range.mid > 0 ? ranks.range : null, usd = (d.cur || 'USD') === 'USD';
   // figures worth a second look before trusting the per-share numbers:
-  //   s  the share count disagrees with the one implied by profit and earnings per share (often more than one share class)
+  //   s  the share count disagrees with reported earnings per share (a recent share split, or more than one share class)
   //   g  profit is far above operating profit, so it includes large one-off gains
   //   p  the projected price is more than six times the share price
   let q = '';
-  if (h.shares > 0 && h.eps > 0 && inc.ni > 0) { const ratio = h.shares / (inc.ni / h.eps); if (ratio < 0.8 || ratio > 1.25) q += 's'; }
+  if (h.epsOff) q += 's';
+  else if (h.shares > 0 && h.eps > 0 && inc.ni > 0) { const ratio = h.shares / (inc.ni / h.eps); if (ratio < 0.8 || ratio > 1.25) q += 's'; }
   if (inc.ni > 0 && typeof inc.oi === 'number' && inc.ni > 1.8 * Math.max(inc.oi, 0)) q += 'g';
   if (range && range.mid > 6 * d.price) q += 'p';
   const o = {
