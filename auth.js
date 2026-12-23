@@ -16,7 +16,7 @@
   var UNLOCK_KEY = 'hsr_unlocked_v1';      // the pages' own "show the members' sections" switch
   var VIA_KEY = 'hsr_via_login_v1';        // set when that switch was turned on by a sign-in
   var CACHE_KEY = 'hsr_account_v1';        // last known account, used if the check cannot be reached
-  var PAGES = /^(index|portfolio|stock|updates|top|method|account|admin)\.html(#[A-Za-z0-9_.\-]*)?$/;
+  var PAGES = /^(index|portfolio|stock|updates|top|screener|method|account|admin)\.html(#[A-Za-z0-9_.\-]*)?$/;
 
   var configured = !!(CFG.url && CFG.key);
   // A password-reset link is meant to open reset.html. If it lands on another page (it falls back
@@ -62,6 +62,7 @@
   HS.describe = function (a) {
     if (!a) return { key: 'none', text: 'No account details were found for this sign-in.' };
     if (a.role === 'admin') return { key: 'admin', text: 'Admin account.' };
+    if (a.device_blocked) return { key: 'device', text: 'This account is already in use on ' + (a.device_max || 3) + ' devices, so this one cannot open the members\' pages yet. Remove a device on My account and this one takes its place.' };
     if (a.status === 'removed') return { key: 'removed', text: 'This account no longer has access.' };
     if (a.status === 'pending') return { key: 'pending', text: 'Your account is waiting for approval. I will switch it on once your membership is confirmed.' };
     if (!a.starts_on || !a.expires_on) return { key: 'pending', text: 'Your account is approved, but its dates are not set yet.' };
@@ -109,7 +110,7 @@
 
   // ---- members' sections ----
   function gatedShown() {
-    var ids = ['updatesContent', 'holdingsContent', 'portfolioContent', 'stockContent', 'topContent'], i, el;
+    var ids = ['updatesContent', 'holdingsContent', 'portfolioContent', 'stockContent', 'topContent', 'screenContent'], i, el;
     for (i = 0; i < ids.length; i++) {
       el = document.getElementById(ids[i]);
       if (el && el.style.display !== 'none') return true;
@@ -166,7 +167,7 @@
         link('Request access', 'signup.html', false);
       } else {
         var d = HS.describe(HS.account);
-        gate.appendChild(el('h4', '', d.key === 'pending' ? 'Almost there' : 'Members only'));
+        gate.appendChild(el('h4', '', d.key === 'pending' ? 'Almost there' : d.key === 'device' ? 'Device limit reached' : 'Members only'));
         gate.appendChild(el('p', '', d.text));
         link('My account', 'account.html', true);
         if (d.key === 'expired' || d.key === 'removed') link('Contact', 'index.html#contact', false);
@@ -175,14 +176,69 @@
     });
   }
 
+  // ---- devices ----
+  // An account works on a few devices (three, unless the site owner changes it). Each time a signed-in page opens,
+  // this browser is noted with the database, which keeps the count and decides. The browser is known by a random
+  // name it keeps, plus a rough description of the machine so that clearing its data does not use up another place.
+  var DEVICE_KEY = 'hsr_device_v1';
+  function deviceOs() {
+    var u = navigator.userAgent || '', touch = navigator.maxTouchPoints || 0;
+    if (/iPhone|iPod/.test(u)) return 'iPhone';
+    if (/iPad/.test(u) || (/Macintosh/.test(u) && touch > 1)) return 'iPad';
+    if (/Android/.test(u)) return 'Android';
+    if (/Windows/.test(u)) return 'Windows';
+    if (/CrOS/.test(u)) return 'Chromebook';
+    if (/Macintosh|Mac OS X/.test(u)) return 'Mac';
+    if (/Linux/.test(u)) return 'Linux';
+    return 'Other';
+  }
+  function deviceLabel() {
+    var u = navigator.userAgent || '';
+    var b = /Edg\//.test(u) ? 'Edge' : /OPR\/|Opera/.test(u) ? 'Opera' : /Firefox\/|FxiOS/.test(u) ? 'Firefox' : /Chrome\/|CriOS/.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : 'Browser';
+    return b + ' on ' + deviceOs();
+  }
+  function deviceSig() {
+    try {
+      var os = deviceOs(), phone = /iPhone|iPad|Android/.test(os), s = window.screen || {};
+      return [os, phone ? 'm' : 'd', navigator.hardwareConcurrency || 0, navigator.deviceMemory || 0, navigator.maxTouchPoints || 0, String(navigator.language || '').slice(0, 5),
+        phone ? Math.min(s.width || 0, s.height || 0) + 'x' + Math.max(s.width || 0, s.height || 0) : ''].join('|');
+    } catch (e) { return ''; }
+  }
+  function deviceId() {
+    var v = ls('get', DEVICE_KEY);
+    if (v && /^[a-f0-9]{32}$/.test(v)) return v;
+    var hex = '';
+    try { var a = new Uint8Array(16); crypto.getRandomValues(a); for (var i = 0; i < a.length; i++) hex += ('0' + a[i].toString(16)).slice(-2); }
+    catch (e) { while (hex.length < 32) hex += Math.floor(Math.random() * 16).toString(16); }
+    ls('set', DEVICE_KEY, hex);
+    // where the browser will not keep anything, every page would look like a new device: use the description instead
+    if (ls('get', DEVICE_KEY) !== hex) { var sig = deviceSig(), h = 0; for (var j = 0; j < sig.length; j++) h = (h * 31 + sig.charCodeAt(j)) >>> 0; return 'sig:' + ('0000000' + h.toString(16)).slice(-8) + ':' + sig.length; }
+    return hex;
+  }
+  function registerDevice() {
+    HS.device = null;
+    if (!HS.session || !HS.client) return Promise.resolve();
+    return HS.client.rpc('register_device', { p_device: deviceId(), p_sig: deviceSig(), p_label: deviceLabel() }).then(function (res) {
+      // an error means the database step is not in yet, or it could not be reached: no limit is applied here
+      if (!res.error && res.data && typeof res.data === 'object') HS.device = res.data;
+    }, function () {});
+  }
+
   // ---- session ----
   function loadAccount() {
-    if (!HS.session) { HS.account = null; ls('del', CACHE_KEY); return Promise.resolve(); }
-    return HS.client.rpc('my_account').then(function (res) {
+    if (!HS.session) { HS.account = null; HS.device = null; ls('del', CACHE_KEY); return Promise.resolve(); }
+    return Promise.all([HS.client.rpc('my_account'), registerDevice()]).then(function (both) {
+      var res = both[0];
       if (res.error) throw res.error;
       var row = Array.isArray(res.data) ? res.data[0] : res.data;
       HS.account = row || null;
       if (row) ls('set', CACHE_KEY, JSON.stringify({ uid: HS.session.user.id, a: row }));
+      // this device was turned away (the account is in use on its full number of devices): the database gives it
+      // nothing, so the pages say why instead of looking broken
+      if (row && row.role !== 'admin' && HS.device && HS.device.ok === false && HS.device.reason === 'limit') {
+        HS.account = {}; for (var k in row) HS.account[k] = row[k];
+        HS.account.is_active = false; HS.account.device_blocked = true; HS.account.device_max = HS.device.max || 3;
+      }
     }).catch(function () {
       // could not reach the database: fall back to what we knew last time for this same sign-in
       try {

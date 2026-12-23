@@ -64,7 +64,8 @@
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', href: 'research.html', page: 'research.html' },
       { label: 'Updates', href: 'updates.html', page: 'updates.html' },
-      { label: 'Top ranked stocks', href: 'top.html', page: 'top.html' }
+      { label: 'Top ranked stocks', href: 'top.html', page: 'top.html' },
+      { label: 'Screener', href: 'screener.html', page: 'screener.html' }
     ] },
     { label: 'Stats', icon: 'bars', href: home('stats-section'), id: 'stats-section' },
     { label: 'Sign up', icon: 'plus', href: home('signup'), id: 'signup' }
@@ -72,7 +73,7 @@
 
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
-  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html') openGroups.research = true;
+  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html' || page === 'screener.html') openGroups.research = true;
   if (onHome || page === 'method.html') openGroups.home = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
   var SECTION_GROUP = { updates: 'research', method: 'home' };
@@ -379,4 +380,42 @@
     drawMembers();
     if (wasUnlocked) loadHoldings();
   });
+})();
+
+// ---- a "back to top" button, on every page: it appears once a long page has been scrolled well down ----
+(function () {
+  'use strict';
+  if (document.getElementById('hsTop')) return;
+  var btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'hsTop'; btn.hidden = true; btn.setAttribute('aria-label', 'Back to the top of the page'); btn.title = 'Back to top';
+  btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span>Top</span>';
+  var css = document.createElement('style');
+  css.textContent = '#hsTop{position:fixed;right:22px;bottom:22px;z-index:60;display:inline-flex;align-items:center;gap:7px;padding:10px 16px 10px 13px;border:1px solid #d5deee;border-radius:999px;background:#fff;color:#172a6e;font:inherit;font-size:.86rem;font-weight:700;cursor:pointer;box-shadow:0 10px 28px -12px rgba(23,42,110,.55);opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s,background .15s,color .15s}' +
+    '#hsTop.show{opacity:1;transform:none}#hsTop[hidden]{display:none}' +
+    '#hsTop:hover,#hsTop:focus-visible{background:#1d4ed8;border-color:#1d4ed8;color:#fff;outline:0}#hsTop:focus-visible{box-shadow:0 0 0 3px rgba(29,78,216,.3)}' +
+    '#hsTop svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}' +
+    '#hsTop.up{bottom:76px}' +                                    // clear of a page\'s own tools in that corner (the report page)
+    '@media(max-width:560px){#hsTop{right:14px;bottom:14px;padding:0;width:46px;height:46px;justify-content:center}#hsTop span{display:none}#hsTop svg{width:19px;height:19px}#hsTop.up{bottom:70px}}' +
+    '@media(prefers-reduced-motion:reduce){#hsTop{transition:none}}@media print{#hsTop{display:none!important}}';
+  document.head.appendChild(css);
+  (document.body || document.documentElement).appendChild(btn);
+  var shown = false, timer = null, ticking = false;
+  function check() {
+    ticking = false;
+    var doc = document.documentElement, view = window.innerHeight || doc.clientHeight, tall = doc.scrollHeight > view * 2, far = window.scrollY > Math.max(600, view * 0.9);
+    var want = tall && far;
+    btn.classList.toggle('up', !!document.querySelector('.rp-tools'));
+    if (want === shown) return; shown = want; clearTimeout(timer);
+    if (want) { btn.hidden = false; requestAnimationFrame(function () { btn.classList.add('show'); }); }
+    else { btn.classList.remove('show'); timer = setTimeout(function () { if (!shown) btn.hidden = true; }, 220); }
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(check); } }
+  window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onScroll);
+  btn.addEventListener('click', function () {
+    var calm = false; try { calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    try { window.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+    // for keyboard and screen-reader users, land on the start of the page as well
+    var h = document.querySelector('h1'); if (h) { try { if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; h.focus({ preventScroll: true }); } catch (e) {} }
+  });
+  check();
 })();

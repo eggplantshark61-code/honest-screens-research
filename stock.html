@@ -484,7 +484,9 @@
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function has(v){return v!==null&&v!==undefined&&isFinite(v)}
   // a stock opened from Research > Top ranked stocks goes back to that list, not to the portfolio
-  (function(){try{if(/[?&]from=top(&|$)/.test(location.search)){var b=document.getElementById('backLink');b.setAttribute('href','top.html');b.innerHTML='&larr; Back to Top ranked stocks';}}catch(e){}})();
+  (function(){try{var b=document.getElementById('backLink');
+    if(/[?&]from=top(&|$)/.test(location.search)){b.setAttribute('href','top.html');b.innerHTML='&larr; Back to Top ranked stocks';}
+    else if(/[?&]from=screen(&|$)/.test(location.search)){b.setAttribute('href','screener.html');b.innerHTML='&larr; Back to the screener';}}catch(e){}})();
   // the day's change, next to the price: "+$1.50 (+0.60%) on the day"
   function dayHtml(d){
     var y=d&&d.day;if(!y||!has(y.pct)||!has(y.chg))return '';
@@ -507,6 +509,31 @@
   function row(label,val,hint){return '<div class="srow"><span>'+label+(hint?'<small>'+hint+'</small>':'')+'</span><b>'+val+'</b></div>'}
   function card(title,sub,rows){return '<div class="scard"><h3>'+title+'</h3>'+(sub?'<p class="scard-sub">'+sub+'</p>':'')+rows.join('')+'</div>'}
 
+  // the stock on screen, and the line under its name: price, when it is from, and the day's change
+  var shown=null;
+  function priceLine(d){
+    if(!has(d.price))return;
+    var a=document.getElementById('hAsOf');a.style.display='';
+    a.innerHTML='Price <b>$'+num(d.price)+'</b> '+(/ ET$/.test(d.priceDate||'')?'at <b>'+esc(d.priceDate)+'</b>':'at the <b>'+esc(d.priceDate||'')+'</b> close')+dayHtml(d);
+  }
+  // prices of the holdings were refreshed in the background: update this holding's price line and return in place
+  window.addEventListener('hs:prices',function(){
+    var d=shown;if(!d||!d.pos||!window.HSData||!HSData.priceOf)return;
+    HSData.priceOf(d.t).then(function(x){
+      if(!x||shown!==d||!has(x.price))return;
+      d.price=x.price;d.priceDate=x.priceDate;if(x.day)d.day=x.day;else delete d.day;d.pos.last=x.price;priceLine(d);
+      var r=document.getElementById('tRet');if(r&&d.pos.open>0)r.innerHTML=signed(Math.round((d.pos.last/d.pos.open-1)*10000)/100,2);
+    },function(){});
+  });
+  // a searched stock: its insider filings are read once the page is up, and the section is filled in when they arrive
+  function fillInsiders(d){
+    if(!d.searched||!d.ins||!(d.ins.pending>0)||!window.HSData||!HSData.insiders||!window.HSRanks)return;
+    var tries=0,redraw=function(){var box=document.getElementById('rkOwn');if(box&&shown===d)box.innerHTML=HSRanks.ownershipHtml(d)};
+    (function next(){
+      HSData.insiders(d.t).then(function(ins){if(shown!==d)return;d.ins=ins;redraw();if(ins.pending>0&&++tries<3)next()},
+        function(){if(shown!==d||!d.ins)return;d.ins.loading=false;redraw()});
+    })();
+  }
   function render(d,idx){
     var t=esc(d.t),cur=d.cur||'USD',p=d.pos,h=[];
     document.title=(d.searched&&d.name===String(d.name).toUpperCase()?String(d.name).toLowerCase().replace(/(^|[\s.\-&\/(])([a-z])/g,function(m,a,b){return a+b.toUpperCase()}):d.name)+' ('+d.t+') — Honest Screens';
@@ -514,14 +541,14 @@
     var tidy=function(n){n=String(n||'');return n&&n===n.toUpperCase()?n.toLowerCase().replace(/(^|[\s.\-&\/(])([a-z])/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(Lp|Llc|Plc|Adr|Nv|Sa|Ag|Se|Ii|Iii|Usa|Us)\b/g,function(m){return m.toUpperCase()}):n};
     document.getElementById('hName').innerHTML=esc(p&&p.n?p.n:tidy(d.name))+' <span class="grad-text">('+t+')</span>';
     document.getElementById('hSub').textContent=[tidy(d.name),d.exch,d.sic].filter(Boolean).join(' · ');
-    if(has(d.price)){var a=document.getElementById('hAsOf');a.style.display='';a.innerHTML='Price <b>$'+num(d.price)+'</b> '+(/ ET$/.test(d.priceDate||'')?'at <b>'+esc(d.priceDate)+'</b>':'at the <b>'+esc(d.priceDate||'')+'</b> close')+dayHtml(d);}
+    shown=d;priceLine(d);
 
     // the position in the portfolio
     if(p){
       var r=Math.round((p.last/p.open-1)*10000)/100;
       h.push('<div class="tiles">'+
         '<div class="tile"><h3>'+esc(p.d)+'</h3><p>Opened at $'+num(p.open)+'</p></div>'+
-        '<div class="tile"><h3>'+signed(r,2)+'</h3><p>Return since the open price</p></div>'+
+        '<div class="tile"><h3 id="tRet">'+signed(r,2)+'</h3><p>Return since the open price</p></div>'+
         '<div class="tile"><h3>'+num(p.w)+'%</h3><p>Share of the whole book</p></div>'+
         '<div class="tile"><h3 class="tile-s">'+esc(p.group||'')+'</h3><p>'+(p.notes?esc(p.notes):'Portfolio group')+'</p></div></div>');
     }
@@ -607,6 +634,7 @@
       '<div class="score"><p>Altman Z-Score</p><h3>'+(has(S.altman)?num(S.altman):'&ndash;')+'</h3>'+(zone?'<em class="'+zone[0]+'">'+zone[1]+'</em>':'')+'<span>Balance-sheet stress. Above 2.99 is safe, below 1.81 is distress</span></div>'+
       '<div class="score"><p>Beneish M-Score</p><h3>'+(has(S.beneish)?num(S.beneish):'&ndash;')+'</h3>'+(mz?'<em class="'+mz[0]+'">'+mz[1]+'</em>':'')+'<span>Accounting-quality screen. Below -1.78 is the normal range</span></div></div>');
 
+    if(d.searched&&d.ins&&d.ins.pending>0&&!(d.ins.tx&&d.ins.tx.length)&&window.HSData&&HSData.insiders)d.ins.loading=true;
     if(window.HSRanks){try{h.push(HSRanks.sectionHtml(d));}catch(e){}}
 
     h.push(fvSection(d));
@@ -630,6 +658,7 @@
 
     document.getElementById('stockBody').innerHTML=h.join('');
     drawChart(d);
+    fillInsiders(d);
   }
   // ---- the price chart (chart.js): bars come with a searched stock, or from the evening price job for a holding
   function drawChart(d){

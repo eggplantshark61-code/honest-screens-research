@@ -218,7 +218,7 @@
       '<p><b>Price stability, price growth persistence and price momentum</b> come from the daily price history and are refreshed after each market close. Stability measures how much the weekly price change has varied over up to five years. Persistence counts how often the price stood higher than a year earlier, checked every quarter over up to ten years. Momentum combines the last six and twelve months into a rank from 1, the strongest, to 5.</p>' +
       '<p><b>Safety</b> combines financial strength (60%) and earnings predictability (40%) into a rank from 1, the steadiest, to 5.</p>' +
       '<p>These are Honest Screens\' own formulas, built only from company filings. The scales were set so that our grades fall in a similar range to the ones established research services give the same companies, but they are not ratings from any other service and they use fixed cut-offs, not a ranking against other companies. They are educational and are not a recommendation.</p></details>';
-    return h + ownershipHtml(d);
+    return h + '<div id="rkOwn">' + ownershipHtml(d) + '</div>';
   }
 
   // ------------------------------------------------------------------ who is buying and selling (public SEC filings)
@@ -240,6 +240,8 @@
     var ins = d.ins; if (!ins) return '';
     var head = '<div class="group-head"><h3>Insider transactions</h3><span>Open-market buys and sells reported to the SEC, last 12 months</span></div>';
     var tx = ins.tx || [], t = ins.totals || {};
+    // a searched stock: its filings are read after the page is up, so say so rather than "none reported"
+    if (!tx.length && ins.loading && ins.pending > 0) return head + '<div class="state" id="rkInsLoad" style="margin-bottom:34px"><p style="margin:0;line-height:1.6">Reading ' + ins.pending + ' insider filing' + (ins.pending === 1 ? '' : 's') + ' from the SEC&hellip; This section fills in within a few seconds.</p></div>';
     if (!tx.length) return head + '<div class="state" style="margin-bottom:34px"><p style="margin:0;line-height:1.6">No open-market purchases or sales by insiders were reported in the last twelve months' + (ins.filings ? ' (' + ins.filings + ' Form 4 filings were checked; they covered awards, option exercises or tax withholding).' : '. Companies based outside the US often do not file these forms.') + '</p></div>';
     var rows = function (list) { return list.map(function (x) { return '<tr><td data-label="Date">' + esc(day(x.d)) + '</td><td class="inv" data-label="Insider">' + esc(x.n) + '<small>' + esc(x.r) + '</small></td><td data-label="Trade"><span class="own-' + (x.k === 'B' ? 'buy' : 'sell') + '">' + (x.k === 'B' ? 'Buy' : 'Sell') + '</span></td><td class="num" data-label="Shares">' + count(x.sh) + '</td><td class="num" data-label="Price">' + (ok(x.px) ? money(x.px) : '&ndash;') + '</td><td class="num" data-label="Value">' + (x.v > 0 ? dollars(x.v) : '&ndash;') + '</td></tr>'; }).join(''); };
     var th = '<thead><tr><th>Date</th><th>Insider</th><th>Trade</th><th class="num">Shares</th><th class="num">Price</th><th class="num">Value</th></tr></thead>';

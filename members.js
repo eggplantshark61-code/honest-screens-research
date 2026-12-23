@@ -22,14 +22,15 @@
   function signInNote(target, next) {
     var HS = auth();
     target.textContent = '';
-    var p = el('p', 'upd-note', HS && HS.session ? 'This opens once your membership is active. ' : 'This is now behind member sign-in. ');
+    var blocked = HS && HS.account && HS.account.device_blocked;   // signed in, but on a device over the account's limit
+    var p = el('p', 'upd-note', blocked ? 'This account is already in use on ' + (HS.account.device_max || 3) + ' devices, so this one cannot open it yet. Remove a device on ' : HS && HS.session ? 'This opens once your membership is active. ' : 'This is now behind member sign-in. ');
     var a = el('a', '', HS && HS.session ? 'My account' : 'Sign in to see it');
     a.href = HS && HS.session ? 'account.html' : 'login.html?next=' + encodeURIComponent(next);
     p.appendChild(a); target.appendChild(p);
   }
 
   // ------------------------------------------------------------------ data
-  var cache = { uid: null, portfolio: null };
+  var cache = { uid: null, portfolio: null }, refreshing = false;
   function userId() { var HS = auth(); return HS && HS.session ? HS.session.user.id : null; }
   function portfolio() {
     if (!active()) return Promise.reject(new Error('signin'));
@@ -52,16 +53,22 @@
           };
         });
       };
-      // In market hours, prices older than LIVE_MINUTES are refreshed first (the "stock-lookup" function does it and
-      // checks again itself). If that takes too long or fails, the page shows the prices it already has.
-      cache.portfolio = read().then(function (p) {
-        if (!pricesAreOld(p.settings)) return p;
-        var giveUp = new Promise(function (res) { setTimeout(function () { res(null); }, 8000); });
-        return Promise.race([ask({ action: 'prices' }).catch(function () { return null; }), giveUp]).then(function (j) {
-          return j && j.refreshed ? read().catch(function () { return p; }) : p;
-        });
-      });
-      cache.portfolio.catch(function () { cache.portfolio = null; });
+      // The page gets the saved prices at once. In market hours, when they are older than LIVE_MINUTES, the
+      // "stock-lookup" function is asked to refresh them in the background (it checks again itself); when it has,
+      // the fresh figures replace the saved ones and the pages that show prices are told to redraw ("hs:prices").
+      var first = read(), uid = userId();
+      cache.portfolio = first;
+      first.then(function (p) {
+        if (refreshing || !pricesAreOld(p.settings)) return;
+        refreshing = true;
+        ask({ action: 'prices' }).then(function (j) {
+          refreshing = false;
+          if (!j || !j.refreshed || userId() !== uid) return;
+          var fresh = read();
+          fresh.then(function () { if (userId() !== uid || cache.portfolio !== first) return; cache.portfolio = fresh; try { window.dispatchEvent(new Event('hs:prices')); } catch (e) {} }, function () {});
+        }, function () { refreshing = false; });
+      }, function () {});
+      cache.portfolio.catch(function () { if (cache.portfolio === first) cache.portfolio = null; });
     }
     return cache.portfolio;
   }
@@ -175,6 +182,28 @@
       var row = !res.error && res.data && res.data[0]; return row && row.data && Array.isArray(row.data.rows) ? row.data.rows : null;
     }, function () { return null; });
   }
+  // the insider trades of a searched stock are read after its page is on screen (the function keeps what it reads)
+  function insiders(t) { return ask({ action: 'insiders', t: t }).then(function (j) { if (!j.ins || typeof j.ins !== 'object') throw new Error('failed'); return j.ins; }); }
+  // the figures of every company from the weekly run, for the Screener page: one saved row, read once per page
+  var screenerData = null;
+  function screener() {
+    if (!active()) return Promise.reject(new Error('signin'));
+    if (!screenerData) {
+      screenerData = auth().client.from('screener').select('data,updated_at').limit(1).then(function (res) {
+        if (res.error) throw res.error;
+        var row = (res.data || [])[0]; return row && row.data && Array.isArray(row.data.rows) ? { data: row.data, updated: row.updated_at } : null;
+      });
+      screenerData.catch(function () { screenerData = null; });
+    }
+    return screenerData;
+  }
+  // a holding's price, time and day change as they stand now (the stock page uses it when prices are refreshed)
+  function priceOf(t) {
+    return portfolio().then(function (p) {
+      var r = p.open.filter(function (x) { return x.ticker === t && isStock(x); })[0]; if (!r) return null;
+      return { price: +r.last_price, open: +(r.avg_cost || r.open_price), priceDate: p.settings ? pricedLabel(p.settings) : '', day: dayOf(r, p.settings) };
+    });
+  }
   function lookup(t) { return ask({ action: 'stock', t: t }).then(function (j) { if (!j.data || typeof j.data !== 'object') throw new Error('failed'); return j.data; }); }
   // suggestions for the search bar: holdings that match come first, then the SEC list of companies
   function search(q) {
@@ -241,6 +270,7 @@
     reports: reports,
     portfolio: portfolio,
     recent: { list: recentList, add: recentAdd, clear: function () { recentSave([]); } },
+    insiders: insiders, screener: screener, priceOf: priceOf,
     getJSON: getJSON,
     search: search,
     bars: bars,
@@ -437,5 +467,7 @@
     setTimeout(stockPage, 900);   // after the page's own loader has had its say
   }
   document.addEventListener('hs-auth', run);
+  // prices were refreshed in the background: draw the holdings again with them
+  window.addEventListener('hs:prices', function () { portfolioFor = null; portfolioPage(); });
   run();
 })();

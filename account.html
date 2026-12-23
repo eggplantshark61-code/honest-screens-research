@@ -162,6 +162,16 @@
   .page-head{margin-bottom:26px}
   .page-head h1{font-size:clamp(1.9rem,4vw,2.6rem);margin:8px 0 8px}
   .page-head p{color:var(--muted);max-width:640px}
+  /* the devices this account is used on */
+  .badge.device{color:var(--red);background:#fdecee}
+  .dev-note{font-size:.88rem;color:var(--muted);margin:0 0 12px;line-height:1.5}
+  .devs{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .devs li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
+  .devs li:first-child{border-top:0}
+  .devs b{display:block;font-size:.95rem}
+  .devs span{display:block;font-size:.8rem;color:var(--muted);margin-top:2px}
+  .devs em{font-style:normal;font-size:.74rem;font-weight:700;color:var(--green);background:#e4f5ee;padding:3px 10px;border-radius:999px;white-space:nowrap}
+  .devs .dev-rm{font-size:.86rem;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -205,6 +215,13 @@
             <dt>Ends</dt><dd id="aEnd"></dd>
           </dl>
           <div class="hs-gate-btns" style="justify-content:flex-start;margin-top:18px" id="aBtns"></div>
+          <div id="devBox" hidden>
+            <hr class="auth-sep">
+            <h3 style="font-size:1.05rem;margin-bottom:6px">Your devices</h3>
+            <p class="dev-note" id="devNote"></p>
+            <div class="msg" id="msg3" role="alert"></div>
+            <ul class="devs" id="devList"></ul>
+          </div>
           <hr class="auth-sep">
           <h3 style="font-size:1.05rem;margin-bottom:12px">Change your password</h3>
           <div class="msg" id="msg2" role="alert"></div>
@@ -240,7 +257,7 @@
   function hide(el){el.className='msg';el.textContent='';}
   function busyBtn(b,on,label){b.disabled=on;if(label)b.textContent=label;}
 
-  var PLAN={'6mo':'6 months','1yr':'1 year'}, BADGE={active:'Active',pending:'Waiting for approval',expired:'Ended',removed:'No access',early:'Not started yet',admin:'Admin',none:'Unknown'};
+  var PLAN={'6mo':'6 months','1yr':'1 year'}, BADGE={active:'Active',pending:'Waiting for approval',expired:'Ended',removed:'No access',early:'Not started yet',admin:'Admin',device:'Device limit reached',none:'Unknown'};
   HS.ready.then(function(){
     if(!HS.configured){ $('statusLine').textContent=''; show($('msg'),'info','Sign-in is not switched on yet.'); return; }
     if(!HS.session){ location.replace('login.html?next=account.html'); return; }
@@ -258,6 +275,52 @@
     if(a&&a.role==='admin') link('Admin page','admin.html',false);
     if(d.key==='expired'||d.key==='removed') link('Get in touch','index.html#contact',true);
     $('acct').hidden=false;
+    loadDevices();
+  });
+  // ---- the devices this account is used on (the database keeps the list and the limit)
+  function when(iso){
+    var d=new Date(iso); if(isNaN(d)) return '';
+    var days=Math.floor((Date.now()-d.getTime())/86400000);
+    return days<=0?'today':days===1?'yesterday':days<7?days+' days ago':HS.fmtDate(String(iso).slice(0,10));
+  }
+  function loadDevices(keep){
+    if(!HS.client||!HS.session) return;
+    HS.client.rpc('my_devices').then(function(res){
+      var m=res&&!res.error?res.data:null;
+      if(!m||typeof m!=='object'||m.admin||!Array.isArray(m.devices)){ $('devBox').hidden=true; return; }
+      var blocked=!!(HS.account&&HS.account.device_blocked), list=$('devList'); list.textContent='';
+      if(!m.devices.length&&!blocked){ $('devBox').hidden=true; return; }
+      $('devNote').textContent='Your account can be used on up to '+m.max+' devices. '+(m.removals_left>0?'You can remove '+(m.removals_left===1?'1 more device':'up to '+m.removals_left+' devices')+' in the next 30 days.':'You have removed 3 devices in the last 30 days, so no more can be removed for now.');
+      if(blocked) show($('msg3'),'err','This device is not on the list, because '+m.max+' are already in use. Remove one below and this device takes its place.'); else if(!keep) hide($('msg3'));
+      m.devices.forEach(function(d){
+        var li=document.createElement('li'), txt=document.createElement('div'), b=document.createElement('b'), s=document.createElement('span');
+        b.textContent=d.label||'Unknown device'; s.textContent='First used '+when(d.first_seen)+' \u00b7 last used '+when(d.last_seen);
+        txt.appendChild(b); txt.appendChild(s); li.appendChild(txt);
+        if(d.current){ var me=document.createElement('em'); me.textContent='This device'; li.appendChild(me); }
+        else if(m.removals_left>0){
+          var rm=document.createElement('button'); rm.type='button'; rm.className='linkish dev-rm'; rm.textContent='Remove'; rm.setAttribute('data-key',d.key); rm.setAttribute('aria-label','Remove '+(d.label||'this device'));
+          li.appendChild(rm);
+        }
+        list.appendChild(li);
+      });
+      $('devBox').hidden=false;
+    },function(){ $('devBox').hidden=true; });
+  }
+  var removing=false;
+  $('devList').addEventListener('click',function(e){
+    var b=e.target.closest?e.target.closest('button.dev-rm'):null; if(!b||removing) return;
+    // ask once more in place (a second click within a few seconds does it)
+    if(b.getAttribute('data-sure')!=='1'){ b.setAttribute('data-sure','1'); b.textContent='Remove it? Click again'; setTimeout(function(){ if(b.isConnected&&!removing){ b.removeAttribute('data-sure'); b.textContent='Remove'; } },5000); return; }
+    removing=true; b.disabled=true; b.textContent='Removing\u2026';
+    HS.client.rpc('remove_device',{p_key:b.getAttribute('data-key')}).then(function(res){
+      if(res.error) throw res.error;
+      var r=res.data||{};
+      if(r.ok){ return HS.refresh().then(function(){ location.reload(); }); }
+      removing=false;
+      if(r.reason==='rate') show($('msg3'),'err','You have removed 3 devices in the last 30 days. You can remove another on '+(r.again_on?HS.fmtDate(r.again_on):'a later date')+'. If you need it sooner, get in touch.');
+      else show($('msg3'),'err','That device is no longer on the list.');
+      loadDevices(true);
+    }).catch(function(err){ removing=false; show($('msg3'),'err',HS.explain(err)); loadDevices(true); });
   });
   var busy=false;
   $('f').addEventListener('submit',function(e){
