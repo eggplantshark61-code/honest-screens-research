@@ -327,6 +327,8 @@
     recent: { list: recentList, add: recentAdd, clear: function () { recentSave([]); }, remove: function (t) { recentSave(recentList().filter(function (x) { return x.t !== t; })); } },
     insiders: insiders, screener: screener, priceOf: priceOf, worth: worth, ccText: ccText,
     // the saved charts of stocks already looked up, for the Recent page (nothing is fetched from the price service)
+    // the daily Markets notes that have been published, newest first
+    marketNotes: function (limit) { if (!active()) return Promise.reject(new Error('signin')); return auth().client.from('market_notes').select('id,day,title,body,words,facts,published_at').eq('status', 'published').order('day', { ascending: false }).limit(limit || 30).then(function (res) { if (res.error) throw res.error; return res.data || []; }); },
     recentCharts: function (list) { return ask({ action: 'recent', t: (list || []).slice(0, RECENT_MAX) }); },
     getJSON: getJSON,
     search: search,

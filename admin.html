@@ -220,6 +220,7 @@
         <button class="adm-tab" type="button" role="tab" id="tabUpdates" aria-selected="false">Updates</button>
         <button class="adm-tab" type="button" role="tab" id="tabPortfolio" aria-selected="false">Portfolio</button>
         <button class="adm-tab" type="button" role="tab" id="tabResearch" aria-selected="false">Research</button>
+        <button class="adm-tab" type="button" role="tab" id="tabMarkets" aria-selected="false">Markets</button>
         <button class="adm-tab" type="button" role="tab" id="tabActivity" aria-selected="false">Activity</button>
         <button class="adm-tab" type="button" id="reload" style="margin-left:auto">Reload</button>
       </div>
@@ -297,6 +298,20 @@
           <p style="margin:6px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddResearch" checked> Start a research draft for this stock</label> <span class="post-hint">It appears under Research when it is written.</span></p>
           <p style="margin:6px 0 0"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="pfAddAnnounce" checked> Announce on Discord</label> <span class="post-hint">The post says only &ldquo;Position bought&rdquo;. The stock is never named.</span></p>
           <div class="post-actions"><button class="btn btn-p" type="button" id="pfAddGo">Add position</button><span class="post-hint">Its summary page fills in after the next morning update.</span></div></div>
+      </div>
+      <div id="marketsTab" hidden>
+        <div class="msg" id="mkMsg" role="alert"></div>
+        <div class="post-form">
+          <h3>The Markets writer</h3>
+          <p class="post-hint" style="margin:0 0 12px">After each US close the writer (n8n) turns the day's public figures into one note of 500 words at most and hands it in here. Every number in a note is checked against the day's figures; anything that does not match is flagged and the note waits for you.</p>
+          <p style="margin:0 0 6px"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="mkEnabled"> Write a note each trading day</label></p>
+          <p style="margin:0 0 12px"><label style="display:inline-flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer"><input type="checkbox" id="mkAuto"> Publish a note on its own when nothing is flagged</label> <span class="post-hint">Left off, every note waits here for you to publish.</span></p>
+          <div class="fld"><label for="mkOutlook">Your outlook (for the writer only)</label><textarea class="inp" id="mkOutlook" maxlength="6000" style="min-height:150px" placeholder="For example: I think rates stay higher for longer and that matters most for small companies."></textarea>
+            <small>Write this yourself, in your own words. The writer uses it to decide what to emphasise and never quotes it or repeats a number from it. Do not paste text or figures from research you subscribe to.</small></div>
+          <div class="post-actions"><button class="btn btn-p" type="button" id="mkSave">Save settings</button><span class="post-hint" id="mkSaved"></span></div>
+        </div>
+        <div class="group-head"><h3>Notes</h3><span id="mkCount"></span></div>
+        <div id="mkList"></div>
       </div>
       <div id="researchTab" hidden>
         <div class="msg" id="rsMsg" role="alert"></div>
@@ -481,7 +496,7 @@
       if(!editing) resetForm();
       HS.client.rpc('discord_status').then(function(r){ channels=(r&&!r.error&&r.data)||[]; drawChannels(); },function(){ drawChannels(); });
       loadUpdates(); loadPortfolio();
-      if(location.hash==='#updates') tab('updates'); else if(location.hash==='#activity') tab('activity'); else if(location.hash==='#portfolio') tab('portfolio'); else if(location.hash==='#research') tab('research');
+      if(location.hash==='#updates') tab('updates'); else if(location.hash==='#activity') tab('activity'); else if(location.hash==='#portfolio') tab('portfolio'); else if(location.hash==='#research') tab('research'); else if(location.hash==='#markets') tab('markets');
     }).catch(function(err){ show($('msg'),'err','The member list could not be loaded. '+HS.explain(err)); });
   }
   // ---------------- updates log ----------------
@@ -859,6 +874,46 @@
         return announceTrade('buy',tellIt).then(function(note){ return settle(-w,viaCash,text,note); }); }); }).catch(pfFail);
   });
 
+  // ---------------- markets ----------------
+  // The daily Markets notes: the writer's settings, and each note to read, edit, publish, hide or delete.
+  var MK_STATUS={draft:['admin','Draft'],published:['active','Published'],hidden:['expired','Hidden']};
+  function mkMsg(kind,text){ show($('mkMsg'),kind,text); $('mkMsg').scrollIntoView({block:'nearest'}); }
+  function mkFail(err){ var m=(err&&err.message)||''; mkMsg('err',/500 words at most/.test(m)?m:(/market_notes|market_settings|PGRST205|42P01/.test(m+((err&&err.code)||''))?'The Markets tables are not set up yet. Run supabase-step24-markets.sql in Supabase.':HS.explain(err))); }
+  function mkWords(s){ var t=String(s||'').trim(); return t?t.split(/\s+/).length:0; }
+  function loadMarkets(){
+    return Promise.all([HS.client.from('market_settings').select('enabled,auto_publish,outlook').limit(1), HS.client.from('market_notes').select('id,day,status,title,body,words,checks,model,created_at').order('day',{ascending:false}).limit(60)]).then(function(r){
+      if(r[0].error) throw r[0].error; if(r[1].error) throw r[1].error;
+      var s=(r[0].data&&r[0].data[0])||{enabled:true,auto_publish:false,outlook:''};
+      $('mkEnabled').checked=s.enabled!==false; $('mkAuto').checked=!!s.auto_publish; $('mkOutlook').value=s.outlook||''; $('mkSaved').textContent='';
+      mkDraw(r[1].data||[]);
+    }).catch(mkFail);
+  }
+  function mkDraw(list){
+    var box=$('mkList'); box.textContent=''; $('mkCount').textContent=list.length?list.length+' most recent':'';
+    if(!list.length){ box.appendChild(el('p','post-hint','No notes yet. The first one arrives after the next market close, once the writer is active in n8n.')); return; }
+    list.forEach(function(n){
+      var card=el('div','post-form'), st=MK_STATUS[n.status]||MK_STATUS.draft, head=el('div','group-head'), h=el('h3','',HS.fmtDate(n.day)), pill=el('span','badge '+st[0],st[1]);
+      card.setAttribute('data-day',n.day); head.style.marginBottom='8px'; head.appendChild(h); head.appendChild(pill); card.appendChild(head);
+      var flags=Array.isArray(n.checks)?n.checks:[];
+      if(flags.length){ var w=el('div','pf-total'); w.style.marginBottom='10px'; w.appendChild(el('b','','Check before publishing: ')); var ul=el('ul'); ul.style.cssText='margin:6px 0 0;padding-left:20px'; flags.forEach(function(c){ ul.appendChild(el('li','',String((c&&c.text)||c).slice(0,300))); }); w.appendChild(ul); card.appendChild(w); }
+      var f1=el('div','fld'), t=el('input','inp'); t.type='text'; t.maxLength=160; t.value=n.title||''; t.setAttribute('aria-label','Title'); f1.appendChild(t); card.appendChild(f1);
+      var f2=el('div','fld'), b=el('textarea','inp'); b.style.minHeight='220px'; b.value=n.body||''; b.setAttribute('aria-label','Text of the note'); var count=el('small','',''); f2.appendChild(b); f2.appendChild(count); card.appendChild(f2);
+      var tally=function(){ var k=mkWords(b.value); count.textContent=k+' of 500 words'+(n.model?' \u00b7 written by '+n.model:''); count.style.color=k>500?'var(--red)':''; }; b.addEventListener('input',tally); tally();
+      var acts=el('div','post-actions'), save=el('button','btn btn-s','Save changes'), pub=el('button','btn btn-p',n.status==='published'?'Hide from members':'Publish'), del=el('button','btn btn-s','Delete'); [save,pub,del].forEach(function(x){ x.type='button'; acts.appendChild(x); }); card.appendChild(acts);
+      var write=function(row,done){ if(mkWords(b.value)>500){ mkMsg('err','A Markets note can be 500 words at most. This one is '+mkWords(b.value)+' words.'); return; }
+        HS.client.from('market_notes').update(row).eq('id',n.id).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'That note is no longer there.'}; mkMsg('ok',done); return loadMarkets(); }).catch(mkFail); };
+      save.addEventListener('click',function(){ write({title:t.value.trim(),body:b.value.trim()},'Saved your changes to the note for '+HS.fmtDate(n.day)+'.'); });
+      pub.addEventListener('click',function(){ if(n.status==='published') write({status:'hidden'},'The note for '+HS.fmtDate(n.day)+' is hidden from members.'); else write({title:t.value.trim(),body:b.value.trim(),status:'published'},'Published the note for '+HS.fmtDate(n.day)+'. Members can read it on the Markets page.'); });
+      // deleting asks for a second click instead of a pop-up
+      del.addEventListener('click',function(){ if(del.getAttribute('data-sure')!=='1'){ del.setAttribute('data-sure','1'); del.textContent='Click again to delete'; setTimeout(function(){ del.removeAttribute('data-sure'); del.textContent='Delete'; },5000); return; }
+        HS.client.from('market_notes').delete().eq('id',n.id).select('id').then(function(res){ if(res.error) throw res.error; mkMsg('ok','Deleted the note for '+HS.fmtDate(n.day)+'.'); return loadMarkets(); }).catch(mkFail); });
+      box.appendChild(card);
+    });
+  }
+  $('mkSave').addEventListener('click',function(){
+    HS.client.from('market_settings').update({enabled:$('mkEnabled').checked,auto_publish:$('mkAuto').checked,outlook:$('mkOutlook').value.trim().slice(0,6000)}).eq('id',true).select('id').then(function(res){ if(res.error) throw res.error; if(!res.data||!res.data.length) throw {message:'market_settings'}; mkMsg('ok','Saved the writer\'s settings.'); $('mkSaved').textContent='Saved.'; }).catch(mkFail);
+  });
+
   // ---------------- research ----------------
   var rs = { list: [], work: {}, timer: null, open: {} };
   var RS_STATUS = {
@@ -1019,7 +1074,8 @@
   $('rsRefresh').addEventListener('click', function () { loadResearch(); });
 
   function tab(which){
-    $('members').hidden=which!=='members'; $('activity').hidden=which!=='activity'; $('updatesTab').hidden=which!=='updates'; $('portfolioTab').hidden=which!=='portfolio'; $('researchTab').hidden=which!=='research';
+    $('members').hidden=which!=='members'; $('activity').hidden=which!=='activity'; $('updatesTab').hidden=which!=='updates'; $('portfolioTab').hidden=which!=='portfolio'; $('researchTab').hidden=which!=='research'; $('marketsTab').hidden=which!=='markets';
+    $('tabMarkets').setAttribute('aria-selected',which==='markets'?'true':'false'); if(which==='markets') loadMarkets();
     $('tabResearch').setAttribute('aria-selected',which==='research'?'true':'false'); if(which==='research'&&!rsEditing()) loadResearch();
     $('tabPortfolio').setAttribute('aria-selected',which==='portfolio'?'true':'false');
     $('tabMembers').setAttribute('aria-selected',which==='members'?'true':'false');
@@ -1032,6 +1088,7 @@
   $('tabActivity').addEventListener('click',function(){ tab('activity'); });
   $('tabPortfolio').addEventListener('click',function(){ tab('portfolio'); });
   $('tabResearch').addEventListener('click',function(){ tab('research'); });
+  $('tabMarkets').addEventListener('click',function(){ tab('markets'); });
   $('reload').addEventListener('click',function(){ load(); });
   HS.ready.then(function(){
     if(!HS.configured){ show($('msg'),'info','Sign-in is not switched on yet.'); return; }

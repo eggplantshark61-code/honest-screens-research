@@ -16,7 +16,7 @@
   var UNLOCK_KEY = 'hsr_unlocked_v1';      // the pages' own "show the members' sections" switch
   var VIA_KEY = 'hsr_via_login_v1';        // set when that switch was turned on by a sign-in
   var CACHE_KEY = 'hsr_account_v1';        // last known account, used if the check cannot be reached
-  var PAGES = /^(index|portfolio|stock|updates|top|screener|recent|method|account|admin)\.html(#[A-Za-z0-9_.\-]*)?$/;
+  var PAGES = /^(index|portfolio|stock|updates|top|screener|recent|markets|method|account|admin)\.html(#[A-Za-z0-9_.\-]*)?$/;
 
   var configured = !!(CFG.url && CFG.key);
   // A password-reset link is meant to open reset.html. If it lands on another page (it falls back
@@ -110,7 +110,7 @@
 
   // ---- members' sections ----
   function gatedShown() {
-    var ids = ['updatesContent', 'holdingsContent', 'portfolioContent', 'stockContent', 'topContent', 'screenContent', 'recentContent'], i, el;
+    var ids = ['updatesContent', 'holdingsContent', 'portfolioContent', 'stockContent', 'topContent', 'screenContent', 'recentContent', 'marketContent'], i, el;
     for (i = 0; i < ids.length; i++) {
       el = document.getElementById(ids[i]);
       if (el && el.style.display !== 'none') return true;
