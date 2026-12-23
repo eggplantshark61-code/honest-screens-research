@@ -237,6 +237,157 @@
     return out;
   }
 
+  // ------------------------------------------------------------------ Elliott waves
+  // A wave count on the bars in view: a five-wave move (1-2-3-4-5) in the direction of the trend, and the three-wave
+  // correction (A-B-C) that follows it. The count has to obey the three hard rules of the method:
+  //   wave 2 never goes back past the start of wave 1; wave 3 is never the shortest of waves 1, 3 and 5; and wave 4
+  //   never enters the price range of wave 1.
+  // Among the counts that obey them and run up to the latest bar, the one that best fits the usual proportions
+  // (how deep waves 2 and 4 pull back, how far waves 3 and 5 reach) and covers most of the view is shown.
+  // Everything is measured on a percentage (log) scale, like the rest of the chart reading.
+
+  // Alternating swing highs and lows that reverse by at least th. The last one is the running extreme (not yet confirmed).
+  function zigzag(S, a, b, th) {
+    var out = [], up = null, eH = a, eL = a, cur = a, i;
+    for (i = a + 1; i <= b; i++) {
+      if (up === null) {
+        if (S.hi[i] > S.hi[eH]) eH = i;
+        if (S.lo[i] < S.lo[eL]) eL = i;
+        if (S.hi[eH] - S.lo[eL] >= th && eH !== eL) {
+          if (eL < eH) { out.push({ i: eL, y: S.lo[eL], k: 'L' }); up = true; cur = eH; } else { out.push({ i: eH, y: S.hi[eH], k: 'H' }); up = false; cur = eL; }
+        }
+      } else if (up) {
+        if (S.hi[i] > S.hi[cur]) cur = i; else if (S.hi[cur] - S.lo[i] >= th) { out.push({ i: cur, y: S.hi[cur], k: 'H' }); up = false; cur = i; }
+      } else {
+        if (S.lo[i] < S.lo[cur]) cur = i; else if (S.hi[i] - S.lo[cur] >= th) { out.push({ i: cur, y: S.lo[cur], k: 'L' }); up = true; cur = i; }
+      }
+    }
+    if (up !== null) out.push({ i: cur, y: up ? S.hi[cur] : S.lo[cur], k: up ? 'H' : 'L', live: true });
+    return out;
+  }
+  // 0 below a, rising to 1 at b, 1 up to c, falling to 0 at d
+  function tri(x, a, b, c, d) { return x <= a || x >= d ? 0 : x < b ? (x - a) / (b - a) : x <= c ? 1 : (d - x) / (d - c); }
+  // Every wave runs from one extreme to the other: nothing between its two ends goes beyond either of them.
+  function clean(V, u, w) { var lo = Math.min(V[u], V[w]), hi = Math.max(V[u], V[w]); for (var j = u + 1; j < w; j++) if (V[j] <= lo || V[j] >= hi) return false; return true; }
+  // How well a count fits the usual proportions, 0 to 1. v: the wave ends on a scale where the five-wave move rises; t: their bars.
+  function fitScore(v, t, live) {
+    var n = v.length - 1, s = [], w1 = v[1] - v[0], w2 = v[1] - v[2], w3 = v[3] - v[2], done = function (k) { return !(live && k === n); };
+    s.push(tri(w2 / w1, 0.14, 0.382, 0.72, 0.98));
+    if (done(3)) s.push(tri(w3 / w1, 0.95, 1.3, 2.8, 5)); else s.push(w3 >= w1 ? 0.8 : 0.45);
+    if (n >= 4) { var w4 = v[3] - v[4]; if (done(4)) { s.push(tri(w4 / w3, 0.08, 0.2, 0.46, 0.7)); s.push(Math.abs(w2 / w1 - w4 / w3) >= 0.1 ? 1 : 0.6); } else s.push(w4 / w3 <= 0.5 ? 0.8 : 0.5); }
+    if (n >= 5) { var w5 = v[5] - v[4]; if (done(5)) s.push(tri(w5 / w1, 0.25, 0.5, 1.75, 3)); else s.push(0.7); }
+    if (n >= 6) { var whole = v[5] - v[0], wA = v[5] - v[6]; if (done(6)) s.push(tri(wA / whole, 0.07, 0.18, 0.5, 0.85)); else s.push(0.7);
+      if (n >= 7) { var wB = v[7] - v[6]; if (done(7)) s.push(tri(wB / wA, 0.18, 0.36, 0.82, 0.99)); else s.push(0.7);
+        if (n >= 8) { var wC = v[7] - v[8]; if (done(8)) { s.push(tri(wC / wA, 0.5, 0.8, 1.75, 2.9)); s.push(tri((v[5] - v[8]) / whole, 0.2, 0.36, 0.68, 0.98)); } else s.push(0.7); } } }
+    // no wave a small fraction of the time its neighbours take
+    var d = [], k; for (k = 1; k <= n; k++) d.push(Math.max(1, t[k] - t[k - 1])); var dl = d.slice(0, live ? d.length - 1 : d.length);
+    if (dl.length > 1) s.push(Math.max.apply(null, dl) / Math.min.apply(null, dl) <= 12 ? 1 : 0.55);
+    return s.reduce(function (x, y) { return x + y; }, 0) / s.length;
+  }
+  // All counts on the swings Z that obey the hard rules. sign +1: a rising five-wave move; -1: a falling one.
+  //   open  (the main count): any start, must end on the last swing, which may be any wave from 3 onwards
+  //   fixed (a wave inside a wave): from the first swing to the last, complete; kind 5 = five waves, 3 = three waves
+  function counts(Z, sign, fixed, kind) {
+    var n = Z.length, V = Z.map(function (p) { return sign * p.y; }), low = function (j) { return Z[j].k === (sign > 0 ? 'L' : 'H'); }, last = n - 1, out = [];
+    var keep = function (ix, live) { out.push({ ix: ix.slice(), live: live }); };
+    // the swings that could end the wave starting at "from"; once a swing goes back past that start, no later one can
+    var nexts = function (from, wantLow, test) { var r = []; for (var j = from + 1; j < n; j++) { if (wantLow ? V[j] >= V[from] : V[j] <= V[from]) break; if (low(j) !== wantLow || !clean(V, from, j)) continue; if (test(j)) r.push(j); } return r; };
+    if (fixed && kind === 3) {
+      // a three-wave move from the first swing up to the last: a up, b part of the way back, c beyond the end of a
+      if (n < 4 || !low(0) || low(last)) return out;
+      nexts(0, false, function (j) { return j < last && V[j] < V[last]; }).forEach(function (pa) {
+        nexts(pa, true, function (j) { return j < last && V[j] > V[0]; }).forEach(function (pb) { if (clean(V, pb, last)) keep([0, pa, pb, last], false); }); });
+      return out;
+    }
+    var starts = []; if (fixed) { if (n >= 6 && low(0) && !low(last)) starts.push(0); } else for (var s0 = 0; s0 < n - 3; s0++) if (low(s0)) starts.push(s0);
+    starts.forEach(function (p0) {
+      nexts(p0, false, function () { return true; }).forEach(function (p1) {
+        nexts(p1, true, function (j) { return V[j] > V[p0]; }).forEach(function (p2) {                       // rule: wave 2 holds above the start of wave 1
+          nexts(p2, false, function (j) { return V[j] > V[p1]; }).forEach(function (p3) {
+            if (!fixed && p3 === last) { keep([p0, p1, p2, p3], true); return; }
+            nexts(p3, true, function (j) { return V[j] > V[p1]; }).forEach(function (p4) {                   // rule: wave 4 stays out of wave 1
+              if (!fixed && p4 === last) { keep([p0, p1, p2, p3, p4], true); return; }
+              nexts(p4, false, function () { return true; }).forEach(function (p5) {
+                var w1 = V[p1] - V[p0], w3 = V[p3] - V[p2], w5 = V[p5] - V[p4], live5 = !fixed && p5 === last;
+                if (!live5 && V[p5] <= V[p3]) return;                                                       // a finished fifth wave ends beyond the third
+                if (!live5 && w3 < w1 && w3 < w5) return;                                                   // rule: wave 3 is never the shortest
+                if (live5 && w3 < w1 && w3 < w5) return;
+                if (fixed) { if (p5 === last) keep([p0, p1, p2, p3, p4, p5], false); return; }
+                if (live5) { keep([p0, p1, p2, p3, p4, p5], true); return; }
+                nexts(p5, true, function (j) { return V[j] > V[p0]; }).forEach(function (pa) {              // the correction does not undo the whole move
+                  if (pa === last) { keep([p0, p1, p2, p3, p4, p5, pa], true); return; }
+                  nexts(pa, false, function (j) { return V[j] < V[p5]; }).forEach(function (pb) {
+                    if (pb === last) { keep([p0, p1, p2, p3, p4, p5, pa, pb], true); return; }
+                    nexts(pb, true, function (j) { return V[j] > V[p0] && j === last; }).forEach(function (pc) { keep([p0, p1, p2, p3, p4, p5, pa, pb, pc], true); });
+                  });
+                });
+              });
+            });
+          });
+        });
+      });
+    });
+    return out;
+  }
+  var EW_LABELS = ['0', '1', '2', '3', '4', '5', 'A', 'B', 'C'], EW_SUB5 = ['', 'i', 'ii', 'iii', 'iv', 'v'], EW_SUB3 = ['', 'a', 'b', 'c'], EW_STAGE = [0, 0, 0, 0.6, 0.8, 0.95, 1, 1, 1.05];
+  function waves(S, a, b) {
+    var n = b - a + 1, none = { ok: false, points: [], sub: [], levels: [] };
+    if (!S || !(n >= 40)) return none;
+    var tol = tolerance(S, a, b), best = null;
+    [1.5, 2.2, 3.2, 4.6, 6.6, 9.5, 14, 20].forEach(function (m) {
+      var Z = zigzag(S, a, b, tol * m); if (Z.length < 4 || Z.length > 44) return;
+      [1, -1].forEach(function (sign) {
+        counts(Z, sign, false).forEach(function (c) {
+          var v = c.ix.map(function (j) { return sign * Z[j].y; }), t = c.ix.map(function (j) { return Z[j].i; }), fit = fitScore(v, t, true);
+          if (fit < 0.42) return;
+          var cover = Math.min(1, (t[t.length - 1] - t[0]) / (n - 1)), score = fit * (0.4 + 0.6 * cover) * EW_STAGE[c.ix.length - 1];
+          if (!best || score > best.score) best = { score: score, fit: fit, sign: sign, th: tol * m, pts: c.ix.map(function (j) { return Z[j]; }) };
+        });
+      });
+    });
+    if (!best) return none;
+    var P = best.pts, sign = best.sign, k = P.length - 1, price = function (y) { return Math.exp(y); }, up = sign > 0;
+    var out = { ok: true, dir: up ? 'up' : 'down', stage: EW_LABELS[k], fit: best.fit, points: P.map(function (p, j) { return { i: p.i, p: price(p.y), k: p.k, label: EW_LABELS[j], live: j === k }; }), sub: [], subPaths: [], levels: [] };
+    // one level down: five waves inside each wave that moves with its larger wave, three inside each that moves against it
+    for (var j = 1; j <= k; j++) {
+      var u = P[j - 1], w = P[j]; if (w.i - u.i < 12 || (j === k)) continue;
+      var rising = w.y > u.y, motive = j === 1 || j === 3 || j === 5 || j === 6 || j === 8, found = null;
+      [0.5, 0.36, 0.26, 0.18, 0.12, 0.08].some(function (f) {
+        var Zs = zigzag(S, u.i, w.i, Math.max(tol * 0.8, Math.abs(w.y - u.y) * f)); if (Zs.length < (motive ? 6 : 4) || Zs.length > 30 || Zs[0].i !== u.i || Zs[Zs.length - 1].i !== w.i) return false;
+        var sg = rising ? 1 : -1, cs = counts(Zs, sg, true, motive ? 5 : 3), top = null;
+        cs.forEach(function (c) { var v = c.ix.map(function (q) { return sg * Zs[q].y; }), t = c.ix.map(function (q) { return Zs[q].i; }), f2;
+          if (motive) f2 = fitScore(v, t, false); else { var wa = v[1] - v[0], wb = v[1] - v[2], wc = v[3] - v[2]; f2 = (tri(wb / wa, 0.18, 0.36, 0.82, 0.99) + tri(wc / wa, 0.5, 0.8, 1.75, 2.9)) / 2; }
+          if (f2 >= 0.5 && (!top || f2 > top.f)) top = { f: f2, pts: c.ix.map(function (q) { return Zs[q]; }) }; });
+        if (top) { found = top; return true; } return false;
+      });
+      if (found) { var names = motive ? EW_SUB5 : EW_SUB3; out.subPaths.push(found.pts.map(function (q) { return { i: q.i, p: price(q.y) }; }));
+        found.pts.forEach(function (q, x) { if (x > 0 && x < found.pts.length - 1) out.sub.push({ i: q.i, p: price(q.y), k: q.k, label: names[x], of: EW_LABELS[j] }); }); }
+    }
+    // where the wave under way usually ends, and the price at which this count stops being valid
+    var y = P.map(function (p) { return p.y; }), L = function (yy, text, kind) { out.levels.push({ p: price(yy), text: text, kind: kind || 'target' }); }, d = up ? 1 : -1;
+    var W1 = Math.abs(y[1] - y[0]), W3 = k >= 3 ? Math.abs(y[3] - y[2]) : 0;
+    if (k === 3) { [1, 1.618, 2.618].forEach(function (r) { L(y[2] + d * r * W1, r + ' \u00d7 wave 1'); }); L(y[0], 'start of wave 1', 'invalid'); }
+    if (k === 4) { [0.236, 0.382, 0.5].forEach(function (r) { L(y[3] - d * r * W3, Math.round(r * 1000) / 10 + '% of wave 3'); }); L(y[1], 'end of wave 1', 'invalid'); }
+    if (k === 5) { [0.618, 1].forEach(function (r) { L(y[4] + d * r * W1, r + ' \u00d7 wave 1'); }); L(y[4] + d * 0.618 * Math.abs(y[3] - y[0]), '0.618 \u00d7 waves 1 to 3'); L(y[1], 'end of wave 1', 'invalid'); }
+    if (k >= 6) { var whole = Math.abs(y[5] - y[0]);
+      if (k === 6) { [0.382, 0.5, 0.618].forEach(function (r) { L(y[5] - d * r * whole, Math.round(r * 1000) / 10 + '% of the move'); }); L(y[0], 'start of wave 1', 'invalid'); }
+      if (k === 7) { var WA = Math.abs(y[6] - y[5]); [0.5, 0.618, 0.786].forEach(function (r) { L(y[6] + d * r * WA, Math.round(r * 1000) / 10 + '% of wave A'); }); L(y[5], 'end of wave 5', 'invalid'); }
+      if (k === 8) { var WA2 = Math.abs(y[6] - y[5]); [1, 1.618].forEach(function (r) { L(y[7] - d * r * WA2, r + ' \u00d7 wave A'); }); L(y[5] - d * 0.618 * whole, '61.8% of the move'); L(y[0], 'start of wave 1', 'invalid'); } }
+    // in words
+    var pct = function (r) { return Math.round(r * 100) + '%'; }, times = function (r) { return (Math.round(r * 10) / 10) + ' times'; }, facts = [];
+    facts.push('Wave 2 gave back ' + pct((Math.abs(y[1] - y[2])) / W1) + ' of wave 1.');
+    if (k >= 4) facts.push('Wave 3 was ' + times(W3 / W1) + ' wave 1.');
+    if (k >= 5) facts.push('Wave 4 gave back ' + pct(Math.abs(y[3] - y[4]) / W3) + ' of wave 3.');
+    if (k >= 7) facts.push('Wave A gave back ' + pct(Math.abs(y[5] - y[6]) / Math.abs(y[5] - y[0])) + ' of the five-wave move.');
+    var now = ['', '', '', 'Wave 3, usually the strongest, is under way.', 'Wave 4, a pause against the move, is under way.', 'Wave 5, the last leg of the move, is under way.',
+      'The five waves look complete, and wave A of an A-B-C correction is under way.', 'Wave B, a partial recovery inside the correction, is under way.', 'Wave C, the last leg of the correction, is under way.'][k];
+    out.name = (up ? 'Rising' : 'Falling') + ' five-wave move' + (k >= 6 ? ', then a correction' : '');
+    // which way the wave under way points: waves 3 and 5 with the move, A and C against it; 4 and B are pauses
+    out.bias = k === 3 || k === 5 ? (up ? 'bullish' : 'bearish') : k === 6 || k === 8 ? (up ? 'bearish' : 'bullish') : 'neutral';
+    out.now = now; out.facts = facts.join(' '); out.quality = best.fit >= 0.75 ? 'close' : best.fit >= 0.58 ? 'fair' : 'loose';
+    return out;
+  }
+
   // ------------------------------------------------------------------ words and numbers
   function money(v) { return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function vol(v) { return v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : String(Math.round(v)); }
@@ -247,17 +398,20 @@
   // ------------------------------------------------------------------ the chart on the page
   var RANGES = [['1M', 31], ['3M', 92], ['6M', 183], ['YTD', 0], ['1Y', 366], ['2Y', 731], ['5Y', 1827], ['Max', -1]];
   var UNITS = [['D', 'Day'], ['W', 'Week'], ['M', 'Month']];
-  var COL = { up: '#0f7f52', dn: '#c5303d', ma: ['#d98300', '#1d4ed8', '#7a4fd0'], res: '#c5303d', sup: '#0f7f52', pat: '#172a6e' };
+  var COL = { up: '#0f7f52', dn: '#c5303d', ma: ['#d98300', '#1d4ed8', '#7a4fd0'], res: '#c5303d', sup: '#0f7f52', pat: '#172a6e', ew: '#b8257a' };
+  var EW_KEY = 'hs.chart.waves';   // whether the Elliott wave count is switched on is remembered in this browser
   var MA = [20, 50, 200];
 
   function mount(el, rows) {
     var data = prepare(rows), daily = data.bars;
     if (daily.length < 30) { el.innerHTML = '<p class="hc-none">Not enough price history yet to draw a chart.</p>'; return null; }
-    var st = { unit: 'D', range: '6M', bars: daily, ma: [], S: null, v0: 0, v1: 0, show: { lines: true, patterns: true, ma: true }, hover: null, read: null, readKey: '' };
+    var st = { unit: 'D', range: '6M', bars: daily, ma: [], S: null, v0: 0, v1: 0, show: { lines: true, patterns: true, ma: true, waves: false }, hover: null, read: null, readKey: '', ew: null };
+    try { st.show.waves = root.localStorage.getItem(EW_KEY) === '1'; } catch (e) { /* not remembered */ }
     el.innerHTML = '<div class="hc-bar"><div class="hc-group" role="group" aria-label="Bar length">' + UNITS.map(function (u) { return '<button type="button" data-unit="' + u[0] + '">' + u[1] + '</button>'; }).join('') + '</div>' +
       '<div class="hc-group" role="group" aria-label="Time frame">' + RANGES.map(function (r) { return '<button type="button" data-range="' + r[0] + '">' + r[0] + '</button>'; }).join('') + '</div>' +
       '<div class="hc-group" role="group" aria-label="Zoom"><button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button><button type="button" data-zoom="in" aria-label="Zoom in">+</button></div>' +
-      '<div class="hc-group hc-toggles" role="group" aria-label="Show on the chart"><button type="button" data-show="lines" aria-pressed="true">Trendlines</button><button type="button" data-show="patterns" aria-pressed="true">Patterns</button><button type="button" data-show="ma" aria-pressed="true">Averages</button></div></div>' +
+      '<div class="hc-group hc-toggles" role="group" aria-label="Show on the chart"><button type="button" data-show="lines" aria-pressed="true">Trendlines</button><button type="button" data-show="patterns" aria-pressed="true">Patterns</button><button type="button" data-show="ma" aria-pressed="true">Averages</button></div>' +
+      '<div class="hc-group hc-ew"><button type="button" data-show="waves" aria-pressed="false" title="Show or hide an Elliott wave count on the bars in view: waves 1 to 5, then A, B, C"><svg viewBox="0 0 20 12" width="18" height="11" aria-hidden="true"><path d="M1 11 5 5l3 3 5-7 3 5 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Elliott wave</button></div></div>' +
       '<div class="hc-legend"></div><div class="hc-plot"><canvas tabindex="0" aria-label="Price chart. Drag or use the arrow keys to scroll, and the plus and minus keys to zoom."></canvas><div class="hc-tip" hidden></div></div>' +
       '<p class="hc-hint">Drag to scroll. Pinch, hold Ctrl and turn the wheel, or use + and &minus; to zoom.' + (data.candles ? '' : ' Daily highs and lows are not saved for this stock yet, so it is drawn as a line of closing prices.') + '</p><div class="hc-read" aria-live="polite"></div>';
     var cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), tip = el.querySelector('.hc-tip'), legend = el.querySelector('.hc-legend'), readEl = el.querySelector('.hc-read'), plot = el.querySelector('.hc-plot');
@@ -298,8 +452,10 @@
     function bw() { return (G.w - G.L - G.R) / (st.v1 - st.v0 + 1.5); }
     function X(i) { return G.L + (i - st.v0 + 0.5) * bw(); }
     function reading() {
-      var a = A(), b = B(), key = st.unit + ':' + a + ':' + b;
-      if (key !== st.readKey) { st.readKey = key; try { st.read = analyse(st.S, a, b); } catch (e) { st.read = null; } listReading(); }
+      var a = A(), b = B(), key = st.unit + ':' + a + ':' + b + ':' + (st.show.waves ? 'w' : '');
+      if (key !== st.readKey) { st.readKey = key; try { st.read = analyse(st.S, a, b); } catch (e) { st.read = null; }
+        st.ew = null; if (st.show.waves) { try { st.ew = waves(st.S, a, b); } catch (e) { st.ew = { ok: false, points: [], sub: [], levels: [] }; } }
+        listReading(); }
       return st.read;
     }
 
@@ -307,6 +463,9 @@
       if (!G.w) size();
       var a = A(), b = B(), bars = st.bars, i, lo = Infinity, hi = -Infinity, vmax = 0;
       for (i = a; i <= b; i++) { lo = Math.min(lo, bars[i].l); hi = Math.max(hi, bars[i].h); vmax = Math.max(vmax, bars[i].v); }
+      var R = reading(), EW = st.show.waves && st.ew && st.ew.ok ? st.ew : null;
+      // make room for the wave levels that are close by (those far off are only named in the text under the chart)
+      if (EW) { var room = (hi - lo) * 0.3, lo0 = lo, hi0 = hi; EW.levels.forEach(function (l) { if (l.p > hi0 && l.p <= hi0 + room) hi = Math.max(hi, l.p); if (l.p < lo0 && l.p >= lo0 - room) lo = Math.min(lo, l.p); }); }
       var padP = (hi - lo) * 0.07 || hi * 0.02; lo -= padP; hi += padP;
       var pt = G.T, pb = G.h - G.B - (vmax ? G.volH + 8 : 0), Y = function (p) { return pt + (hi - p) / (hi - lo) * (pb - pt); }, w = bw();
       st.Y = Y; st.span = { lo: lo, hi: hi, pt: pt, pb: pb };
@@ -333,7 +492,7 @@
       // moving averages
       if (st.show.ma) st.ma.forEach(function (m, k) { ctx.strokeStyle = COL.ma[k]; ctx.lineWidth = 1.4; ctx.beginPath(); var open = false; for (var j = a; j <= b; j++) { if (m[j] === null) continue; if (!open) { ctx.moveTo(X(j), Y(m[j])); open = true; } else ctx.lineTo(X(j), Y(m[j])); } ctx.stroke(); });
       // the chart reading
-      var R = reading(), seg = function (l, color, width, dash) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(X(l.i0), Y(l.p0)); ctx.lineTo(X(l.i1), Y(l.p1)); ctx.stroke(); ctx.setLineDash([]); };
+      var seg = function (l, color, width, dash) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(X(l.i0), Y(l.p0)); ctx.lineTo(X(l.i1), Y(l.p1)); ctx.stroke(); ctx.setLineDash([]); };
       var tags = [];
       if (R && st.show.lines) R.lines.forEach(function (l) { var c = l.kind === 'resistance' ? COL.res : COL.sup, ext = 4, m = (Math.log(l.p1) - Math.log(l.p0)) / Math.max(1, l.i1 - l.i0);
         seg(l, c, 2); seg({ i0: l.i1, p0: l.p1, i1: l.i1 + ext, p1: Math.exp(Math.log(l.p1) + m * ext) }, c, 2, [5, 5]); });
@@ -347,6 +506,7 @@
         var ys = (pn.path || []).map(function (q2) { return Y(q2.p); }).concat((pn.segs || []).map(function (l) { return Math.min(Y(l.p0), Y(l.p1)); })), mid = (X(pn.i0) + X(Math.min(pn.i1, b))) / 2;
         tags.push({ x: mid, y: Math.min.apply(null, ys) - (pn.marks ? 34 : 16), text: pn.name, bias: pn.bias });
       });
+      if (EW) drawWaves(EW, Y, pt, pb);
       ctx.restore();
       // name tags over the patterns (kept inside the plot, and apart from each other)
       tags.sort(function (p1, p2) { return p1.x - p2.x; }); var prev = null;
@@ -362,6 +522,39 @@
       if (st.hover !== null && st.hover >= a && st.hover <= b) { var hx = Math.round(X(st.hover)) + 0.5; ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(hx, pt); ctx.lineTo(hx, G.h - G.B); ctx.stroke(); ctx.setLineDash([]); }
       header();
     }
+    // The Elliott wave count: the path through the wave ends, a label on each, the smaller waves inside them, and the
+    // levels for the wave under way. The wave still under way is dashed, and its label is hollow.
+    function drawWaves(W, Y, pt, pb) {
+      var c = COL.ew, P = W.points, n = P.length - 1, k, q;
+      ctx.save(); ctx.lineJoin = 'round';
+      (W.subPaths || []).forEach(function (path) { ctx.strokeStyle = c; ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.beginPath(); path.forEach(function (z, j) { if (j) ctx.lineTo(X(z.i), Y(z.p)); else ctx.moveTo(X(z.i), Y(z.p)); }); ctx.stroke(); });
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = c; ctx.lineWidth = 1.8; ctx.beginPath();
+      for (k = 0; k < n; k++) { if (k) ctx.lineTo(X(P[k].i), Y(P[k].p)); else ctx.moveTo(X(P[k].i), Y(P[k].p)); } ctx.stroke();
+      ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(X(P[n - 1].i), Y(P[n - 1].p)); ctx.lineTo(X(P[n].i), Y(P[n].p)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      // levels for the wave under way, from its start to the right edge
+      var right = G.w - G.R, x0 = X(P[n].i), tags = [], narrow = G.w < 520;   // on a phone: short lines and the price only (the text under the chart has the rest)
+      W.levels.forEach(function (l) { var y = Y(l.p); if (y < pt + 2 || y > pb - 2) return; var bad = l.kind === 'invalid';
+        ctx.strokeStyle = bad ? COL.dn : c; ctx.lineWidth = 1.2; ctx.setLineDash(bad ? [2, 3] : [6, 4]); ctx.beginPath(); ctx.moveTo(narrow ? right - 64 : Math.min(x0, right - 150), Math.round(y) + 0.5); ctx.lineTo(right, Math.round(y) + 0.5); ctx.stroke(); ctx.setLineDash([]);
+        tags.push({ y: y, text: narrow ? (bad ? 'Fails ' : '') + money(l.p) : (bad ? 'Count fails \u00b7 ' : '') + l.text + '  ' + money(l.p), bad: bad }); });
+      tags.sort(function (u, v) { return u.y - v.y; }); var lastY = -99;
+      ctx.font = '600 10.5px system-ui, -apple-system, Segoe UI, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+      var lx = X(P[n].i), ly = Math.max(pt + 11, Math.min(pb - 11, Y(P[n].p) + (P[n].k === 'H' ? -15 : 15)));
+      tags.forEach(function (t) { var y = Math.max(t.y - 8, lastY + 15); lastY = y; var tw = ctx.measureText(t.text).width + 10, xr = right - 8;
+        if (Math.abs(y - ly) < 18 && lx + 12 > xr - tw) xr = Math.max(G.L + tw + 4, lx - 16);
+        ctx.fillStyle = card; ctx.globalAlpha = 0.9; ctx.fillRect(xr - tw + 5, y - 7, tw, 14); ctx.globalAlpha = 1; ctx.fillStyle = t.bad ? COL.dn : c; ctx.fillText(t.text, xr, y + 0.5); });
+      // the smaller waves: plain letters
+      ctx.font = 'italic 600 10.5px Georgia, Times New Roman, serif'; ctx.textAlign = 'center';
+      (W.sub || []).forEach(function (z) { var x = X(z.i), y = Y(z.p) + (z.k === 'H' ? -9 : 10); ctx.lineWidth = 3; ctx.strokeStyle = card; ctx.strokeText(z.label, x, y); ctx.fillStyle = c; ctx.fillText(z.label, x, y); });
+      // the waves themselves: a filled disc for 1 to 5, a ring for A, B and C; hollow and dashed while still under way
+      ctx.font = 'bold 11px system-ui, -apple-system, Segoe UI, sans-serif';
+      for (k = 0; k <= n; k++) { q = P[k]; var x = X(q.i), yy = Y(q.p);
+        if (k === 0) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, yy, 3, 0, 6.3); ctx.fill(); continue; }
+        var cy = Math.max(pt + 11, Math.min(pb - 11, yy + (q.k === 'H' ? -15 : 15))), letter = k >= 6, solid = !letter && !q.live;
+        ctx.beginPath(); ctx.arc(x, cy, 9.5, 0, 6.3); ctx.fillStyle = solid ? c : card; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 1.6; if (q.live) ctx.setLineDash([3, 2.5]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = solid ? '#fff' : c; ctx.fillText(q.label, x, cy + 0.5); }
+      ctx.restore();
+    }
     function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
     // the line of figures above the chart: the bar under the pointer, or the latest bar
     function header() {
@@ -374,7 +567,7 @@
     // the reading in words, under the chart (this is also what a screen reader gets)
     function listReading() {
       var R = st.read, a = A(), b = B(), h = '';
-      if (!R || b - a + 1 < 30) { readEl.innerHTML = '<p class="hc-note">Zoom out to at least 30 bars for trendlines and patterns.</p>'; return; }
+      if (!R || b - a + 1 < 30) { readEl.innerHTML = '<p class="hc-note">Zoom out to at least 30 bars for trendlines and patterns.</p>' + waveReading(a, b); return; }
       var tag = function (bias) { return '<span class="hc-tag ' + bias + '">' + (bias === 'bullish' ? '&#9650; Bullish' : bias === 'bearish' ? '&#9660; Bearish' : '&#9644; Neutral') + '</span>'; };
       var rows = [];
       if (R.shape) rows.push('<li><div><b>' + esc(R.shape.name) + '</b>' + tag(R.shape.bias) + '<em>from the two trendlines</em></div><p>' + esc(R.shape.note) + '</p></li>');
@@ -382,7 +575,19 @@
       R.lines.forEach(function (l) { rows.push('<li><div><b>' + (l.kind === 'resistance' ? 'Resistance' : 'Support') + ' line</b><i class="hc-sw" style="background:' + (l.kind === 'resistance' ? COL.res : COL.sup) + '"></i><em>' + l.dir + ', touched ' + l.touches + ' times, now near ' + money(l.p1) + '</em></div></li>'); });
       h = '<h4>What the chart shows <span>' + day(st.bars[a].d) + ' to ' + day(st.bars[b].d) + '</span></h4>' + (rows.length ? '<ul>' + rows.join('') + '</ul>' : '<p class="hc-note">No trendline or pattern meets the rules in this stretch.</p>') +
         '<p class="hc-note">Found automatically by fixed rules on the bars in view, so it changes as you zoom or scroll. Chart patterns fail often. This is a description of the chart, not a signal or advice.</p>';
-      readEl.innerHTML = h;
+      readEl.innerHTML = h + waveReading(a, b);
+    }
+    function waveReading(a, b) {
+      if (!st.show.waves) return '';
+      var W = st.ew, head = '<h4 class="hc-ew-h">Elliott wave count <span>one reading of the bars in view</span></h4>';
+      var foot = '<p class="hc-note">Counted automatically. A count must obey three rules: wave 2 never goes back past the start of wave 1, wave 3 is never the shortest of waves 1, 3 and 5, and wave 4 never enters the range of wave 1. Of the counts that do, the one that best fits the usual proportions is shown. Wave counting is a matter of judgement: other counts fit the same chart, and this one changes as you zoom, scroll or change the bar length. It is a description, not a forecast or advice.</p>';
+      if (!W || !W.ok) return head + '<p class="hc-note">No count that obeys the rules fits this stretch' + (b - a + 1 < 40 ? ' (it needs at least 40 bars)' : '') + '. Try a longer time frame or weekly bars.</p>' + foot;
+      var tag = '<span class="hc-tag ' + W.bias + '">' + (W.bias === 'bullish' ? '&#9650; Bullish' : W.bias === 'bearish' ? '&#9660; Bearish' : '&#9644; Neutral') + '</span>', lastC = st.bars[b].c;
+      var targets = W.levels.filter(function (l) { return l.kind !== 'invalid'; }), bad = W.levels.filter(function (l) { return l.kind === 'invalid'; })[0];
+      var lv = targets.length ? 'Where this wave often ends: ' + targets.map(function (l) { return '<b>' + money(l.p) + '</b> (' + esc(l.text) + ')'; }).join(', ') + '. ' : '';
+      if (bad) lv += 'This count fails if the price ' + (bad.p < lastC ? 'falls below' : 'rises above') + ' <b>' + money(bad.p) + '</b>, the ' + esc(bad.text) + '.';
+      return head + '<ul><li><div><b>' + esc(W.name) + '</b>' + tag + '<i class="hc-sw" style="background:' + COL.ew + '"></i><em>from ' + day(st.bars[W.points[0].i].d) + ' &middot; fits the usual proportions ' + (W.quality === 'close' ? 'closely' : W.quality === 'fair' ? 'fairly well' : 'loosely') + '</em></div>' +
+        '<p>' + esc(W.now) + ' ' + esc(W.facts) + '</p>' + (lv ? '<p>' + lv + '</p>' : '') + '</li></ul>' + foot;
     }
 
     // ---- controls
@@ -391,7 +596,9 @@
       if (t.hasAttribute('data-unit')) setUnit(t.getAttribute('data-unit'));
       else if (t.hasAttribute('data-range')) setRange(t.getAttribute('data-range'));
       else if (t.hasAttribute('data-zoom')) zoom(t.getAttribute('data-zoom') === 'in' ? 0.7 : 1.43);
-      else if (t.hasAttribute('data-show')) { var k = t.getAttribute('data-show'); st.show[k] = !st.show[k]; sync(); draw(); }
+      else if (t.hasAttribute('data-show')) { var k = t.getAttribute('data-show'); st.show[k] = !st.show[k];
+        if (k === 'waves') { try { root.localStorage.setItem(EW_KEY, st.show.waves ? '1' : '0'); } catch (x) { /* not remembered */ } }
+        sync(); draw(); }
     });
     var ptrs = {}, drag = null, pinch = null;
     function idx(e) { var r = cv.getBoundingClientRect(); return Math.max(A(), Math.min(B(), Math.round(st.v0 + (e.clientX - r.left - G.L) / bw() - 0.5))); }
@@ -416,9 +623,9 @@
     if (root.ResizeObserver) new root.ResizeObserver(resized).observe(plot); else root.addEventListener('resize', resized);
 
     size(); if (G.w < 560) st.range = '3M'; setUnit('D');
-    return { state: st, setRange: setRange, setUnit: setUnit, zoom: zoom, pan: pan, reading: function () { return st.read; } };
+    return { state: st, setRange: setRange, setUnit: setUnit, zoom: zoom, pan: pan, reading: function () { return st.read; }, waves: function () { return st.ew; } };
   }
 
-  var api = { mount: mount, analyse: analyse, prepare: prepare, aggregate: aggregate, series: series, pivots: pivots, sma: sma };
+  var api = { mount: mount, analyse: analyse, waves: waves, zigzag: zigzag, prepare: prepare, aggregate: aggregate, series: series, pivots: pivots, sma: sma };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HSChart = api;
 })(typeof window !== 'undefined' ? window : this);
