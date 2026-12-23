@@ -32,27 +32,28 @@
   // ------------------------------------------------------------------ data
   var cache = { uid: null, portfolio: null }, refreshing = false;
   function userId() { var HS = auth(); return HS && HS.session ? HS.session.user.id : null; }
+  function readPortfolio(HS) {
+    return Promise.all([
+      HS.client.from('positions').select('*').order('sort', { ascending: true }).order('id', { ascending: true }),
+      HS.client.from('portfolio_settings').select('*').limit(1)
+    ]).then(function (res) {
+      if (res[0].error) throw res[0].error;
+      if (res[1].error) throw res[1].error;
+      var rows = res[0].data || [], s = (res[1].data || [])[0] || null;
+      distinctColours(rows.filter(function (r) { return r.status === 'open'; }));
+      return {
+        settings: s,
+        open: rows.filter(function (r) { return r.status === 'open'; }),
+        closed: rows.filter(function (r) { return r.status === 'closed'; }).sort(function (a, b) { return a.closed_on < b.closed_on ? 1 : -1; })
+      };
+    });
+  }
   function portfolio() {
     if (!active()) return Promise.reject(new Error('signin'));
     var HS = auth();
     if (cache.uid !== userId()) { cache.uid = userId(); cache.portfolio = null; }
     if (!cache.portfolio) {
-      var read = function () {
-        return Promise.all([
-          HS.client.from('positions').select('*').order('sort', { ascending: true }).order('id', { ascending: true }),
-          HS.client.from('portfolio_settings').select('*').limit(1)
-        ]).then(function (res) {
-          if (res[0].error) throw res[0].error;
-          if (res[1].error) throw res[1].error;
-          var rows = res[0].data || [], s = (res[1].data || [])[0] || null;
-          distinctColours(rows.filter(function (r) { return r.status === 'open'; }));
-          return {
-            settings: s,
-            open: rows.filter(function (r) { return r.status === 'open'; }),
-            closed: rows.filter(function (r) { return r.status === 'closed'; }).sort(function (a, b) { return a.closed_on < b.closed_on ? 1 : -1; })
-          };
-        });
-      };
+      var read = function () { return readPortfolio(HS); };
       // The page gets the saved prices at once. In market hours, when they are older than LIVE_MINUTES, the
       // "stock-lookup" function is asked to refresh them in the background (it checks again itself); when it has,
       // the fresh figures replace the saved ones and the pages that show prices are told to redraw ("hs:prices").
@@ -91,7 +92,7 @@
     return { chg: Math.round((last - prev) * 100) / 100, pct: Math.round((last / prev - 1) * 10000) / 100 };
   }
   // The stocks a member looked up lately (not the holdings), kept in this browser only, newest first.
-  var RECENT_MAX = 8;
+  var RECENT_MAX = 20;   // the Recent page shows them all; the row under the search bar shows the newest few
   function recentKey() { return 'hs.recent.' + (userId() || ''); }
   function recentList() { try { var a = JSON.parse(localStorage.getItem(recentKey()) || '[]'); return Array.isArray(a) ? a.filter(function (x) { return x && /^[A-Z][A-Z.\-]{0,7}$/.test(x.t); }).slice(0, RECENT_MAX) : []; } catch (e) { return []; } }
   function recentSave(list) { try { if (list.length) localStorage.setItem(recentKey(), JSON.stringify(list)); else localStorage.removeItem(recentKey()); } catch (e) {} try { window.dispatchEvent(new Event('hs:recent')); } catch (e) {} }
@@ -100,6 +101,45 @@
     if (!settings || !marketOpen(new Date())) return false;
     var at = settings.priced_at ? Date.parse(settings.priced_at) : NaN;
     return isNaN(at) || Date.now() - at >= LIVE_MINUTES * 60000;
+  }
+  // The Portfolio page, while it is open and on screen in market hours, asks for fresh prices every minute. The
+  // "stock-lookup" function decides whether to fetch them: it makes a limited number of one-minute refreshes a day
+  // (each costs one Marketstack request per holding) and then goes back to every LIVE_MINUTES. Its answer says which
+  // pace is on ("every") and how many one-minute refreshes are left today ("left"); the page shows that as a note.
+  var live = { timer: null, on: false, info: null, last: 0 };
+  function liveNote() {
+    var el = document.getElementById('liveNote'); if (!el) return;
+    var i = live.info, open = marketOpen(new Date()), text = '';
+    if (live.on && open && i) text = i.every === 1 ? 'Prices update every minute while this page is open.' : (typeof i.left === 'number' ? 'Prices update every ' + LIVE_MINUTES + ' minutes for the rest of today (the one-minute updates for today are used up).' : 'Prices update every ' + LIVE_MINUTES + ' minutes.');
+    el.textContent = text; el.hidden = !text;
+  }
+  function liveSoon(ms) { clearTimeout(live.timer); if (live.on) live.timer = setTimeout(liveTick, ms); }
+  function liveTick() {
+    if (!live.on) return;
+    if (!active()) { liveSoon(60000); return; }
+    if (document.visibilityState && document.visibilityState !== 'visible') { liveSoon(60000); return; }   // not on screen: nothing is asked for
+    if (!marketOpen(new Date())) { liveNote(); liveSoon(5 * 60000); return; }
+    if (refreshing) { liveSoon(10000); return; }
+    var HS = auth(), uid = userId(); refreshing = true; live.last = Date.now();
+    ask({ action: 'prices', fast: true }).then(function (j) {
+      refreshing = false; live.info = j || null;
+      if (userId() !== uid) return;
+      // fresh prices were saved, by this page or by someone else's a moment ago: read them and draw the holdings again
+      return Promise.resolve(cache.portfolio).then(function (p) {
+        var have = p && p.settings ? Date.parse(p.settings.priced_at) : NaN, now = j && j.priced_at ? Date.parse(j.priced_at) : NaN;
+        if (!(j && j.refreshed) && !(now > have)) return;
+        var fresh = readPortfolio(HS);
+        return fresh.then(function () { if (userId() !== uid) return; cache.portfolio = fresh; try { window.dispatchEvent(new Event('hs:prices')); } catch (e) {} });
+      }, function () {});
+    }, function () { refreshing = false; }).then(function () { liveNote(); liveSoon(60000); }, function () { liveNote(); liveSoon(60000); });
+  }
+  function liveStart(settings) {
+    if (live.on) { liveNote(); return; }
+    live.on = true;
+    document.addEventListener('visibilitychange', function () { if (live.on && document.visibilityState === 'visible' && Date.now() - live.last >= 55000) liveSoon(300); });
+    // prices older than LIVE_MINUTES were asked for as the page loaded, so the first one-minute request waits a minute;
+    // otherwise it goes out straight away
+    liveSoon(pricesAreOld(settings) ? 60000 : 1500);
   }
   // Every holding gets its own colour in the charts. A saved colour is kept unless another holding already uses it.
   var PALETTE = ['#2f6fed', '#7c5cff', '#12a594', '#e5484d', '#f5a524', '#0ea5e9', '#d6409f', '#46a758', '#8e4ec6', '#e8590c', '#3e63dd', '#0b7285', '#a16207', '#be123c', '#4d7c0f', '#64748b', '#0f766e', '#9333ea', '#b45309', '#1d4ed8'];
@@ -284,8 +324,10 @@
     summaries: summaries,
     reports: reports,
     portfolio: portfolio,
-    recent: { list: recentList, add: recentAdd, clear: function () { recentSave([]); } },
+    recent: { list: recentList, add: recentAdd, clear: function () { recentSave([]); }, remove: function (t) { recentSave(recentList().filter(function (x) { return x.t !== t; })); } },
     insiders: insiders, screener: screener, priceOf: priceOf, worth: worth, ccText: ccText,
+    // the saved charts of stocks already looked up, for the Recent page (nothing is fetched from the price service)
+    recentCharts: function (list) { return ask({ action: 'recent', t: (list || []).slice(0, RECENT_MAX) }); },
     getJSON: getJSON,
     search: search,
     bars: bars,
@@ -426,7 +468,7 @@
       if (p.settings) { window.AS_OF = pricedLabel(p.settings); window.CASH = +p.settings.cash_pct; window.TOTAL_GAIN = +p.settings.total_gain; }
       if (closedStatic === null) closedStatic = (window.CLOSED || []).slice();
       window.CLOSED = p.closed.map(function (r) { return { n: esc(r.name), s: r.ticker, d: shortDate(r.opened_on), open: +(r.avg_cost || r.open_price), x: shortDate(r.closed_on), close: +r.close_price, rep: r.report_id || undefined, repUrl: reportFor(reps, r.ticker), cc: ccOf(r) }; }).concat(closedStatic);
-      window.render(); gainNote();
+      window.render(); gainNote(); liveStart(p.settings);
       if (p.closed.length) {
         var count = document.getElementById('closedCount'), head = count && count.previousElementSibling;
         if (head) head.textContent = 'Closed with a recorded entry and exit price';

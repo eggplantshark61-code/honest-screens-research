@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Recent stocks — Honest Screens</title>
+<meta name="description" content="Price charts of the stocks you looked up most recently, side by side. Members only. Educational market research, not investment advice." />
+<meta name="author" content="Nathan Jimenez" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#0a0e1a" />
+<link rel="icon" href="favicon.ico" sizes="any" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<style>
+  :root{
+    --bg:#0a0e1a; --bg2:#0f1424; --card:#141a2e; --line:#232b45;
+    --text:#e8ecf6; --muted:#98a2c0; --violet:#7c5cff; --cyan:#22d3ee;
+    --lime:#b6f34a; --gold:#ffcf5c; --red:#ff6b6b; --green:#41d693;
+    --grad:linear-gradient(120deg,#7c5cff 0%,#22d3ee 55%,#b6f34a 100%);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1140px;margin:0 auto;padding:0 24px}
+  .grad-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+  /* NAV (same as the home page) */
+  nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);
+    background:rgba(10,14,26,.72);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:66px}
+  .brand{font-weight:800;font-size:1.15rem;letter-spacing:.3px;white-space:nowrap}
+  .brand span{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--grad);margin-right:9px;transform:translateY(1px)}
+  .navlinks{display:flex;gap:22px;font-weight:600;font-size:.95rem}
+  .navlinks a{color:var(--muted);transition:color .2s;white-space:nowrap}
+  .navlinks a:hover{color:var(--text)}
+  .navlinks a.active{color:var(--text);box-shadow:0 2px 0 var(--cyan)}
+  .menu-btn{display:none;background:none;border:0;color:var(--text);font-size:1.6rem;cursor:pointer}
+
+  /* PAGE HEADER */
+  header{position:relative;padding:74px 0 40px;overflow:hidden}
+  .blob{position:absolute;border-radius:50%;filter:blur(90px);z-index:0}
+  .b1{width:460px;height:460px;background:#7c5cff;top:-260px;right:-120px;opacity:.42}
+  .b2{width:340px;height:340px;background:#22d3ee;top:-220px;left:-140px;opacity:.22}
+  header .wrap{position:relative;z-index:1}
+  .kicker{color:var(--cyan);font-weight:700;letter-spacing:2px;text-transform:uppercase;font-size:.78rem}
+  h1{font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.05;font-weight:800;margin:12px 0 14px;letter-spacing:-1.2px}
+  .lead{font-size:clamp(1rem,1.8vw,1.15rem);color:var(--muted);max-width:660px}
+  .asof{display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:6px 14px;border:1px solid var(--line);
+    border-radius:999px;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.02)}
+  .asof b{color:var(--text);font-weight:600}
+
+  section{padding:26px 0 56px;position:relative}
+  h2{font-size:clamp(1.6rem,3.4vw,2.2rem);font-weight:800;letter-spacing:-.8px;margin:8px 0 10px}
+  .sec-sub{color:var(--muted);max-width:660px;margin-bottom:26px}
+  .btn{padding:14px 28px;border-radius:12px;font-weight:700;font-size:1rem;cursor:pointer;border:0;transition:transform .15s,box-shadow .2s;display:inline-block}
+  .btn-p{background:var(--grad);color:#08101f;box-shadow:0 10px 30px -8px rgba(124,92,255,.6)}
+  .btn-p:hover{transform:translateY(-2px)}
+
+  /* SUMMARY TILES */
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:44px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+  .tile h3{font-size:1.75rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+  .tile p{font-size:.84rem;color:var(--muted);margin-top:6px}
+
+  /* PORTFOLIO TABLES */
+  .group{margin-bottom:40px}
+  .group-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+  .group-head h3{font-size:1.3rem;font-weight:800;letter-spacing:-.3px}
+  .group-head span{color:var(--muted);font-size:.86rem}
+  .tcard{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  table.pt{width:100%;border-collapse:collapse;font-size:.93rem;table-layout:fixed}
+  /* fixed column widths so the columns line up from one table to the next */
+  .pt.open th:nth-child(1){width:25%}.pt.open th:nth-child(2){width:13%}.pt.open th:nth-child(3){width:11%}.pt.open th:nth-child(4){width:12%}
+  .pt.open th:nth-child(5){width:9%}.pt.open th:nth-child(6){width:10%}.pt.open th:nth-child(7){width:20%}
+  .pt.closed th:nth-child(1){width:30%}.pt.closed th:nth-child(2),.pt.closed th:nth-child(4){width:15%}
+  .pt.closed th:nth-child(3),.pt.closed th:nth-child(5){width:14%}.pt.closed th:nth-child(6){width:12%}
+  .pt th,.pt td{text-align:left;padding:15px 18px;border-bottom:1px solid var(--line);vertical-align:top}
+  .pt th{color:var(--muted);font-size:.74rem;letter-spacing:1px;text-transform:uppercase;font-weight:700;
+    background:rgba(255,255,255,.02);white-space:nowrap}
+  .pt tbody tr:last-child td{border-bottom:0}
+  .pt tbody tr{transition:background .15s}
+  .pt tbody tr:hover{background:rgba(124,92,255,.06)}
+  .pt td.num,.pt th.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pt td.inv{font-weight:700}
+  .pt td.inv a{color:#9fdcff;text-decoration:underline;text-decoration-color:rgba(34,211,238,.45);text-underline-offset:3px}
+  .pt td.inv a:hover{color:#fff;text-decoration-color:var(--cyan)}
+  .pt td.inv .tk{color:var(--muted);font-weight:600}
+  .pt td.notes{color:var(--muted);font-size:.88rem}
+  .up{color:var(--green);font-weight:700}
+  .dn{color:var(--red);font-weight:700}
+  .flat{color:var(--muted);font-weight:700}
+
+  .cash-row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;
+    background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 22px;margin-bottom:18px}
+  .cash-row .c-l{display:flex;align-items:center;gap:14px}
+  .cash-dot{width:14px;height:14px;border-radius:4px;background:#c8d6e5;flex:none}
+  .cash-row b{font-size:1.05rem}
+  .cash-row small{display:block;color:var(--muted);font-size:.84rem}
+  .cash-row .c-r{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums}
+  .bar{height:10px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);overflow:hidden;display:flex;margin:0 0 14px}
+  .bar i{display:block;height:100%}
+  .foot-note{font-size:.82rem;color:var(--muted);border-left:3px solid var(--gold);padding:6px 0 6px 14px;margin-top:8px;max-width:820px}
+
+  /* CLOSED */
+  .closed-stats{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:22px;color:var(--muted);font-size:.92rem}
+  .closed-stats b{color:var(--text);font-size:1.15rem;font-variant-numeric:tabular-nums;margin-right:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:10px}
+  .chip{display:inline-flex;align-items:baseline;gap:8px;background:var(--card);border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;font-size:.86rem;font-variant-numeric:tabular-nums}
+  .chip b{font-weight:700}
+  .chip em{font-style:normal;color:var(--muted);font-size:.76rem}
+
+  /* DISCLOSURE + FOOTER */
+  .disc{background:linear-gradient(160deg,#1a1327,#0e1424);border:1px solid #3a2b52;border-radius:20px;padding:30px 34px}
+  .disc h4{color:var(--gold);font-size:1.05rem;margin-bottom:10px}
+  .disc p{color:#c7b8d8;font-size:.9rem}
+  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:.85rem;text-align:center}
+  .last-updated{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.02)}
+  .lu-dot{width:7px;height:7px;border-radius:50%;background:#3ddc84;animation:lu-pulse 2s infinite}
+  @keyframes lu-pulse{0%{box-shadow:0 0 0 0 rgba(61,220,132,.55)}70%{box-shadow:0 0 0 8px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
+
+  /* LOCK (same gate as the home page) */
+  .lock-card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:44px 34px;max-width:420px;margin:10px auto 40px;text-align:center}
+  .lock-icon{width:52px;height:52px;border-radius:14px;background:var(--grad);display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:1.5rem}
+  .lock-card h4{font-size:1.1rem;font-weight:800;margin-bottom:8px}
+  .lock-card p{color:var(--muted);font-size:.86rem;margin-bottom:22px}
+  .lock-form{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .lock-input{flex:1;min-width:180px;background:var(--bg2);border:1px solid var(--line);color:var(--text);padding:12px 14px;border-radius:10px;font-size:.95rem;font-family:inherit}
+  .lock-input:focus{outline:none;border-color:var(--cyan)}
+  .lock-err{color:var(--red);font-size:.82rem;margin-top:14px;display:none}
+  .lock-err.show{display:block}
+
+  @media(max-width:1180px){
+    .navlinks{display:none;position:absolute;top:66px;left:0;right:0;flex-direction:column;background:var(--bg2);padding:20px 24px;border-bottom:1px solid var(--line);gap:18px}
+    .navlinks.show{display:flex}
+    .navlinks a.active{box-shadow:none;color:var(--cyan)}
+    .menu-btn{display:block}
+  }
+  @media(max-width:900px){
+    .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .tile{padding:16px}
+    .tile h3{font-size:1.5rem}
+  }
+  @media(max-width:760px){
+    header{padding:52px 0 28px}
+    .disc{padding:24px 20px}
+  }
+  @media(max-width:1040px){
+    /* each table row becomes a stacked card */
+    .pt thead{display:none}
+    .pt,.pt tbody,.pt tr,.pt td{display:block;width:100%}
+    .pt tr{padding:14px 16px;border-bottom:1px solid var(--line)}
+    .pt tbody tr:last-child{border-bottom:0}
+    .pt td{display:flex;justify-content:space-between;gap:16px;padding:4px 0;border:0;text-align:right}
+    .pt td::before{content:attr(data-label);color:var(--muted);font-size:.8rem;text-align:left;flex:none}
+    .pt td.inv{display:block;text-align:left;font-size:1rem;margin-bottom:6px}
+    .pt td.inv::before{content:none}
+    .pt td.notes:empty{display:none}
+  }
+
+  /* TOP RANKED STOCKS */
+  .tr-how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 26px}
+  .tr-how div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .tr-how b{display:block;font-size:.98rem;margin-bottom:4px}
+  .tr-how span{color:var(--muted);font-size:.86rem;line-height:1.45;display:block}
+  .tr-tabs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 14px;background:var(--card)}
+  .tr-tabs button{border:0;background:none;color:var(--muted);font:inherit;font-size:.88rem;font-weight:700;padding:9px 18px;cursor:pointer;border-left:1px solid var(--line)}
+  .tr-tabs button:first-child{border-left:0}
+  .tr-tabs button.on{background:var(--cyan);color:#fff}
+  .pt.tr th,.pt.tr td{padding:11px 12px}
+  .pt.tr th{white-space:normal;line-height:1.3;letter-spacing:.4px;vertical-align:bottom}
+  .pt.tr th:nth-child(1){width:5%}.pt.tr th:nth-child(2){width:25%}.pt.tr th:nth-child(3){width:10%}.pt.tr th:nth-child(4){width:10%}
+  .pt.tr th:nth-child(5){width:14%}.pt.tr th:nth-child(6){width:18%}.pt.tr th:nth-child(7){width:18%}
+  .pt.tr th.num,.pt.tr td.num{text-align:right}
+  .tr-sort{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;display:inline-flex;align-items:flex-end;gap:5px;text-align:inherit}
+  .tr-sort i{font-style:normal;font-size:.7rem;opacity:.45}
+  .tr-sort:hover,.tr-sort.on{color:var(--cyan)}
+  .tr-sort.on i{opacity:1}
+  .tr-pick{display:none;font-size:.86rem;color:var(--muted);margin:0 0 12px 14px;vertical-align:middle}
+  .tr-pick select{font:inherit;font-size:.9rem;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);margin-left:6px;max-width:100%}
+  .pt.tr td{vertical-align:middle}
+  .pt.tr td.inv small{display:block;color:var(--muted);font-weight:400;font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pt.tr td small.sub{display:block;font-size:.76rem;color:var(--muted);font-weight:400}
+  .tr-score{font-weight:800;font-size:1.02rem}
+  .tr-light{display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--c)}
+  .tr-light.good{--c:var(--green)}.tr-light.fair{--c:#e7a312;border-radius:1px;transform:rotate(45deg) scale(.92)}.tr-light.weak{--c:var(--red);border-radius:2px}
+  .tr-msg{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:30px;color:var(--muted)}
+  .tr-msg a{color:var(--cyan);text-decoration:underline}
+  #trAsOf span{display:block}
+  #trAsOf b{margin:0 2px}
+  .tr-foot{font-size:.82rem;color:var(--muted);margin-top:14px;max-width:920px;line-height:1.55}
+  @media(max-width:1040px){.tr-pick{display:block;margin-left:0}.tr-how{grid-template-columns:minmax(0,1fr)}.pt.tr td.num{text-align:right}.pt.tr td small.sub{display:inline;margin-left:6px}}
+
+  /* ---- the Recent page ---- */
+  .rc-bar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;margin:0 0 18px}
+  .rc-ranges{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+  .rc-ranges button{border:0;background:none;color:var(--muted);font:inherit;font-size:.84rem;font-weight:700;padding:8px 14px;cursor:pointer;border-left:1px solid var(--line)}
+  .rc-ranges button:first-child{border-left:0}
+  .rc-ranges button:hover{color:var(--text)}
+  .rc-ranges button.on{background:var(--cyan);color:#fff}
+  .rc-count{color:var(--muted);font-size:.9rem}
+  .rc-clear{font:inherit;font-size:.84rem;font-weight:700;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+  .rc-clear:hover{border-color:var(--red);color:var(--red)}
+  .rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+  .rc-card{position:relative;display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 16px 12px;color:var(--text);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
+  a.rc-card:hover{border-color:var(--cyan);box-shadow:0 14px 34px -22px rgba(23,42,110,.45);transform:translateY(-2px)}
+  .rc-top{display:flex;align-items:baseline;gap:8px;padding-right:26px}
+  .rc-top b{font-size:1.05rem}
+  .rc-top span{color:var(--muted);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .rc-px{display:flex;align-items:baseline;gap:10px;margin:6px 0 8px;font-variant-numeric:tabular-nums}
+  .rc-px strong{font-size:1.3rem}
+  .rc-px em{font-style:normal;font-weight:700;font-size:.9rem}
+  .rc-px small{color:var(--muted);font-size:.78rem}
+  .rc-card svg{display:block;width:100%;height:84px}
+  .rc-foot{display:flex;justify-content:space-between;gap:10px;margin-top:8px;color:var(--muted);font-size:.76rem}
+  .rc-x{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;font-size:.95rem;line-height:1;display:grid;place-items:center}
+  .rc-x:hover{color:var(--red);border-color:var(--red)}
+  .rc-empty{color:var(--muted);font-size:.95rem;line-height:1.6;max-width:640px}
+  .rc-note{font-size:.82rem;color:var(--muted);margin-top:18px;line-height:1.5;max-width:760px}
+  .rc-miss{display:grid;place-items:center;height:84px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:.84rem;text-align:center;padding:0 12px}
+  @media(max-width:560px){.rc-grid{grid-template-columns:1fr}}
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="index.html"><span></span>Honest Screens</a>
+    <div class="navlinks" id="nav">
+      <a href="index.html#stats-section">Stats</a>
+      <a href="portfolio.html">Portfolio</a>
+      <a href="research.html" class="active" aria-current="page">Research</a>
+      <a href="index.html#about">About</a>
+      <a href="index.html#trusted-by">Trusted by</a>
+      <a href="updates.html">Updates</a>
+      <a href="index.html#method">Method</a>
+      <a href="index.html#learn">Learn</a>
+      <a href="index.html#community">Community</a>
+      <a href="index.html#contact">Contact</a>
+      <a href="index.html#signup">Sign Up</a>
+    </div>
+    <button class="menu-btn" aria-label="Menu" onclick="document.getElementById('nav').classList.toggle('show')">☰</button>
+  </div>
+</nav>
+<script src="menu.js"></script>
+
+<header>
+  <div class="blob b1"></div><div class="blob b2"></div>
+  <div class="wrap">
+    <div class="kicker">Research</div>
+    <h1>Recent <span class="grad-text">stocks</span></h1>
+    <p class="lead">The price charts of the stocks you looked up most recently, side by side: up to 20, newest first. Click one to open its full page.</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+
+    <div class="lock-card" id="recentLock">
+      <div class="lock-icon">&#128274;</div>
+      <h4>Recent stocks are password-protected</h4>
+      <p>This is limited to people I've shared access with. Enter the password to view it.</p>
+      <div class="lock-form">
+        <input type="password" class="lock-input" id="recentPwInput" placeholder="Password" autocomplete="off" onkeydown="if(event.key==='Enter')checkLock()">
+        <button class="btn btn-p" style="padding:12px 22px" onclick="checkLock()">Unlock</button>
+      </div>
+      <div class="lock-err" id="recentErr">Incorrect password.</div>
+    </div>
+
+    <div id="recentContent" data-nosnippet style="display:none">
+      <div id="rcBody"><p class="tr-msg">Loading your recent stocks&hellip;</p></div>
+    </div>
+
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="disc">
+      <h4>Important disclosure</h4>
+      <p>This website is for informational and educational purposes only. It is not investment advice, a recommendation, or a solicitation to buy or sell any security, and it is not personalized to your situation. I am not a registered investment adviser or broker-dealer. This is a tracked model portfolio; past performance does not predict future results, and any position can fall suddenly and substantially, including to zero. Always do your own research and consider consulting a licensed financial professional before making any investment decision.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="last-updated"><span class="lu-dot"></span>Last updated: <b id="lastUpdated">Dec 21, 2026 · 9:36 PM ET</b></div><div>© <span id="yr"></span> Nathan Jimenez · Independent Equity Research · For informational purposes only — not investment advice.</div>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('yr').textContent=new Date().getFullYear();
+
+  /* ================= RECENT =================
+     The stocks a member looked up most recently are remembered in this browser (members.js keeps the list, up to 20).
+     This page asks the "stock-lookup" function once for their saved price histories and draws a small chart of each.
+     Nothing is fetched from the price service for this: each stock is shown as it was when it was last opened. */
+  var RANGES=[['1M',31],['3M',92],['6M',183],['1Y',366]],KEY='hs.recent.range',range='6M',data=null,failed='';
+  try{var saved=localStorage.getItem(KEY);if(RANGES.some(function(r){return r[0]===saved}))range=saved}catch(e){}
+  function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+  function money(v){return '$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+  function tidy(n){n=String(n||'');return n&&n===n.toUpperCase()?n.toLowerCase().replace(/(^|[\s.\-&\/(])([a-z])/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(Lp|Llc|Plc|Adr|Nv|Sa|Ag|Se|Ii|Iii|Usa|Us)\b/g,function(m){return m.toUpperCase()}):n}
+  function key(t){return String(t||'').toUpperCase().replace(/\./g,'-')}
+  var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function day(iso){var p=String(iso).slice(0,10).split('-');return MON[+p[1]-1]+' '+(+p[2])+', '+p[0]}
+  function sign(v){return (v>0?'+':'')+v.toFixed(2)+'%'}
+  // the closes inside the chosen stretch, counted back from the newest one
+  function slice(c){
+    var days=RANGES.filter(function(r){return r[0]===range})[0][1],last=Date.parse(c[c.length-1][0]+'T00:00:00Z'),from=last-days*86400000;
+    var out=c.filter(function(x){return Date.parse(x[0]+'T00:00:00Z')>=from});return out.length>=2?out:c.slice(-2);
+  }
+  function spark(pts,up){
+    var W=300,H=84,pad=4,lo=Infinity,hi=-Infinity,i;
+    for(i=0;i<pts.length;i++){if(pts[i][1]<lo)lo=pts[i][1];if(pts[i][1]>hi)hi=pts[i][1]}
+    if(hi===lo){hi+=1;lo-=1}
+    var x=function(k){return pad+(W-2*pad)*k/(pts.length-1)},y=function(v){return pad+(H-2*pad)*(1-(v-lo)/(hi-lo))};
+    var d=pts.map(function(p,k){return (k?'L':'M')+x(k).toFixed(1)+' '+y(p[1]).toFixed(1)}).join(' ');
+    var col=up?'#0f7f52':'#c5303d';
+    return '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="Price over the last '+range+'"><path d="'+d+' L'+x(pts.length-1).toFixed(1)+' '+(H-1)+' L'+x(0).toFixed(1)+' '+(H-1)+' Z" fill="'+col+'" opacity=".09"></path><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg>';
+  }
+  function card(x,got){
+    var t=esc(x.t),href='stock.html?from=recent#'+encodeURIComponent(x.t),rm='<button type="button" class="rc-x" data-rm="'+t+'" title="Remove '+t+' from this list" aria-label="Remove '+t+'">&times;</button>';
+    if(!got) return '<div class="rc-card" data-t="'+t+'">'+rm+'<div class="rc-top"><b>'+t+'</b><span>'+esc(tidy(x.n||''))+'</span></div><div class="rc-px"><small>No saved chart yet</small></div><a class="rc-miss" href="'+href+'">Open '+t+' once and its chart is saved here</a></div>';
+    var pts=slice(got.c),a=pts[0][1],b=pts[pts.length-1][1],chg=Math.round((b/a-1)*10000)/100,up=chg>=0;
+    return '<a class="rc-card" data-t="'+t+'" href="'+href+'">'+rm+
+      '<div class="rc-top"><b>'+t+'</b><span>'+esc(tidy(got.name||x.n||''))+'</span></div>'+
+      '<div class="rc-px"><strong>'+money(b)+'</strong><em class="'+(chg>0?'up':(chg<0?'dn':'flat'))+'" title="Change over the last '+range+'">'+sign(chg)+'</em>'+(got.day&&typeof got.day.pct==='number'?'<small title="Change on the last day shown">'+sign(got.day.pct)+' last day</small>':'')+'</div>'+
+      spark(pts,up)+
+      '<div class="rc-foot"><span>'+day(pts[0][0])+' to '+day(pts[pts.length-1][0])+'</span><span>Open &rarr;</span></div></a>';
+  }
+  function draw(){
+    var box=document.getElementById('rcBody'),list=[];try{list=window.HSData.recent.list()}catch(e){list=[]}
+    if(!list.length){box.innerHTML='<p class="rc-empty">Nothing here yet. Look a stock up in the search bar at the top and it appears on this page, with its chart. To line several up at once, type their tickers with commas between them, for example <b>AAPL, MSFT, NVDA</b>.</p>';return}
+    if(failed){box.innerHTML='<p class="tr-msg">'+esc(failed)+'</p>';return}
+    if(!data){box.innerHTML='<p class="tr-msg">Loading your recent stocks&hellip;</p>';return}
+    var by={};(data.list||[]).forEach(function(g){by[key(g.t)]=g});
+    box.innerHTML='<div class="rc-bar"><div class="rc-ranges" role="group" aria-label="Stretch of time shown">'+RANGES.map(function(r){return '<button type="button" data-range="'+r[0]+'"'+(r[0]===range?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+r[0]+'</button>'}).join('')+'</div>'+
+      '<span class="rc-count">'+list.length+' of 20 &middot; newest first</span><button type="button" class="rc-clear" id="rcClear">Clear all</button></div>'+
+      '<div class="rc-grid">'+list.map(function(x){return card(x,by[key(x.t)])}).join('')+'</div>'+
+      '<p class="rc-note">Each chart shows daily closing prices as they were when you last opened that stock, adjusted for share splits. Open a stock to bring it up to date. This is a view of past prices, not a signal or advice.</p>';
+  }
+  var asked='';
+  function load(){
+    if(!window.HSData||!HSData.recent||!HSData.recentCharts){setTimeout(load,150);return}
+    var list=HSData.recent.list(),want=list.map(function(x){return x.t}).join(',');
+    if(!list.length){data={list:[]};draw();return}
+    // charts already in hand cover the list (a stock was only removed): no need to ask again
+    if(data&&asked&&want.split(',').every(function(t){return (','+asked+',').indexOf(','+t+',')>=0})){draw();return}
+    asked=want;draw();
+    HSData.recentCharts(list.map(function(x){return x.t})).then(function(j){if(asked!==want)return;failed='';data=j;draw()},function(e){if(asked!==want)return;
+      failed=e&&e.message==='signin'?'Sign in as a member to see your recent stocks.':(e&&e.code==='off'?'The stock search is not switched on yet.':(e&&e.code==='action'?'This page needs the newest version of the "stock-lookup" function. It has not been deployed yet.':'The charts could not be loaded just now. Please reload the page.'));draw()});
+  }
+  document.getElementById('rcBody').addEventListener('click',function(e){
+    var c=function(sel){return e.target.closest?e.target.closest(sel):null},b;
+    if((b=c('[data-rm]'))){e.preventDefault();e.stopPropagation();var t=b.getAttribute('data-rm');
+      try{HSData.recent.remove(t)}catch(err){}return}
+    if((b=c('[data-range]'))){range=b.getAttribute('data-range');try{localStorage.setItem(KEY,range)}catch(err){}draw();return}
+    if(c('#rcClear')){try{HSData.recent.clear()}catch(err){}}
+  });
+  window.addEventListener('hs:recent',function(){if(document.getElementById('recentContent').style.display!=='none')load()});
+
+  // ---- password gate: same hash and same remembered-unlock key as the home page ----
+  var SENSITIVE_HASH='aa05fc69e203da92c20e2bc5843f771b3de8b88294e27fe9247450c421ba3c35';
+  var UNLOCK_KEY='hsr_unlocked_v1';
+  function sha256Hex(str){
+    var enc=new TextEncoder().encode(str);
+    return crypto.subtle.digest('SHA-256',enc).then(function(buf){
+      return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2)}).join('');
+    });
+  }
+  function open(){document.getElementById('recentContent').style.display='';document.getElementById('recentLock').style.display='none';load()}
+  function applyUnlockState(){
+    var unlocked=false;
+    try{ unlocked=localStorage.getItem(UNLOCK_KEY)==='1'; }catch(e){}
+    if(unlocked)open();
+  }
+  function checkLock(){
+    var input=document.getElementById('recentPwInput');
+    sha256Hex(input.value).then(function(hash){
+      if(hash===SENSITIVE_HASH){
+        try{ localStorage.setItem(UNLOCK_KEY,'1'); }catch(e){}
+        document.getElementById('recentErr').classList.remove('show');
+        open();
+      }else{
+        document.getElementById('recentErr').classList.add('show');
+        input.value='';
+        input.focus();
+      }
+    });
+  }
+  applyUnlockState();
+</script>
+<script src="auth-config.js"></script>
+<script src="auth.js"></script>
+<script src="members.js"></script>
+</body>
+</html>

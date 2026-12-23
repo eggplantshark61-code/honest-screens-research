@@ -492,7 +492,8 @@
   // a stock opened from Research > Top ranked stocks goes back to that list, not to the portfolio
   (function(){try{var b=document.getElementById('backLink');
     if(/[?&]from=top(&|$)/.test(location.search)){b.setAttribute('href','top.html');b.innerHTML='&larr; Back to Top ranked stocks';}
-    else if(/[?&]from=screen(&|$)/.test(location.search)){b.setAttribute('href','screener.html');b.innerHTML='&larr; Back to the screener';}}catch(e){}})();
+    else if(/[?&]from=screen(&|$)/.test(location.search)){b.setAttribute('href','screener.html');b.innerHTML='&larr; Back to the screener';}
+    else if(/[?&]from=recent(&|$)/.test(location.search)){b.setAttribute('href','recent.html');b.innerHTML='&larr; Back to Recent';}}catch(e){}})();
   // the day's change, next to the price: "+$1.50 (+0.60%) on the day"
   function dayHtml(d){
     var y=d&&d.day;if(!y||!has(y.pct)||!has(y.chg))return '';

@@ -66,7 +66,8 @@
       { label: 'Reports', href: 'research.html', page: 'research.html' },
       { label: 'Updates', href: 'updates.html', page: 'updates.html' },
       { label: 'Top ranked stocks', href: 'top.html', page: 'top.html' },
-      { label: 'Screener', href: 'screener.html', page: 'screener.html' }
+      { label: 'Screener', href: 'screener.html', page: 'screener.html' },
+      { label: 'Recent', href: 'recent.html', page: 'recent.html' }
     ] },
     { label: 'Stats', icon: 'bars', href: home('stats-section'), id: 'stats-section' },
     { label: 'Sign up', icon: 'plus', href: home('signup'), id: 'signup' }
@@ -74,7 +75,7 @@
 
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
-  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html' || page === 'screener.html') openGroups.research = true;
+  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html' || page === 'screener.html' || page === 'recent.html') openGroups.research = true;
   if (onHome || page === 'method.html') openGroups.home = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
   var SECTION_GROUP = { updates: 'research', method: 'home' };
@@ -120,9 +121,9 @@
   var bar = document.createElement('form');
   bar.className = 'hs-search'; bar.id = 'hsSearch'; bar.setAttribute('role', 'search'); bar.setAttribute('autocomplete', 'off'); bar.hidden = true;
   bar.innerHTML = '<div class="hs-sin"><label class="hs-vh" for="hsQ">Search any US-listed stock</label><div class="hs-sbox">' + svg('search') +
-    '<input id="hsQ" type="search" placeholder="Search any stock: ticker or company name" role="combobox" aria-autocomplete="list" aria-controls="hsRes" aria-expanded="false" maxlength="40" spellcheck="false">' +
+    '<input id="hsQ" type="search" placeholder="Search a stock, or queue several: AAPL, MSFT, NVDA" role="combobox" aria-autocomplete="list" aria-controls="hsRes" aria-expanded="false" maxlength="160" spellcheck="false">' +
     '<button type="submit">Search</button></div><div class="hs-sres" id="hsRes" role="listbox" hidden></div></div>' +
-    '<div class="hs-rec" id="hsRec" hidden></div>';
+    '<div class="hs-rec hs-que" id="hsQue" hidden></div><div class="hs-rec" id="hsRec" hidden></div>';
   var css = document.createElement('style');
   css.textContent = '.hs-search{position:sticky;top:0;z-index:55;padding:10px 24px;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid #e3e9f3}' +
     '.hs-sin{position:relative;max-width:640px}.hs-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
@@ -140,6 +141,9 @@
     '.hs-rec span{flex:none;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#4a5777);margin-right:2px}' +
     '.hs-rec a{flex:none;font-size:.8rem;font-weight:700;color:var(--blue,#1d4ed8);background:#eef3fe;border:1px solid #d9e4fb;border-radius:999px;padding:3px 11px;line-height:1.4}.hs-rec a:hover,.hs-rec a.on{background:var(--blue,#1d4ed8);border-color:var(--blue,#1d4ed8);color:#fff}' +
     '.hs-rec button{flex:none;border:0;background:none;font:inherit;font-size:.76rem;color:var(--muted,#4a5777);cursor:pointer;padding:3px 6px;margin-left:2px;text-decoration:underline}.hs-rec button:hover{color:var(--text,#212531)}' +
+    '.hs-rec a.more{background:none;border-color:transparent;font-weight:600;text-decoration:underline;padding:3px 6px}.hs-rec a.more:hover{background:none;border-color:transparent;color:var(--text,#212531)}' +
+    '.hs-que a{color:#7a4a00;background:#fff4dc;border-color:#f2deb0}.hs-que a:hover{background:#b06f00;border-color:#b06f00;color:#fff}' +
+    '.hs-que button.next{text-decoration:none;font-weight:700;color:#fff;background:var(--blue,#1d4ed8);border-radius:999px;padding:3px 12px;margin-left:4px}.hs-que button.next:hover{color:#fff;filter:brightness(1.08)}' +
     'html.hs-find section[id],html.hs-find [id^="report-"]{scroll-margin-top:70px}html.hs-find.hs-has-rec section[id],html.hs-find.hs-has-rec [id^="report-"]{scroll-margin-top:104px}' +
     '@media(max-width:1179px){.hs-search{top:58px;padding:8px 14px}.hs-sin{max-width:none}html.hs-find section[id],html.hs-find [id^="report-"]{scroll-margin-top:126px}html.hs-find.hs-has-rec section[id],html.hs-find.hs-has-rec [id^="report-"]{scroll-margin-top:160px}}' +
     '@media(max-width:560px){.hs-sbox button{padding:8px 12px}.hs-sres a{grid-template-columns:62px minmax(0,1fr)}.hs-sres a em{grid-column:2;justify-self:start}}';
@@ -233,7 +237,7 @@
     var TK = /^[A-Z][A-Z.\-]{0,7}$/;
     function close() { box.hidden = true; inp.setAttribute('aria-expanded', 'false'); at = -1; }
     function go(t) {
-      close(); inp.value = ''; inp.blur();
+      close(); inp.value = ''; inp.blur(); queTake(t);
       // (a stock page opened from the Top ranked list carries "?from=top"; a new search starts a plain stock page)
       if (page !== 'stock.html' || location.search) { location.href = 'stock.html#' + encodeURIComponent(t); return; }
       // already on the stock page: change the stock in place (asking again for the same one reloads it)
@@ -248,6 +252,8 @@
     }
     function find(then) {
       var q = inp.value.trim(), mine = ++seq; if (!q) { close(); return; }
+      if (/[,;]/.test(q)) { var many = listOf(q); items = []; itemsFor = null; at = -1;
+        show(many.length ? '<p>Press Search to open <b>' + esc(many[0]) + '</b>' + (many.length > 1 ? ' and queue ' + many.slice(1).map(esc).join(', ') : '') + '.</p>' : '<p>Type tickers with commas between them, for example AAPL, MSFT, NVDA.</p>'); return; }
       if (!window.HSData || !window.HSData.search) { show('<p>Type a ticker and press Search.</p>'); return; }
       window.HSData.search(q).then(function (list) {
         if (mine !== seq) return;
@@ -264,13 +270,41 @@
       if (e.key === 'Escape') { close(); return; }
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length && !box.hidden) { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; mark(); }
     });
-    // ---- recently looked-up stocks, kept by members.js in this browser
-    var rec = document.getElementById('hsRec');
+    // ---- a queue of tickers to look at one after another. Typed into the search box with commas between them
+    // ("AAPL, MSFT, NVDA"): the first opens, the rest wait here. It lasts for this browser tab.
+    var QUE_KEY = 'hs.queue', QUE_MAX = 20, que = document.getElementById('hsQue');
+    function listOf(text) {
+      var seen = {}, out = [];
+      String(text || '').toUpperCase().split(/[,;\s]+/).forEach(function (x) { x = x.replace(/^\$/, ''); if (TK.test(x) && x.length <= 6 && !seen[x]) { seen[x] = 1; out.push(x); } });
+      return out.slice(0, QUE_MAX);
+    }
+    function queList() { try { var a = JSON.parse(sessionStorage.getItem(QUE_KEY) || '[]'); return Array.isArray(a) ? a.filter(function (x) { return TK.test(x); }).slice(0, QUE_MAX) : []; } catch (e) { return []; } }
+    function queSave(list) { try { if (list.length) sessionStorage.setItem(QUE_KEY, JSON.stringify(list.slice(0, QUE_MAX))); else sessionStorage.removeItem(QUE_KEY); } catch (e) {} drawQueue(); }
+    function queTake(t) { var list = queList(), left = list.filter(function (x) { return x !== t; }); if (left.length !== list.length) queSave(left); }
+    function drawQueue() {
+      var list = bar.hidden ? [] : queList();
+      que.innerHTML = list.length ? '<span>Up next</span>' + list.map(function (t) { return '<a href="stock.html#' + esc(t) + '" data-t="' + esc(t) + '">' + esc(t) + '</a>'; }).join('') +
+        '<button type="button" class="next" data-do="next" title="Open ' + esc(list[0]) + '">Next &rarr;</button><button type="button" data-do="clear" title="Empty the queue">Clear</button>' : '';
+      que.hidden = !list.length; rows();
+    }
+    function rows() { root.classList.toggle('hs-has-rec', !que.hidden || !rec.hidden); }
+    que.addEventListener('click', function (e) {
+      var a = e.target.closest ? e.target.closest('a[data-t]') : null;
+      if (a) { e.preventDefault(); go(a.getAttribute('data-t')); return; }
+      var b = e.target.closest ? e.target.closest('button[data-do]') : null; if (!b) return;
+      if (b.getAttribute('data-do') === 'clear') queSave([]); else { var list = queList(); if (list.length) go(list[0]); }
+    });
+    window.hsDrawQueue = drawQueue;
+    // ---- recently looked-up stocks, kept by members.js in this browser (the newest few here; all of them on the Recent page)
+    var rec = document.getElementById('hsRec'), REC_SHOWN = 8;
     function drawRecent() {
       var list = []; try { if (!bar.hidden && window.HSData && window.HSData.recent) list = window.HSData.recent.list(); } catch (e) { list = []; }
       var here = page === 'stock.html' ? location.hash.replace('#', '').toUpperCase() : '';
-      rec.innerHTML = list.length ? '<span>Recent</span>' + list.map(function (x) { return '<a href="stock.html#' + esc(x.t) + '" data-t="' + esc(x.t) + '" title="' + esc(tidy(x.n || x.t)) + '"' + (x.t === here ? ' class="on" aria-current="page"' : '') + '>' + esc(x.t) + '</a>'; }).join('') + '<button type="button" title="Forget these">Clear</button>' : '';
-      rec.hidden = !list.length; root.classList.toggle('hs-has-rec', !!list.length);
+      // the stock on screen has been opened: it is no longer waiting in the queue
+      if (here) queTake(here);
+      rec.innerHTML = list.length ? '<span>Recent</span>' + list.slice(0, REC_SHOWN).map(function (x) { return '<a href="stock.html#' + esc(x.t) + '" data-t="' + esc(x.t) + '" title="' + esc(tidy(x.n || x.t)) + '"' + (x.t === here ? ' class="on" aria-current="page"' : '') + '>' + esc(x.t) + '</a>'; }).join('') +
+        (page === 'recent.html' ? '' : '<a class="more" href="recent.html" title="See the charts of your recent stocks">' + (list.length > REC_SHOWN ? 'All ' + list.length : 'Charts') + '</a>') + '<button type="button" title="Forget these">Clear</button>' : '';
+      rec.hidden = !list.length; rows(); drawQueue();
     }
     window.hsDrawRecent = drawRecent;
     window.addEventListener('hs:recent', drawRecent); window.addEventListener('hashchange', drawRecent);
@@ -286,6 +320,9 @@
     bar.addEventListener('submit', function (e) {
       e.preventDefault(); clearTimeout(timer);
       var q = inp.value.trim().toUpperCase(), hit = at >= 0 && items[at] ? items[at].t : null;
+      // several tickers with commas between them: open the first, and queue the rest (ahead of anything already waiting)
+      if (/[,;]/.test(q)) { var many = listOf(q); if (!many.length) { find(); return; }
+        var rest = many.slice(1), waiting = queList().filter(function (x) { return many.indexOf(x) < 0; }); queSave(rest.concat(waiting)); go(many[0]); return; }
       // suggestions already shown for exactly this text: the matching ticker if there is one, else the first suggestion
       if (!hit && items.length && itemsFor === q) { var same = items.filter(function (x) { return x.t === q || x.t === q.replace(/\./g, '-'); })[0]; hit = same ? same.t : items[0].t; }
       // entered before any suggestions came back: a short ticker is opened as typed, anything else is searched first
