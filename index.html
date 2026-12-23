@@ -679,7 +679,7 @@
       {h:sign(avg),p:'Average gain per closed trade'},
       {h:sign(bestG),p:'Best closed call — '+bestTxt},
       {h:sign(worstG),p:'Worst closed call — '+worstTxt},
-      {h:sign(gain),p:'Total tracked portfolio gain'},
+      {h:sign(gain),p:'Total tracked portfolio gain'+((live&&live.first_buys&&live.first_buys.count)?' (includes the first '+Number(live.first_buys.count)+' alerts, from '+safe(live.first_buys.from||'the start')+', each measured over one year)':'')},
       {h:beat,p:beatTxt}
     ];
     var wrap=document.getElementById('pstatsGrid');wrap.innerHTML='';
