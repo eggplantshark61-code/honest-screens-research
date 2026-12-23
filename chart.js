@@ -402,11 +402,19 @@
   var EW_KEY = 'hs.chart.waves';   // whether the Elliott wave count is switched on is remembered in this browser
   var MA = [20, 50, 200];
 
-  function mount(el, rows) {
+  // opts (all optional, used by the Recent page, which draws many charts under one set of buttons):
+  //   height   the height of the plot in pixels        unit, range   what to show first ('D', 'W', 'M'; '6M', '1Y', ...)
+  //   show     { lines, patterns, ma, waves } to begin with, instead of the reader's saved choice for the Elliott wave
+  //   compact  true for short labels in the line of figures above the chart
+  function mount(el, rows, opts) {
+    opts = opts || {};
     var data = prepare(rows), daily = data.bars;
     if (daily.length < 30) { el.innerHTML = '<p class="hc-none">Not enough price history yet to draw a chart.</p>'; return null; }
     var st = { unit: 'D', range: '6M', bars: daily, ma: [], S: null, v0: 0, v1: 0, show: { lines: true, patterns: true, ma: true, waves: false }, hover: null, read: null, readKey: '', ew: null };
-    try { st.show.waves = root.localStorage.getItem(EW_KEY) === '1'; } catch (e) { /* not remembered */ }
+    var own = !opts.show;   // the page's own chart remembers the Elliott wave choice; a chart set from outside does not
+    if (own) { try { st.show.waves = root.localStorage.getItem(EW_KEY) === '1'; } catch (e) { /* not remembered */ } }
+    else ['lines', 'patterns', 'ma', 'waves'].forEach(function (k) { if (k in opts.show) st.show[k] = !!opts.show[k]; });
+    if (opts.range && RANGES.some(function (r) { return r[0] === opts.range; })) st.range = opts.range;
     el.innerHTML = '<div class="hc-bar"><div class="hc-group" role="group" aria-label="Bar length">' + UNITS.map(function (u) { return '<button type="button" data-unit="' + u[0] + '">' + u[1] + '</button>'; }).join('') + '</div>' +
       '<div class="hc-group" role="group" aria-label="Time frame">' + RANGES.map(function (r) { return '<button type="button" data-range="' + r[0] + '">' + r[0] + '</button>'; }).join('') + '</div>' +
       '<div class="hc-group" role="group" aria-label="Zoom"><button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button><button type="button" data-zoom="in" aria-label="Zoom in">+</button></div>' +
@@ -442,7 +450,7 @@
       Array.prototype.forEach.call(el.querySelectorAll('[data-show]'), function (b) { var on = st.show[b.getAttribute('data-show')]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     }
     function size() {
-      var r = plot.getBoundingClientRect(), dpr = Math.min(root.devicePixelRatio || 1, 2), h = r.width < 560 ? 320 : 440;
+      var r = plot.getBoundingClientRect(), dpr = Math.min(root.devicePixelRatio || 1, 2), h = opts.height > 0 ? Math.round(opts.height) : (r.width < 560 ? 320 : 440);
       G.w = Math.max(240, Math.round(r.width)); G.h = h; G.R = r.width < 560 ? 50 : 62; G.volH = Math.round(h * 0.16);
       cv.width = Math.round(G.w * dpr); cv.height = Math.round(h * dpr); cv.style.width = G.w + 'px'; cv.style.height = h + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -559,9 +567,11 @@
     // the line of figures above the chart: the bar under the pointer, or the latest bar
     function header() {
       var i = st.hover !== null ? st.hover : B(), q = st.bars[i], prev = st.bars[i - 1], ch = prev ? (q.c / prev.c - 1) * 100 : null;
-      var h = '<b>' + day(q.d) + '</b>' + (data.candles ? '<span>Open ' + q.o.toFixed(2) + '</span><span>High ' + q.h.toFixed(2) + '</span><span>Low ' + q.l.toFixed(2) + '</span>' : '') + '<span>Close <b>' + q.c.toFixed(2) + '</b></span>' +
-        (ch === null ? '' : '<span class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%</span>') + (q.v ? '<span>Volume ' + vol(q.v) + '</span>' : '');
-      if (st.show.ma) h += MA.map(function (n, k) { var v = st.ma[k][i]; return v === null ? '' : '<span class="hc-ma"><i style="background:' + COL.ma[k] + '"></i>' + n + '-' + (st.unit === 'D' ? 'day' : st.unit === 'W' ? 'week' : 'month') + ' average ' + v.toFixed(2) + '</span>'; }).join('');
+      var L = opts.compact ? ['O ', 'H ', 'L ', 'C ', 'Vol '] : ['Open ', 'High ', 'Low ', 'Close ', 'Volume '];   // short labels where many charts share a page
+      var h = '<b>' + day(q.d) + '</b>' + (data.candles ? '<span>' + L[0] + q.o.toFixed(2) + '</span><span>' + L[1] + q.h.toFixed(2) + '</span><span>' + L[2] + q.l.toFixed(2) + '</span>' : '') + '<span>' + L[3] + '<b>' + q.c.toFixed(2) + '</b></span>' +
+        (ch === null ? '' : '<span class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%</span>') + (q.v ? '<span>' + L[4] + vol(q.v) + '</span>' : '');
+      if (st.show.ma) h += MA.map(function (n, k) { var v = st.ma[k][i]; var unit = st.unit === 'D' ? 'day' : st.unit === 'W' ? 'week' : 'month';
+        return v === null ? '' : '<span class="hc-ma"' + (opts.compact ? ' title="' + n + '-' + unit + ' average"' : '') + '><i style="background:' + COL.ma[k] + '"></i>' + n + (opts.compact ? ' ' : '-' + unit + ' average ') + v.toFixed(2) + '</span>'; }).join('');
       legend.innerHTML = h;
     }
     // the reading in words, under the chart (this is also what a screen reader gets)
@@ -597,7 +607,7 @@
       else if (t.hasAttribute('data-range')) setRange(t.getAttribute('data-range'));
       else if (t.hasAttribute('data-zoom')) zoom(t.getAttribute('data-zoom') === 'in' ? 0.7 : 1.43);
       else if (t.hasAttribute('data-show')) { var k = t.getAttribute('data-show'); st.show[k] = !st.show[k];
-        if (k === 'waves') { try { root.localStorage.setItem(EW_KEY, st.show.waves ? '1' : '0'); } catch (x) { /* not remembered */ } }
+        if (k === 'waves' && own) { try { root.localStorage.setItem(EW_KEY, st.show.waves ? '1' : '0'); } catch (x) { /* not remembered */ } }
         sync(); draw(); }
     });
     var ptrs = {}, drag = null, pinch = null;
@@ -622,8 +632,10 @@
     var again = null; function resized() { clearTimeout(again); again = setTimeout(function () { var w = Math.round(plot.getBoundingClientRect().width); if (w && w !== G.w) { size(); draw(); } }, 80); }
     if (root.ResizeObserver) new root.ResizeObserver(resized).observe(plot); else root.addEventListener('resize', resized);
 
-    size(); if (G.w < 560) st.range = '3M'; setUnit('D');
-    return { state: st, setRange: setRange, setUnit: setUnit, zoom: zoom, pan: pan, reading: function () { return st.read; }, waves: function () { return st.ew; } };
+    size(); if (G.w < 560 && !opts.range) st.range = '3M'; setUnit(opts.unit && UNITS.some(function (u) { return u[0] === opts.unit; }) ? opts.unit : 'D');
+    return { state: st, setRange: setRange, setUnit: setUnit, zoom: zoom, pan: pan, reading: function () { return st.read; }, waves: function () { return st.ew; },
+      // switch one of the layers on or off from outside (lines, patterns, ma, waves)
+      show: function (k, on) { if (k in st.show) { st.show[k] = !!on; sync(); draw(); } } };
   }
 
   var api = { mount: mount, analyse: analyse, waves: waves, zigzag: zigzag, prepare: prepare, aggregate: aggregate, series: series, pivots: pivots, sma: sma };

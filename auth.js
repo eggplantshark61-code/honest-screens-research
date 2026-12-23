@@ -5,7 +5,7 @@
    - keeps the visitor's sign-in session (through Supabase Auth)
    - asks the database what the signed-in account is allowed to see (my_account)
    - opens the members' sections for an active member, using the pages' existing unlock switch
-   - turns each lock card into a "Sign in / Request access" card
+   - turns each lock card into a "Sign in / Sign up now" card
    - tells the side menu who is signed in (the "hs-auth" event)
 
    Step 1 note: the members' text still sits inside the page files, as it did with the shared
@@ -162,9 +162,9 @@
       function link(text, href, primary) { var a = el('a', 'btn ' + (primary ? 'btn-p' : 'btn-s'), text); a.href = href; btns.appendChild(a); }
       if (!HS.session) {
         gate.appendChild(el('h4', '', 'Members only'));
-        gate.appendChild(el('p', '', 'Sign in to see this section. New here? Request access and I will follow up personally.'));
+        gate.appendChild(el('p', '', 'Sign in to see this section. New here? Sign up and I will follow up personally.'));
         link('Sign in', 'login.html?next=' + next, true);
-        link('Request access', 'signup.html', false);
+        link('Sign up now', 'signup.html', false);
       } else {
         var d = HS.describe(HS.account);
         gate.appendChild(el('h4', '', d.key === 'pending' ? 'Almost there' : d.key === 'device' ? 'Device limit reached' : 'Members only'));

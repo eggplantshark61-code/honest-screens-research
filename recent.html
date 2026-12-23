@@ -194,32 +194,93 @@
 
   /* ---- the Recent page ---- */
   .rc-bar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;margin:0 0 18px}
-  .rc-ranges{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
-  .rc-ranges button{border:0;background:none;color:var(--muted);font:inherit;font-size:.84rem;font-weight:700;padding:8px 14px;cursor:pointer;border-left:1px solid var(--line)}
-  .rc-ranges button:first-child{border-left:0}
-  .rc-ranges button:hover{color:var(--text)}
+  .rc-tools{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+  .rc-ranges,.rc-tog{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+  .rc-ranges button,.rc-tog button{border:0;background:none;color:var(--muted);font:inherit;font-size:.84rem;font-weight:700;padding:8px 14px;cursor:pointer;border-left:1px solid var(--line)}
+  .rc-ranges button:first-child,.rc-tog button:first-child{border-left:0}
+  .rc-ranges button:hover,.rc-tog button:hover{color:var(--text)}
   .rc-ranges button.on{background:var(--cyan);color:#fff}
+  .rc-tog button{display:inline-flex;align-items:center;gap:7px}
+  .rc-tog button.on{background:color-mix(in srgb,var(--cyan) 12%,transparent);color:var(--cyan)}
+  .rc-tog.rc-ew{border-color:color-mix(in srgb,#b8257a 45%,var(--line))}
+  .rc-tog.rc-ew button{color:#b8257a}
+  .rc-tog.rc-ew button:hover{color:#8f1a5e}
+  .rc-tog.rc-ew button.on{background:#b8257a;color:#fff}
+  .rc-tog .s{display:none}
+  .rc-side{display:flex;align-items:center;gap:14px}
   .rc-count{color:var(--muted);font-size:.9rem}
   .rc-clear{font:inherit;font-size:.84rem;font-weight:700;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
   .rc-clear:hover{border-color:var(--red);color:var(--red)}
-  .rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
-  .rc-card{position:relative;display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 16px 12px;color:var(--text);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
-  a.rc-card:hover{border-color:var(--cyan);box-shadow:0 14px 34px -22px rgba(23,42,110,.45);transform:translateY(-2px)}
-  .rc-top{display:flex;align-items:baseline;gap:8px;padding-right:26px}
-  .rc-top b{font-size:1.05rem}
-  .rc-top span{color:var(--muted);font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-  .rc-px{display:flex;align-items:baseline;gap:10px;margin:6px 0 8px;font-variant-numeric:tabular-nums}
-  .rc-px strong{font-size:1.3rem}
+  .rc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,500px),1fr));gap:18px}
+  .rc-card{position:relative;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px 12px;color:var(--text);transition:border-color .15s,box-shadow .15s}
+  .rc-card:hover{border-color:color-mix(in srgb,var(--cyan) 55%,var(--line));box-shadow:0 14px 34px -24px rgba(23,42,110,.45)}
+  .rc-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;padding-right:34px;margin-bottom:6px}
+  .rc-top{display:flex;align-items:baseline;gap:8px;min-width:0;color:var(--text);text-decoration:none}
+  .rc-top b{font-size:1.12rem}
+  a.rc-top:hover b{color:var(--cyan)}
+  .rc-top span{color:var(--muted);font-size:.84rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .rc-px{display:flex;align-items:baseline;gap:10px;font-variant-numeric:tabular-nums}
+  .rc-px strong{font-size:1.12rem}
   .rc-px em{font-style:normal;font-weight:700;font-size:.9rem}
   .rc-px small{color:var(--muted);font-size:.78rem}
-  .rc-card svg{display:block;width:100%;height:84px}
-  .rc-foot{display:flex;justify-content:space-between;gap:10px;margin-top:8px;color:var(--muted);font-size:.76rem}
+  .rc-chart{min-height:var(--rc-h,340px)}
+  .rc-chart .hc-bar,.rc-chart .hc-hint,.rc-chart .hc-read{display:none}
+  .rc-chart .hc-legend{font-size:.76rem;gap:2px 11px;margin-bottom:4px;min-height:2.9em;align-content:flex-start}
+  .rc-chart .hc-plot canvas{cursor:pointer}
+  .rc-chart .hc-none{display:grid;place-items:center;min-height:var(--rc-h,340px);text-align:center}
+  .rc-wait{display:grid;place-items:center;min-height:var(--rc-h,340px);color:var(--muted);font-size:.84rem}
+  .rc-foot{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin-top:8px;color:var(--muted);font-size:.78rem}
+  .rc-read{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rc-read i{display:inline-block;width:12px;height:3px;border-radius:2px;background:#b8257a;margin-right:6px;vertical-align:middle}
+  .rc-foot a{color:var(--cyan);font-weight:700;text-decoration:none;white-space:nowrap}
+  .rc-foot a:hover{text-decoration:underline}
   .rc-x{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;font-size:.95rem;line-height:1;display:grid;place-items:center}
   .rc-x:hover{color:var(--red);border-color:var(--red)}
   .rc-empty{color:var(--muted);font-size:.95rem;line-height:1.6;max-width:640px}
-  .rc-note{font-size:.82rem;color:var(--muted);margin-top:18px;line-height:1.5;max-width:760px}
-  .rc-miss{display:grid;place-items:center;height:84px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:.84rem;text-align:center;padding:0 12px}
-  @media(max-width:560px){.rc-grid{grid-template-columns:1fr}}
+  .rc-note{font-size:.82rem;color:var(--muted);margin-top:18px;line-height:1.5;max-width:820px}
+  .rc-miss{display:grid;place-items:center;min-height:var(--rc-h,340px);border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:.86rem;text-align:center;padding:0 12px;text-decoration:none}
+  .rc-miss:hover{color:var(--cyan);border-color:var(--cyan)}
+  @media(max-width:640px){.rc-card{padding:12px 12px 10px}.rc-chart .hc-legend{min-height:4.3em}.rc-tog .l{display:none}.rc-tog .s{display:inline}.rc-ranges button,.rc-tog button{padding:8px 11px}.rc-side{width:100%;justify-content:space-between}}
+  /* PRICE CHART */
+  .hcbox{padding:18px 20px 20px;margin-bottom:44px}
+  .hc-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+  .hc-group{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+  .hc-group button{border:0;background:none;color:var(--muted);font:inherit;font-size:.8rem;font-weight:700;padding:7px 11px;cursor:pointer;border-left:1px solid var(--line);min-width:34px}
+  .hc-group button:first-child{border-left:0}
+  .hc-group button:hover{color:var(--text)}
+  .hc-group button.on{background:var(--cyan);color:#fff}
+  .hc-toggles{margin-left:auto}
+  .hc-toggles button.on{background:color-mix(in srgb,var(--cyan) 12%,transparent);color:var(--cyan)}
+  .hc-ew{border-color:color-mix(in srgb,#b8257a 45%,var(--line))}
+  .hc-ew button{display:inline-flex;align-items:center;gap:6px;color:#b8257a}
+  .hc-ew button:hover{color:#8f1a5e}
+  .hc-ew button.on{background:#b8257a;color:#fff}
+  .hc-legend{display:flex;flex-wrap:wrap;gap:3px 14px;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums;min-height:1.5em;margin-bottom:6px}
+  .hc-legend b{color:var(--text)}
+  .hc-legend .hc-ma{display:inline-flex;align-items:center;gap:6px}
+  .hc-legend .hc-ma i{width:14px;height:3px;border-radius:2px;display:inline-block}
+  .hc-plot{position:relative}
+  .hc-plot canvas{display:block;width:100%;touch-action:pan-y;cursor:crosshair;border-radius:8px;outline-offset:2px}
+  .hc-plot canvas:active{cursor:grabbing}
+  .hc-hint,.hc-note{color:var(--muted);font-size:.78rem;margin-top:8px}
+  .hc-none{color:var(--muted);font-size:.9rem}
+  .hc-read{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+  .hc-read h4{font-size:1rem;font-weight:800;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:6px}
+  .hc-read h4 span{font-size:.8rem;font-weight:400;color:var(--muted)}
+  .hc-read h4.hc-ew-h{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+  .hc-read li p b{color:var(--text);font-weight:700}
+  .hc-read ul{list-style:none}
+  .hc-read li{padding:10px 0;border-top:1px solid var(--line)}
+  .hc-read li:first-child{border-top:0}
+  .hc-read li div{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.92rem}
+  .hc-read li em{font-style:normal;color:var(--muted);font-size:.82rem}
+  .hc-read li p{color:var(--muted);font-size:.86rem;margin-top:4px;max-width:820px}
+  .hc-tag{font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .hc-tag.bullish{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+  .hc-tag.bearish{color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+  .hc-tag.neutral{color:var(--muted);background:var(--soft,var(--bg2))}
+  .hc-sw{width:16px;height:3px;border-radius:2px;display:inline-block}
+  @media(max-width:760px){.hcbox{padding:14px 12px 16px}.hc-toggles{margin-left:0}.hc-group button{padding:7px 9px;min-width:30px}}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -251,7 +312,7 @@
   <div class="wrap">
     <div class="kicker">Research</div>
     <h1>Recent <span class="grad-text">stocks</span></h1>
-    <p class="lead">The price charts of the stocks you looked up most recently, side by side: up to 20, newest first. Click one to open its full page.</p>
+    <p class="lead">The price charts of the stocks you looked up most recently, side by side: up to 20, newest first. Switch the technical analysis and the Elliott wave count on or off for all of them at once, and click a chart to open that stock.</p>
   </div>
 </header>
 
@@ -296,69 +357,123 @@
 
   /* ================= RECENT =================
      The stocks a member looked up most recently are remembered in this browser (members.js keeps the list, up to 20).
-     This page asks the "stock-lookup" function once for their saved price histories and draws a small chart of each.
-     Nothing is fetched from the price service for this: each stock is shown as it was when it was last opened. */
-  var RANGES=[['1M',31],['3M',92],['6M',183],['1Y',366]],KEY='hs.recent.range',range='6M',data=null,failed='';
-  try{var saved=localStorage.getItem(KEY);if(RANGES.some(function(r){return r[0]===saved}))range=saved}catch(e){}
+     This page asks the "stock-lookup" function once for their saved price histories and draws the full price chart of each
+     (chart.js, the same chart as on a stock's own page), a few to a row. One set of buttons above them sets the stretch of
+     time and switches the technical analysis (trendlines, patterns, moving averages) and the Elliott wave count on or off
+     on every chart at once. Nothing is fetched from the price service: each stock is shown as it was when last opened. */
+  var RANGES=[['1M',31],['3M',92],['6M',183],['1Y',366]],KEY='hs.recent.range',KEY_TA='hs.recent.ta',KEY_EW='hs.recent.ew',range='6M',data=null,failed='';
+  var show={ta:true,ew:false},charts={},watch=null;
+  try{var saved=localStorage.getItem(KEY);if(RANGES.some(function(r){return r[0]===saved}))range=saved;
+    if(localStorage.getItem(KEY_TA)==='0')show.ta=false;if(localStorage.getItem(KEY_EW)==='1')show.ew=true}catch(e){}
   function esc(t){return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
   function money(v){return '$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
   function tidy(n){n=String(n||'');return n&&n===n.toUpperCase()?n.toLowerCase().replace(/(^|[\s.\-&\/(])([a-z])/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(Lp|Llc|Plc|Adr|Nv|Sa|Ag|Se|Ii|Iii|Usa|Us)\b/g,function(m){return m.toUpperCase()}):n}
   function key(t){return String(t||'').toUpperCase().replace(/\./g,'-')}
-  var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  function day(iso){var p=String(iso).slice(0,10).split('-');return MON[+p[1]-1]+' '+(+p[2])+', '+p[0]}
   function sign(v){return (v>0?'+':'')+v.toFixed(2)+'%'}
-  // the closes inside the chosen stretch, counted back from the newest one
-  function slice(c){
-    var days=RANGES.filter(function(r){return r[0]===range})[0][1],last=Date.parse(c[c.length-1][0]+'T00:00:00Z'),from=last-days*86400000;
-    var out=c.filter(function(x){return Date.parse(x[0]+'T00:00:00Z')>=from});return out.length>=2?out:c.slice(-2);
+  function tall(){return window.innerWidth<640?250:340}
+  // daily bars as chart.js wants them: [date, open, high, low, close, volume]. An older "stock-lookup" function sends closes only.
+  function rowsOf(g){return g.b&&g.b.length?g.b:(g.c||[]).map(function(p){return [p[0],null,null,null,p[1],0]})}
+  // the change over the chosen stretch, counted back from the newest close
+  function change(rows){
+    if(rows.length<2)return null;
+    var days=RANGES.filter(function(r){return r[0]===range})[0][1],last=Date.parse(rows[rows.length-1][0]+'T00:00:00Z'),from=last-days*86400000,i=0;
+    while(i<rows.length-2&&Date.parse(rows[i][0]+'T00:00:00Z')<from)i++;
+    var a=+rows[i][4],b=+rows[rows.length-1][4];return a>0?{last:b,pct:Math.round((b/a-1)*10000)/100}:null;
   }
-  function spark(pts,up){
-    var W=300,H=84,pad=4,lo=Infinity,hi=-Infinity,i;
-    for(i=0;i<pts.length;i++){if(pts[i][1]<lo)lo=pts[i][1];if(pts[i][1]>hi)hi=pts[i][1]}
-    if(hi===lo){hi+=1;lo-=1}
-    var x=function(k){return pad+(W-2*pad)*k/(pts.length-1)},y=function(v){return pad+(H-2*pad)*(1-(v-lo)/(hi-lo))};
-    var d=pts.map(function(p,k){return (k?'L':'M')+x(k).toFixed(1)+' '+y(p[1]).toFixed(1)}).join(' ');
-    var col=up?'#0f7f52':'#c5303d';
-    return '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="Price over the last '+range+'"><path d="'+d+' L'+x(pts.length-1).toFixed(1)+' '+(H-1)+' L'+x(0).toFixed(1)+' '+(H-1)+' Z" fill="'+col+'" opacity=".09"></path><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></path></svg>';
+  function pxHtml(g,rows){
+    var c=change(rows);if(!c)return '';
+    return '<strong>'+money(c.last)+'</strong><em class="'+(c.pct>0?'up':(c.pct<0?'dn':'flat'))+'" title="Change over the last '+range+'">'+sign(c.pct)+'</em>'+(g.day&&typeof g.day.pct==='number'?'<small title="Change on the last day shown">'+sign(g.day.pct)+' last day</small>':'');
   }
   function card(x,got){
-    var t=esc(x.t),href='stock.html?from=recent#'+encodeURIComponent(x.t),rm='<button type="button" class="rc-x" data-rm="'+t+'" title="Remove '+t+' from this list" aria-label="Remove '+t+'">&times;</button>';
-    if(!got) return '<div class="rc-card" data-t="'+t+'">'+rm+'<div class="rc-top"><b>'+t+'</b><span>'+esc(tidy(x.n||''))+'</span></div><div class="rc-px"><small>No saved chart yet</small></div><a class="rc-miss" href="'+href+'">Open '+t+' once and its chart is saved here</a></div>';
-    var pts=slice(got.c),a=pts[0][1],b=pts[pts.length-1][1],chg=Math.round((b/a-1)*10000)/100,up=chg>=0;
-    return '<a class="rc-card" data-t="'+t+'" href="'+href+'">'+rm+
-      '<div class="rc-top"><b>'+t+'</b><span>'+esc(tidy(got.name||x.n||''))+'</span></div>'+
-      '<div class="rc-px"><strong>'+money(b)+'</strong><em class="'+(chg>0?'up':(chg<0?'dn':'flat'))+'" title="Change over the last '+range+'">'+sign(chg)+'</em>'+(got.day&&typeof got.day.pct==='number'?'<small title="Change on the last day shown">'+sign(got.day.pct)+' last day</small>':'')+'</div>'+
-      spark(pts,up)+
-      '<div class="rc-foot"><span>'+day(pts[0][0])+' to '+day(pts[pts.length-1][0])+'</span><span>Open &rarr;</span></div></a>';
+    var t=esc(x.t),k=key(x.t),href='stock.html?from=recent#'+encodeURIComponent(x.t),rm='<button type="button" class="rc-x" data-rm="'+t+'" title="Remove '+t+' from this list" aria-label="Remove '+t+'">&times;</button>';
+    var top='<a class="rc-top" href="'+href+'"><b>'+t+'</b><span>'+esc(tidy((got&&got.name)||x.n||''))+'</span></a>';
+    if(!got||rowsOf(got).length<2) return '<div class="rc-card" data-t="'+t+'">'+rm+'<div class="rc-head">'+top+'<div class="rc-px"><small>No saved chart yet</small></div></div><a class="rc-miss" href="'+href+'">Open '+t+' once and its chart is saved here</a></div>';
+    return '<div class="rc-card" data-t="'+t+'">'+rm+'<div class="rc-head">'+top+'<div class="rc-px">'+pxHtml(got,rowsOf(got))+'</div></div>'+
+      '<div class="rc-chart" data-chart="'+esc(k)+'" data-href="'+href+'"><p class="rc-wait">Drawing the chart&hellip;</p></div>'+
+      '<div class="rc-foot"><span class="rc-read"></span><a href="'+href+'">Open '+t+' &rarr;</a></div></div>';
+  }
+  // one line under a chart: what the switched-on layers found in the bars in view
+  function readLine(o){
+    var bits=[],r,w,names=[];
+    if(show.ta){r=o.ch.reading();if(r){if(r.shape&&r.shape.name)names.push(r.shape.name);(r.patterns||[]).forEach(function(p){names.push(p.name+(p.state==='confirmed'?'':' (forming)'))})}
+      bits.push(names.length?esc(names.slice(0,2).join(', ')):'No chart pattern in view')}
+    if(show.ew){w=o.ch.waves();bits.push('<i></i>'+(w&&w.ok?esc(w.name):'No wave count fits this stretch'))}
+    return bits.join(' &middot; ');
+  }
+  function note(o){var el=o.el.parentNode.querySelector('.rc-read');if(el){el.innerHTML=readLine(o);el.title=el.textContent}}
+  function mount(el){
+    var k=el.getAttribute('data-chart'),g=data&&data.by[k];if(!g||charts[k]||!window.HSChart)return;
+    var ch=null;try{ch=HSChart.mount(el,rowsOf(g),{height:tall(),range:range,compact:true,show:{lines:show.ta,patterns:show.ta,ma:show.ta,waves:show.ew}})}catch(e){ch=null}
+    if(!ch){if(!el.querySelector('.hc-none'))el.innerHTML='<p class="hc-none">The chart could not be drawn.</p>';return}
+    charts[k]={ch:ch,el:el,g:g};note(charts[k]);
+  }
+  // charts are drawn as they come near the screen, so a long list opens quickly
+  function watchAll(box){
+    if(watch){watch.disconnect();watch=null}
+    var els=box.querySelectorAll('.rc-chart');
+    if(!window.IntersectionObserver){Array.prototype.forEach.call(els,mount);return}
+    watch=new IntersectionObserver(function(list){list.forEach(function(en){if(en.isIntersecting){watch.unobserve(en.target);mount(en.target)}})},{rootMargin:'500px 0px'});
+    Array.prototype.forEach.call(els,function(el){watch.observe(el)});
+  }
+  function buttons(box){
+    Array.prototype.forEach.call(box.querySelectorAll('[data-range]'),function(b){var on=b.getAttribute('data-range')===range;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')});
+    Array.prototype.forEach.call(box.querySelectorAll('[data-tog]'),function(b){var on=!!show[b.getAttribute('data-tog')];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')});
+  }
+  // a change of stretch or of a switch is applied to the charts already drawn; the rest pick it up when they are drawn
+  function apply(what){
+    var box=document.getElementById('rcBody');buttons(box);
+    Object.keys(charts).forEach(function(k){var o=charts[k];
+      if(what==='range'){o.ch.setRange(range);var px=o.el.parentNode.querySelector('.rc-px');if(px)px.innerHTML=pxHtml(o.g,rowsOf(o.g))}
+      if(what==='ta'){o.ch.show('lines',show.ta);o.ch.show('patterns',show.ta);o.ch.show('ma',show.ta)}
+      if(what==='ew')o.ch.show('waves',show.ew);
+      note(o)});
+    if(what==='range')Array.prototype.forEach.call(box.querySelectorAll('.rc-card'),function(c){var k=key(c.getAttribute('data-t')),px=c.querySelector('.rc-px');if(!charts[k]&&data.by[k]&&px&&c.querySelector('.rc-chart'))px.innerHTML=pxHtml(data.by[k],rowsOf(data.by[k]))});
   }
   function draw(){
     var box=document.getElementById('rcBody'),list=[];try{list=window.HSData.recent.list()}catch(e){list=[]}
-    if(!list.length){box.innerHTML='<p class="rc-empty">Nothing here yet. Look a stock up in the search bar at the top and it appears on this page, with its chart. To line several up at once, type their tickers with commas between them, for example <b>AAPL, MSFT, NVDA</b>.</p>';return}
-    if(failed){box.innerHTML='<p class="tr-msg">'+esc(failed)+'</p>';return}
+    if(!list.length){charts={};box.innerHTML='<p class="rc-empty">Nothing here yet. Look a stock up in the search bar at the top and it appears on this page, with its chart. To line several up at once, type their tickers with commas between them, for example <b>AAPL, MSFT, NVDA</b>.</p>';return}
+    if(failed){charts={};box.innerHTML='<p class="tr-msg">'+esc(failed)+'</p>';return}
     if(!data){box.innerHTML='<p class="tr-msg">Loading your recent stocks&hellip;</p>';return}
-    var by={};(data.list||[]).forEach(function(g){by[key(g.t)]=g});
-    box.innerHTML='<div class="rc-bar"><div class="rc-ranges" role="group" aria-label="Stretch of time shown">'+RANGES.map(function(r){return '<button type="button" data-range="'+r[0]+'"'+(r[0]===range?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+r[0]+'</button>'}).join('')+'</div>'+
-      '<span class="rc-count">'+list.length+' of 20 &middot; newest first</span><button type="button" class="rc-clear" id="rcClear">Clear all</button></div>'+
-      '<div class="rc-grid">'+list.map(function(x){return card(x,by[key(x.t)])}).join('')+'</div>'+
-      '<p class="rc-note">Each chart shows daily closing prices as they were when you last opened that stock, adjusted for share splits. Open a stock to bring it up to date. This is a view of past prices, not a signal or advice.</p>';
+    // a stock was only removed: take its card away and leave the other charts as they are
+    var grid=box.querySelector('.rc-grid'),have=grid?Array.prototype.map.call(grid.children,function(c){return c.getAttribute('data-t')}):[],want=list.map(function(x){return x.t});
+    if(grid&&want.length<have.length&&have.filter(function(t){return want.indexOf(t)>=0}).join(',')===want.join(',')){
+      Array.prototype.slice.call(grid.children).forEach(function(c){var t=c.getAttribute('data-t');if(want.indexOf(t)<0){delete charts[key(t)];grid.removeChild(c)}});
+      box.querySelector('.rc-count').innerHTML=list.length+' of 20 &middot; newest first';return}
+    charts={};box.style.setProperty('--rc-h',(tall()+26)+'px');
+    box.innerHTML='<div class="rc-bar"><div class="rc-tools"><div class="rc-ranges" role="group" aria-label="Stretch of time shown">'+RANGES.map(function(r){return '<button type="button" data-range="'+r[0]+'">'+r[0]+'</button>'}).join('')+'</div>'+
+      '<div class="rc-tog" role="group" aria-label="Technical analysis"><button type="button" data-tog="ta" title="Show or hide the technical analysis on every chart: trendlines, chart patterns and the moving averages"><svg viewBox="0 0 20 12" width="18" height="11" aria-hidden="true"><path d="M1 10 19 3M1 5l18-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="l">Technical analysis</span><span class="s">TA</span></button></div>'+
+      '<div class="rc-tog rc-ew" role="group" aria-label="Elliott wave"><button type="button" data-tog="ew" title="Show or hide an Elliott wave count on every chart: waves 1 to 5, then A, B, C"><svg viewBox="0 0 20 12" width="18" height="11" aria-hidden="true"><path d="M1 11 5 5l3 3 5-7 3 5 3-3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="l">Elliott wave</span><span class="s">EW</span></button></div></div>'+
+      '<div class="rc-side"><span class="rc-count">'+list.length+' of 20 &middot; newest first</span><button type="button" class="rc-clear" id="rcClear">Clear all</button></div></div>'+
+      '<div class="rc-grid">'+list.map(function(x){return card(x,data.by[key(x.t)])}).join('')+'</div>'+
+      '<p class="rc-note">Each chart shows daily prices as they were when you last opened that stock, adjusted for share splits. Open a stock to bring it up to date. Point at a chart to read a day\'s prices, drag it to scroll, and click it to open the stock. The trendlines, patterns and wave counts are drawn automatically from past prices: they are a description, not a signal, a forecast or advice.</p>';
+    buttons(box);watchAll(box);
   }
   var asked='';
   function load(){
-    if(!window.HSData||!HSData.recent||!HSData.recentCharts){setTimeout(load,150);return}
+    if(!window.HSData||!HSData.recent||!HSData.recentCharts||!window.HSChart){setTimeout(load,150);return}
     var list=HSData.recent.list(),want=list.map(function(x){return x.t}).join(',');
-    if(!list.length){data={list:[]};draw();return}
+    if(!list.length){data={list:[],by:{}};draw();return}
     // charts already in hand cover the list (a stock was only removed): no need to ask again
     if(data&&asked&&want.split(',').every(function(t){return (','+asked+',').indexOf(','+t+',')>=0})){draw();return}
     asked=want;draw();
-    HSData.recentCharts(list.map(function(x){return x.t})).then(function(j){if(asked!==want)return;failed='';data=j;draw()},function(e){if(asked!==want)return;
+    HSData.recentCharts(list.map(function(x){return x.t})).then(function(j){if(asked!==want)return;failed='';j.by={};(j.list||[]).forEach(function(g){j.by[key(g.t)]=g});data=j;
+      var g=document.querySelector('#rcBody .rc-grid');if(g)g.parentNode.removeChild(g);draw()},function(e){if(asked!==want)return;
       failed=e&&e.message==='signin'?'Sign in as a member to see your recent stocks.':(e&&e.code==='off'?'The stock search is not switched on yet.':(e&&e.code==='action'?'This page needs the newest version of the "stock-lookup" function. It has not been deployed yet.':'The charts could not be loaded just now. Please reload the page.'));draw()});
   }
-  document.getElementById('rcBody').addEventListener('click',function(e){
-    var c=function(sel){return e.target.closest?e.target.closest(sel):null},b;
+  var body=document.getElementById('rcBody'),press=null;
+  body.addEventListener('click',function(e){
+    var c=function(sel){return e.target.closest?e.target.closest(sel):null},b,k;
     if((b=c('[data-rm]'))){e.preventDefault();e.stopPropagation();var t=b.getAttribute('data-rm');
       try{HSData.recent.remove(t)}catch(err){}return}
-    if((b=c('[data-range]'))){range=b.getAttribute('data-range');try{localStorage.setItem(KEY,range)}catch(err){}draw();return}
+    if((b=c('[data-range]'))){range=b.getAttribute('data-range');try{localStorage.setItem(KEY,range)}catch(err){}apply('range');return}
+    if((b=c('[data-tog]'))){k=b.getAttribute('data-tog');show[k]=!show[k];try{localStorage.setItem(k==='ta'?KEY_TA:KEY_EW,show[k]?'1':'0')}catch(err){}apply(k);return}
     if(c('#rcClear')){try{HSData.recent.clear()}catch(err){}}
+  });
+  // a plain click on a chart (not a drag) opens that stock; touch screens use the name or the Open link, so a tap can read a day's prices
+  body.addEventListener('pointerdown',function(e){press=e.pointerType==='mouse'&&e.button===0&&e.target.tagName==='CANVAS'?{x:e.clientX,y:e.clientY,t:Date.now(),el:e.target}:null});
+  body.addEventListener('pointerup',function(e){
+    var p=press;press=null;if(!p||e.target!==p.el||Math.abs(e.clientX-p.x)>5||Math.abs(e.clientY-p.y)>5||Date.now()-p.t>700)return;
+    var box=p.el.closest?p.el.closest('.rc-chart'):null;if(box&&box.getAttribute('data-href'))location.href=box.getAttribute('data-href');
   });
   window.addEventListener('hs:recent',function(){if(document.getElementById('recentContent').style.display!=='none')load()});
 
@@ -396,5 +511,6 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <script src="members.js"></script>
+<script src="chart.js"></script>
 </body>
 </html>
