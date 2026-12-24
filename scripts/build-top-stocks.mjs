@@ -7,7 +7,13 @@
 // ONE SCAN FEEDS EVERY SCREEN. The prices are asked for once: the latest close, then one year of daily bars for
 // each company. Everything else is worked out from those: the price six and twelve months ago, the 52-week high and
 // low, and the chart reading. The Top ranked list, the Screener, its ready-made screens (the bargain screens and
-// the chart screens) all read the rows this one run saves.
+// the chart screens) and the Neural screens all read the rows this one run saves.
+//
+// THE NEURAL READING. If a trained model is saved (the Neural training job saves one), each company with a year of
+// bars, a price of $2 or more and at least $1 million a day traded gets two scores from 0 to 100: how it stands among
+// every company scanned for the network's "rise of 8% or more in 21 trading days" and for its "fall of 8% or more".
+// What the stock page needs to work the reading out again by the minute (each company's filing dates, and the table
+// that turns a probability into a score) is saved beside it (neural_ctx).
 //
 // The score is the plain average of three parts, each from 0 to 100:
 //   rank       the overall score on the scorecard (financial strength, profitability, growth, value and
@@ -41,11 +47,13 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { buildStock, database, readAuthConfig } from './build-stock-data.mjs';
 import { msGet, msSymbol } from './update-prices.mjs';
+import { dailyBars, shortVolume, readModel } from './neural-data.mjs';
 
 const Ranks = createRequire(import.meta.url)('../ranks.js');   // the scorecard, Graham number and fair value range, as on the stock page
-const Chart = createRequire(import.meta.url)('../chart.js');   // the chart reading and the Elliott wave count, as on the stock page
+const Chart = createRequire(import.meta.url)('../chart.js');
+const Neural = createRequire(import.meta.url)('../neural.js'); // the neural reading's inputs and networks, as on the stock page   // the chart reading and the Elliott wave count, as on the stock page
 export const UNIVERSE = 9000, KEEP = 1000, WARM = 200;
-export const HIST_DAYS = 372;    // one year of daily bars and a week to spare, so the close a year ago is among them
+export const HIST_DAYS = 400;    // one year of daily bars and four weeks to spare: the close a year ago is among them, and the neural reading has its 253 bars
 export const CHART_DAYS = 183;   // the stock page's chart opens on six months of daily bars; the reading is of that view
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const short = (iso) => { const p = String(iso).slice(0, 10).split('-'); return MON[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; };
@@ -82,9 +90,11 @@ export const SCREEN_COLS = ['t', 'n', 'ind', 'sec', 'ex', 'p', 'mc', 'rev', 'ni'
   // value; price to tangible book; the P/E as a percentage of its highest year-end P/E in five years; how far the
   // price is above its 52-week low and below its 52-week high, in percent
   'evfcf', 'fcfup', 'dfcf', 'dfcfdn', 'ncav', 'ptb', 'pe5', 'l52', 'h52',
+  // the neural scores, 0 to 100: for a rise, and for a fall
+  'nu', 'nd',
   'ta', 'tan', 'ew', 'ewn', 'ewq', 'ewt', 'ewi'];
 // the figures of a Screener row that the Top ranked list carries too, so its columns can be chosen
-export const TOP_EXTRA = ['sec', 'pe', 'pb', 'ps', 'yld', 'roic', 'fs', 'rS', 'rP', 'rG', 'rV', 'rM', 'saf', 'm6', 'y1', 'evfcf', 'l52', 'ta', 'tan', 'ew', 'ewn'];
+export const TOP_EXTRA = ['sec', 'pe', 'pb', 'ps', 'yld', 'roic', 'fs', 'rS', 'rP', 'rG', 'rV', 'rM', 'saf', 'm6', 'y1', 'evfcf', 'l52', 'ta', 'tan', 'ew', 'ewn', 'nu', 'nd'];
 
 // ---- the chart reading of one company, from its daily bars [[date, open, high, low, close], ...] in any order.
 // It reads the last six months, the view the stock page's chart opens on, with the page's own rules (chart.js):
@@ -200,7 +210,7 @@ export function universeOf(tickers, size = UNIVERSE) {
   return out;
 }
 
-export async function run({ db, get, key, fetchFn = fetch, log = console.log, now = new Date(), size = UNIVERSE, keep = KEEP, workers = 8, pause = 100, secRate = 8, warm = null, warmPause = 250, warmTop = WARM, charts = true, lanes = 3, msPause = 200 }) {
+export async function run({ db, get, key, fetchFn = fetch, log = console.log, now = new Date(), size = UNIVERSE, keep = KEEP, workers = 8, pause = 100, secRate = 8, warm = null, warmPause = 250, warmTop = WARM, charts = true, lanes = 3, msPause = 200, getText = null, neural = true }) {
   const list = universeOf(await get('https://www.sec.gov/files/company_tickers.json'), size);
   if (!list.length) throw new Error('The SEC list of companies could not be read.');
   // closing prices, a hundred tickers at a time
@@ -236,7 +246,8 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
           for (const row of got) {
             const sym = String(row.symbol || '').toUpperCase(), day = String(row.date || '').slice(0, 10), c = adj(row); if (c === null || !day) continue;
             const f = pos(row.close) ? c / row.close : 1, o = pos(row.adj_open) || (pos(row.open) ? row.open * f : null), h = pos(row.adj_high) || (pos(row.high) ? row.high * f : null), l = pos(row.adj_low) || (pos(row.low) ? row.low * f : null);
-            (got1[sym] = got1[sym] || []).push([days[day] || (days[day] = day), o, h, l, c]);
+            const v = pos(row.adj_volume) || (pos(row.volume) ? row.volume / f : null);
+            (got1[sym] = got1[sym] || []).push([days[day] || (days[day] = day), o, h, l, c, v]);
           }
           offset += got.length; const total = j.pagination && +j.pagination.total;
           if (got.length < 1000 || (total > 0 && offset >= total)) break;
@@ -268,6 +279,24 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
       await new Promise((res) => setTimeout(res, msPause)); } };
     await Promise.all(Array.from({ length: Math.max(1, lanes) }, lane));
   }
+  // ---- the neural reading: the saved model, the market's bars (SPY), and short sale volume if the model was trained with it
+  let model = null, MKT = null, shorts = {}, neuralWhy = '';
+  if (neural && charts && priceDate) {
+    model = await readModel(db);
+    if (!Neural.usable(model)) { model = null; neuralWhy = 'no trained model is saved yet (run the Neural training workflow once)'; }
+    else {
+      let spy = hist.SPY || null;
+      if (!spy) { try { await dailyBars({ tickers: ['SPY'], from: back(priceDate, HIST_DAYS), to: priceDate, key, fetchFn, lanes: 1, pause: msPause, each: (t, rows) => { spy = rows; } }); histAsked++; } catch (e) { spy = null; } }
+      MKT = spy ? Neural.prepare(spy) : null;
+      if (!MKT || MKT.n <= Neural.YEAR || MKT.day[MKT.n - 1] !== priceDate) { model = null; neuralWhy = 'the market history (SPY) could not be read'; }
+      else if (model.groups && model.groups.short) {
+        if (getText) shorts = await shortVolume({ days: MKT.day.slice(-70), tickers: priced.map((x) => x.t), getText, log });
+        if (Object.keys(shorts).length < priced.length * 0.3) log('Short sale volume was read for only ' + Object.keys(shorts).length + ' companies; the rest get a reading without it.');
+      }
+    }
+  }
+  const scoredNow = [];   // [the Screener row, the Top ranked row, the rise probability, the fall probability]
+  const ctxRows = [];     // what the stock page needs to work a company's reading out again
   // filings and figures, a few companies at a time. The SEC allows ten requests a second; however many workers there
   // are, no more than secRate requests a second leave here, each one taking the next free slot.
   let slot = 0; const gap = secRate > 0 && isFinite(secRate) ? 1000 / secRate : 0;
@@ -287,12 +316,30 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
         let chart = null; try { const bars = hist[msSymbol(x.t)]; if (bars) chart = chartRead(bars); } catch (e) { chart = null; }
         if (chart) read++;
         const obj = screenObj(d, +subs.sic || 0, row, chart, { ...range52(sym), yearEnd: yearEnd[sym] });
+        if (obj) { screen.push(obj); if (row) for (const k of TOP_EXTRA) if (obj[k] !== null && obj[k] !== undefined && obj[k] !== '') row[k] = obj[k]; }
+        if (obj && model && hist[sym]) {
+          try {
+            const P = Neural.prepare(hist[sym]), i = P.n - 1, E = Neural.eventsOf(Neural.filingsOf(subs)), S = shorts[x.t] || null;
+            const liquid = i >= 21 && P.day[i] === priceDate && P.c[i] >= 2 && (P.vs[i + 1] - P.vs[i - 20]) / 21 * P.c[i] >= 1e6;   // as in the training: thinly traded stocks are left out
+            const pr = liquid ? Neural.probs(model, Neural.inputs(model, P, i, MKT, E, S)) : null;
+            if (pr) scoredNow.push([obj, row, pr.up, pr.dn]);
+            // the filing days of the last 200 days and the short share of the last 63: enough for the page's reading
+            const from = Neural.dayNum(priceDate) - 200, keepE = { first: E.first, k8: E.k8.filter((d) => d > from), er: E.er.filter((d) => d > from), f4: E.f4.filter((d) => d > from) };
+            ctxRows.push({ t: x.t, data: S ? { E: keepE, S: { d: S.d.slice(-63), r: S.r.slice(-63) } } : { E: keepE } });
+          } catch (e) { /* no reading for this one */ }
+        }
         delete hist[sym];   // its bars are not needed again
-        if (obj) { screen.push(SCREEN_COLS.map((k) => (obj[k] === undefined ? null : obj[k]))); if (row) for (const k of TOP_EXTRA) if (obj[k] !== null && obj[k] !== undefined && obj[k] !== '') row[k] = obj[k]; }
       } catch (e) { failed++; }
     }
   };
   await Promise.all(Array.from({ length: workers }, work));
+  // every company's probability becomes a score: where it stands among all the companies read this week
+  let star = null;
+  if (model && scoredNow.length >= 20) {
+    const q = { up: Neural.table(scoredNow.map((r) => r[2])), dn: Neural.table(scoredNow.map((r) => r[3])) };
+    for (const [obj, row, up, dn] of scoredNow) { obj.nu = Neural.score(q.up, up); obj.nd = Neural.score(q.dn, dn); if (row) { row.nu = obj.nu; row.nd = obj.nd; } }
+    star = { q, built: now.toISOString(), priceDate: asOf, model: model.built || null, scored: scoredNow.length };
+  }
   rows.sort((a, b) => b.s - a.s || b.o - a.o || (a.t < b.t ? -1 : 1));
   const top = rows.slice(0, keep).map((row, i) => ({ r: i + 1, ...row }));
   log('Figures worked out for ' + built + ' companies (' + failed + ' could not be read), ' + rows.length + ' met the conditions, top ' + top.length + ' kept.');
@@ -303,10 +350,20 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
   // The Screener's figures: every company worked out above, largest first.
   let screened = 0;
   try {
-    const mcAt = SCREEN_COLS.indexOf('mc'); screen.sort((a, b) => (b[mcAt] || 0) - (a[mcAt] || 0) || (a[0] < b[0] ? -1 : 1));
-    await db.call('POST', 'screener?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, cols: SCREEN_COLS, rows: screen }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    screen.sort((a, b) => (b.mc || 0) - (a.mc || 0) || (a.t < b.t ? -1 : 1));
+    const wide = screen.map((obj) => SCREEN_COLS.map((k) => (obj[k] === undefined ? null : obj[k])));
+    await db.call('POST', 'screener?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, cols: SCREEN_COLS, rows: wide }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
     screened = screen.length; log('Screener figures saved for ' + screened + ' companies.');
   } catch (e) { log('The Screener figures were not saved (' + String(e.message || e).slice(0, 120) + '). If the Screener has not been set up yet, run supabase-step17-screener.sql.'); }
+  // The neural reading's leftovers, for the stock page: the score table, and each company's filing days.
+  let neuralSaved = 0;
+  if (star) {
+    try {
+      const stamp = now.toISOString(), all = [{ t: '*', data: star, updated_at: stamp }].concat(ctxRows.map((r) => ({ ...r, updated_at: stamp })));
+      for (let i = 0; i < all.length; i += 500) await db.call('POST', 'neural_ctx?on_conflict=t', all.slice(i, i + 500), { Prefer: 'resolution=merge-duplicates,return=minimal' });
+      neuralSaved = scoredNow.length; log('Neural scores worked out for ' + neuralSaved + ' companies.');
+    } catch (e) { log('The neural scores are in the Screener figures, but what the stock page needs was not saved (' + String(e.message || e).slice(0, 120) + '). Run supabase-step28-neural.sql.'); }
+  } else if (neural && charts) log('No neural scores this week: ' + (neuralWhy || 'too few companies could be read') + '.');
   // Have the pages of the first stocks on the list built now, two at a time, so they open at once for members.
   let ready = 0, already = 0, missed = 0;
   if (warm) {
@@ -319,7 +376,7 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
     await Promise.all([lane(), lane()]);
     log(stop ? 'The stock pages were not built ahead: the "stock-lookup" function did not accept the request (deploy its latest version).' : 'Stock pages built ahead: ' + ready + ' new, ' + already + ' already up to date' + (missed ? ', ' + missed + ' could not be built' : '') + '.');
   }
-  return { considered: list.length, priced: priced.length, scored: rows.length, kept: top.length, screened, read, histAsked, yearAsked, ready, already, missed };
+  return { considered: list.length, priced: priced.length, scored: rows.length, kept: top.length, screened, read, histAsked, yearAsked, ready, already, missed, neural: neuralSaved };
 }
 
 async function main() {
@@ -346,7 +403,9 @@ async function main() {
     const res = await fetch(fnUrl, { method: 'POST', headers: { apikey: secret, Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'stock', t, warm: true }), signal: AbortSignal.timeout(90000) });
     return res.ok ? res.json() : null;
   };
-  await run({ db: database(cfg.url, secret), get, key, warm });
+  // FINRA's short sale volume files, read only when the saved model was trained with them
+  const getText = async (url) => { for (let i = 0; i < 3; i++) { let res = null; try { res = await fetch(url, { headers, signal: AbortSignal.timeout(60000) }); } catch (e) { res = null; } if (res && res.ok) return res.text(); if (res && (res.status === 404 || res.status === 403)) return null; await new Promise((done) => setTimeout(done, 1500 * (i + 1))); } return null; };
+  await run({ db: database(cfg.url, secret), get, key, warm, getText });
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => { console.error(String(e.message || e).replace(/access_key=[^&\s]+/g, 'access_key=[hidden]')); process.exit(1); });
