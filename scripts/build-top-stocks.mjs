@@ -2,7 +2,7 @@
 //
 // Run by .github/workflows/top-stocks.yml (weekly, after the close). It takes the largest US-listed companies
 // (the SEC's list of companies is in order of size), gets each one's closing price from Marketstack and its
-// filings from the SEC, works out the same figures the stock pages show, and keeps the 200 with the best score.
+// filings from the SEC, works out the same figures the stock pages show, and keeps the 500 with the best score.
 //
 // The score is the plain average of three parts, each from 0 to 100:
 //   rank       the overall score on the scorecard (financial strength, profitability, growth, value and
@@ -17,12 +17,17 @@
 // whose listed share is not one ordinary share, shares under $5, companies worth less than $1 billion, and
 // companies with no Graham number (losses or negative book value) or no fair value estimate (under five years of history).
 //
-// Two more things come out of the same run, with no further price requests:
-//   the Screener   one compact row of figures for every company worked out (not only the 200 kept), saved for the
+// Three more things come out of the same run:
+//   the Screener   one compact row of figures for every company worked out (not only the 500 kept), saved for the
 //                  Screener page, where a member filters and sorts them in the browser
-//   ready pages    each of the 200 is asked for through the site's own "stock-lookup" function, so that its stock
-//                  page opens at once instead of being built on the first click (that asks Marketstack for each
-//                  stock's price history: about three requests a stock)
+//   chart reading  six months of daily prices for every company with a closing price (about 13 requests per hundred
+//                  companies, some 260 a run), read by the same rules as the chart on a stock's page: whether its
+//                  trendlines and patterns lean bullish or bearish, the Elliott wave count, the price that count
+//                  points to and the price at which it stops being valid. These go into the Screener rows.
+//   ready pages    the first 200 of the list are asked for through the site's own "stock-lookup" function, so that
+//                  each one's stock page opens at once instead of being built on the first click (that asks
+//                  Marketstack for each stock's price history: about three requests a stock). The rest of the list
+//                  is built on the first click, as any other stock is.
 //
 // The Marketstack key and the database key come from GitHub secrets and are never printed.
 
@@ -34,7 +39,9 @@ import { buildStock, database, readAuthConfig } from './build-stock-data.mjs';
 import { msGet, msSymbol } from './update-prices.mjs';
 
 const Ranks = createRequire(import.meta.url)('../ranks.js');   // the scorecard, Graham number and fair value range, as on the stock page
-export const UNIVERSE = 2000, KEEP = 200;
+const Chart = createRequire(import.meta.url)('../chart.js');   // the chart reading and the Elliott wave count, as on the stock page
+export const UNIVERSE = 2000, KEEP = 500, WARM = 200;
+export const CHART_DAYS = 183;   // the stock page's chart opens on six months of daily bars; the reading is of that view
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const short = (iso) => { const p = String(iso).slice(0, 10).split('-'); return MON[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; };
 const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -64,7 +71,42 @@ export const SCREEN_COLS = ['t', 'n', 'ind', 'sec', 'ex', 'p', 'mc', 'rev', 'ni'
   'rev1', 'rev3', 'rev5', 'ni1', 'ni3', 'ni5',
   'de', 'cur', 'ic', 'alt', 'fs',
   'ov', 'rS', 'rP', 'rG', 'rV', 'rM', 'saf', 'pred', 'pers',
-  'g', 'gp', 'm', 'd', 'm6', 'y1', 's', 'q'];
+  'g', 'gp', 'm', 'd', 'm6', 'y1', 's', 'q',
+  'ta', 'tan', 'ew', 'ewn', 'ewq', 'ewt', 'ewi'];
+
+// ---- the chart reading of one company, from its daily bars [[date, open, high, low, close], ...] in any order.
+// It reads the last six months, the view the stock page's chart opens on, with the page's own rules (chart.js):
+//   ta   1 when the trendline shape and the patterns found lean bullish and none leans bearish, -1 the other way round,
+//        0 when there is nothing or they disagree          tan  the name of the pattern or shape behind it
+//   ew   the Elliott wave count: 1 when the wave under way points up, -1 down, 0 for a pause (waves 4 and B); null without a count
+//   ewn  the wave under way ('3', '4', '5', 'A', 'B', 'C')   ewq  how closely the count fits: 3 close, 2 fair, 1 loose
+//   ewt  the price the wave under way usually reaches: the middle one of the count's targets
+//   ewi  the price at which the count stops being valid
+// Returns null when there are too few bars to read.
+export function chartRead(rows) {
+  let bars; try { bars = Chart.prepare(rows).bars; } catch (e) { return null; }
+  const n = bars.length; if (n < 40) return null;
+  const b = n - 1, t0 = bars[b].t - CHART_DAYS * 86400000; let a = 0; while (a < b && bars[a].t < t0) a++;
+  if (b - a + 1 < 40) return null;
+  const S = Chart.series(bars), out = { ta: null, tan: '', ew: null, ewn: '', ewq: null, ewt: null, ewi: null };
+  let R = null, W = null;
+  try { R = Chart.analyse(S, a, b); } catch (e) { R = null; }
+  try { W = Chart.waves(S, a, b); } catch (e) { W = null; }
+  if (R) {
+    const items = (R.patterns || []).concat(R.shape ? [R.shape] : []), up = items.filter((x) => x.bias === 'bullish'), dn = items.filter((x) => x.bias === 'bearish');
+    out.ta = up.length && !dn.length ? 1 : dn.length && !up.length ? -1 : 0;
+    const named = out.ta === 1 ? up[0] : out.ta === -1 ? dn[0] : items[0];
+    out.tan = named ? String(named.name).slice(0, 40) : '';
+  }
+  if (W && W.ok) {
+    out.ew = W.bias === 'bullish' ? 1 : W.bias === 'bearish' ? -1 : 0;
+    out.ewn = String(W.stage || '').slice(0, 2); out.ewq = W.quality === 'close' ? 3 : W.quality === 'fair' ? 2 : 1;
+    const targets = (W.levels || []).filter((l) => l.kind !== 'invalid' && l.p > 0).map((l) => l.p).sort((x, y) => x - y), stop = (W.levels || []).filter((l) => l.kind === 'invalid' && l.p > 0)[0];
+    if (targets.length) out.ewt = r(targets[Math.floor((targets.length - 1) / 2)], 2);
+    if (stop) out.ewi = r(stop.p, 2);
+  }
+  return out;
+}
 // An approximate sector from the SEC's industry code, for one simple filter (the industry description is kept as well).
 export function sectorOf(sic) {
   const c = +sic || 0, within = (a, b) => c >= a && c <= b;
@@ -84,7 +126,7 @@ export function sectorOf(sic) {
 }
 // A figure for the Screener: rounded, or null when there is none.
 const fig = (v, n = 1) => (typeof v === 'number' && isFinite(v) ? r(v, n) : null);
-export function screenRow(d, sic, top) {
+export function screenRow(d, sic, top, chart) {
   if (!d || d.noData || !(d.price > 0)) return null;
   const h = d.hdr || {}, pf = d.profit || {}, g = d.growth || {}, st = d.strength || {}, dv = d.div || {}, liq = d.liq || {}, inc = d.income || {}, ch = (d.px && d.px.change) || {};
   let card = null, ranks = null; try { card = Ranks.scorecard(d); ranks = Ranks.compute(d); } catch (e) { /* the row keeps the plain figures */ }
@@ -110,6 +152,8 @@ export function screenRow(d, sic, top) {
     saf: ranks && ranks.safety ? ranks.safety.rank : null, pred: ranks && ranks.predict ? ranks.predict.score : null, pers: ranks && ranks.persist ? ranks.persist.score : null,
     g: gr && usd ? fig(gr.value, 2) : null, gp: gr && usd ? fig(gr.gap) : null, m: range ? fig(range.mid, 2) : null, d: range ? fig((1 - d.price / range.mid) * 100) : null,
     m6: fig(ch.m6), y1: fig(ch.y1), s: top ? top.s : null, q,
+    ta: chart ? chart.ta : null, tan: chart && chart.tan ? chart.tan : null, ew: chart ? chart.ew : null, ewn: chart && chart.ewn ? chart.ewn : null, ewq: chart ? chart.ewq : null,
+    ewt: chart ? chart.ewt : null, ewi: chart ? chart.ewi : null,
   };
   return SCREEN_COLS.map((k) => (o[k] === undefined ? null : o[k]));
 }
@@ -126,7 +170,7 @@ export function universeOf(tickers, size = UNIVERSE) {
   return out;
 }
 
-export async function run({ db, get, key, fetchFn = fetch, log = console.log, now = new Date(), size = UNIVERSE, keep = KEEP, workers = 4, pause = 350, warm = null, warmPause = 250 }) {
+export async function run({ db, get, key, fetchFn = fetch, log = console.log, now = new Date(), size = UNIVERSE, keep = KEEP, workers = 4, pause = 350, warm = null, warmPause = 250, warmTop = WARM, charts = true }) {
   const list = universeOf(await get('https://www.sec.gov/files/company_tickers.json'), size);
   if (!list.length) throw new Error('The SEC list of companies could not be read.');
   // closing prices, a hundred tickers at a time
@@ -160,8 +204,33 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
   const priced = list.filter((x) => msSymbol(x.t) in price);
   log('Companies considered: ' + list.length + ', with a closing price: ' + priced.length + (priceDate ? ' (' + short(priceDate) + ')' : ''));
   if (priced.length < list.length * 0.25) throw new Error('Too few closing prices came back from Marketstack, so the list was left as it is.');
+  // Six months of daily bars for every priced company, for the chart reading: a hundred tickers a request, a thousand
+  // rows a page, newest first. Prices are the split-adjusted ones, as on the stock page's chart. If a batch cannot be
+  // read in full, its companies simply get no chart reading this week.
+  const hist = {}; let histAsked = 0;
+  if (charts && priceDate) {
+    const from = back(priceDate, CHART_DAYS + 7), pos = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : null);
+    for (let i = 0; i < priced.length; i += 100) {
+      const batch = priced.slice(i, i + 100), syms = batch.map((x) => msSymbol(x.t));
+      try {
+        for (let offset = 0, page = 0; page < 40; page++) {
+          const j = await msGet('/eod', { symbols: syms.join(','), date_from: from, date_to: priceDate, sort: 'DESC', limit: 1000, offset }, key, fetchFn); histAsked++;
+          const got = j.data || [];
+          for (const row of got) {
+            const sym = String(row.symbol || '').toUpperCase(), day = String(row.date || '').slice(0, 10), c = adj(row); if (c === null || !day) continue;
+            const f = pos(row.close) ? c / row.close : 1, o = pos(row.adj_open) || (pos(row.open) ? row.open * f : null), h = pos(row.adj_high) || (pos(row.high) ? row.high * f : null), l = pos(row.adj_low) || (pos(row.low) ? row.low * f : null);
+            (hist[sym] = hist[sym] || []).push([day, o, h, l, c]);
+          }
+          offset += got.length; const total = j.pagination && +j.pagination.total;
+          if (got.length < 1000 || (total > 0 && offset >= total)) break;
+          await new Promise((res) => setTimeout(res, 250));
+        }
+      } catch (e) { for (const sym of syms) delete hist[sym]; log('Six months of prices for ' + batch[0].t + ' to ' + batch[batch.length - 1].t + ' not available (' + e.message + '), so those companies get no chart reading'); }
+      await new Promise((res) => setTimeout(res, 250));
+    }
+  }
   // filings and figures, a few companies at a time and well under the SEC's request limit
-  const asOf = priceDate ? short(priceDate) : '', rows = [], screen = []; let next = 0, failed = 0, built = 0;
+  const asOf = priceDate ? short(priceDate) : '', rows = [], screen = []; let next = 0, failed = 0, built = 0, read = 0;
   const work = async () => {
     for (;;) {
       const x = priced[next++]; if (!x) return;
@@ -173,7 +242,9 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
         const d = buildStock({ t: x.t, n: x.name, price: price[msSymbol(x.t)], priceDate: asOf }, facts, subs); built++;
         const m6 = change(msSymbol(x.t), 'm6'), y1 = change(msSymbol(x.t), 'y1'); if (m6 !== null || y1 !== null) d.px = { change: { m6, y1 } };   // what the stock page's momentum rank reads
         const row = scoreOne(d, +subs.sic || 0); if (row) rows.push(row);
-        const wide = screenRow(d, +subs.sic || 0, row); if (wide) screen.push(wide);
+        let chart = null; try { const bars = hist[msSymbol(x.t)]; if (bars) chart = chartRead(bars); } catch (e) { chart = null; }
+        if (chart) read++;
+        const wide = screenRow(d, +subs.sic || 0, row, chart); if (wide) screen.push(wide);
       } catch (e) { failed++; }
     }
   };
@@ -184,25 +255,27 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
   if (rows.length < Math.min(keep, 20)) throw new Error('Too few companies could be scored, so the list was left as it is.');
   await db.call('POST', 'top_stocks?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, considered: list.length, priced: priced.length, scored: rows.length, rows: top }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
   log('Top ranked stocks saved. First: ' + top.slice(0, 5).map((x) => x.t + ' ' + x.s).join(', '));
-  // The Screener's figures: every company worked out above, largest first. Nothing more is asked of Marketstack.
+  if (charts) log('Chart readings worked out for ' + read + ' companies (' + histAsked + ' price requests).');
+  // The Screener's figures: every company worked out above, largest first.
   let screened = 0;
   try {
     const mcAt = SCREEN_COLS.indexOf('mc'); screen.sort((a, b) => (b[mcAt] || 0) - (a[mcAt] || 0) || (a[0] < b[0] ? -1 : 1));
     await db.call('POST', 'screener?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, cols: SCREEN_COLS, rows: screen }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
     screened = screen.length; log('Screener figures saved for ' + screened + ' companies.');
   } catch (e) { log('The Screener figures were not saved (' + String(e.message || e).slice(0, 120) + '). If the Screener has not been set up yet, run supabase-step17-screener.sql.'); }
-  // Have each of the kept stocks' pages built now, two at a time, so they open at once for members.
+  // Have the pages of the first stocks on the list built now, two at a time, so they open at once for members.
   let ready = 0, already = 0, missed = 0;
   if (warm) {
     let at = 0, stop = false;
-    const lane = async () => { for (;;) { const x = top[at++]; if (!x || stop) return;
+    const first = top.slice(0, Math.max(0, warmTop));
+    const lane = async () => { for (;;) { const x = first[at++]; if (!x || stop) return;
       let res = null; try { res = await warm(x.t); } catch (e) { res = null; }
       if (res && res.ok) { if (res.cached) already++; else ready++; } else { missed++; if (missed >= 8 && ready + already === 0) stop = true; }   // the function is not answering: do not keep asking
       await new Promise((done) => setTimeout(done, warmPause)); } };
     await Promise.all([lane(), lane()]);
     log(stop ? 'The stock pages were not built ahead: the "stock-lookup" function did not accept the request (deploy its latest version).' : 'Stock pages built ahead: ' + ready + ' new, ' + already + ' already up to date' + (missed ? ', ' + missed + ' could not be built' : '') + '.');
   }
-  return { considered: list.length, priced: priced.length, scored: rows.length, kept: top.length, screened, ready, already, missed };
+  return { considered: list.length, priced: priced.length, scored: rows.length, kept: top.length, screened, read, histAsked, ready, already, missed };
 }
 
 async function main() {
