@@ -27,6 +27,7 @@
     key: '<circle cx="8.5" cy="12" r="3.5"/><path d="M12 12h8M17 12v3M20 12v2"/>',
     shield: '<path d="M12 3.5 5 6v5.5c0 4.3 2.9 7.3 7 9 4.1-1.7 7-4.7 7-9V6l-7-2.5Z"/><path d="m9 12 2.2 2.2L15 10.5"/>',
     chev: '<path d="m6 9 6 6 6-6"/>',
+    fold: '<path d="m14 6-6 6 6 6"/><path d="M19 5v14"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     mark: '<path d="M4 6h16M7 12h10M10 18h4"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'
@@ -85,6 +86,8 @@
 
   function build() {
     var h = '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + svg('mark') + '</span>Honest Screens</a>';
+    // on a wide screen the menu can be folded down to a strip of icons
+    h += '<button type="button" class="hs-fold" id="hsFold" aria-controls="hsSide" aria-expanded="true" aria-label="Collapse the menu" title="Collapse the menu">' + svg('fold') + '</button>';
     h += '<div class="hs-list" role="navigation" aria-label="Main menu">';
     MENU.forEach(function (m) {
       if (m.sub) {
@@ -176,10 +179,41 @@
   scrim.addEventListener('click', function () { setOpen(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 
+  // ---- folding the menu to a strip of icons (wide screens only; the choice is remembered in this browser) ----
+  var MINI_KEY = 'hs.menu.mini', fold = document.getElementById('hsFold');
+  function wide() { return !window.matchMedia || window.matchMedia('(min-width:1180px)').matches; }
+  // with only icons on show, each one says what it is when pointed at
+  function nameIcons() {
+    var mini = root.classList.contains('hs-mini');
+    Array.prototype.forEach.call(side.querySelectorAll('.hs-item'), function (el) {
+      var label = el.querySelector('span:not(.hs-badge)');
+      if (mini && label) el.setAttribute('title', label.textContent); else el.removeAttribute('title');
+    });
+  }
+  function setMini(mini, keep) {
+    root.classList.toggle('hs-mini', mini);
+    fold.setAttribute('aria-expanded', mini ? 'false' : 'true');
+    fold.setAttribute('aria-label', mini ? 'Expand the menu' : 'Collapse the menu');
+    fold.setAttribute('title', mini ? 'Expand the menu' : 'Collapse the menu');
+    nameIcons();
+    if (keep !== false) { try { if (mini) localStorage.setItem(MINI_KEY, '1'); else localStorage.removeItem(MINI_KEY); } catch (e) {} }
+    // charts and tables measure the page's width, so let them measure again once the menu has moved
+    setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 220);
+  }
+  try { if (localStorage.getItem(MINI_KEY) === '1') setMini(true, false); } catch (e) {}
+  fold.addEventListener('click', function () { setMini(!root.classList.contains('hs-mini')); });
+
   // ---- groups ----
   side.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('button[data-group]') : null;
     if (btn) {
+      // folded: a group's icon opens the menu again with that group showing
+      if (root.classList.contains('hs-mini') && wide()) {
+        setMini(false);
+        btn.setAttribute('aria-expanded', 'true');
+        document.getElementById('hsSub-' + btn.getAttribute('data-group')).classList.add('open');
+        return;
+      }
       var open = btn.getAttribute('aria-expanded') !== 'true';
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
       document.getElementById('hsSub-' + btn.getAttribute('data-group')).classList.toggle('open', open);
@@ -366,6 +400,7 @@
     var box = document.getElementById('hsHoldings');
     var count = document.getElementById('hsCount');
     drawFoot(foot, isOpen);
+    nameIcons();
     if (isOpen) {
       if (holdings && holdings.length && auth.signedIn) {
         box.innerHTML = holdings.map(function (s) {
@@ -459,4 +494,65 @@
     var h = document.querySelector('h1'); if (h) { try { if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1'); h.style.outline = 'none'; h.focus({ preventScroll: true }); } catch (e) {} }
   });
   check();
+})();
+
+/* Tables on the Top ranked, Screener and Portfolio pages.
+   1. The heading row is pinned: it stays under the page's top bars while the rows scroll, so the reader always
+      sees what each number is.
+   2. On a narrow screen the pages' own styles turn each row into a stacked card. Here the table is kept whole
+      instead and shrunk to the width of the screen (the design width below, scaled down), so every column shows
+      at once; the reader pinches to zoom in. The styles for this are in theme.css. */
+(function () {
+  if (typeof document === 'undefined' || window.HSFit) return;
+  var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  if (['top.html', 'screener.html', 'portfolio.html'].indexOf(page) < 0) return;
+  var canZoom = false; try { canZoom = !!(window.CSS && CSS.supports && CSS.supports('zoom', '0.5')); } catch (e) {}
+  var root = document.documentElement, queued = false;
+  // how wide each kind of table is drawn before it is scaled down
+  function designWidth(table) { var c = table.classList; return c.contains('sc') || c.contains('day') ? 960 : c.contains('open') ? 880 : 720; }
+  // the height of the bars pinned to the top of the page (the phone's menu bar and the search bar)
+  function barsHeight() {
+    var h = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.hs-top, .hs-search'), function (el) {
+      if (el.hidden) return; var cs = getComputedStyle(el);
+      if (cs.display !== 'none' && cs.position === 'sticky') h += el.offsetHeight;
+    });
+    return h;
+  }
+  function fit() {
+    queued = false;
+    var narrow = false; try { narrow = window.matchMedia('(max-width:1040px)').matches; } catch (e) {}
+    // pinched in, the browser pins things to the page, not to the part of it on screen; follow the screen
+    var vv = window.visualViewport, pinch = vv && vv.scale > 1.02 ? vv.offsetTop : 0, bars = barsHeight(), any = false;
+    Array.prototype.forEach.call(document.querySelectorAll('.tcard'), function (card) {
+      var table = card.querySelector('table.pt'); if (!table || !card.parentNode) return;
+      var z = 1;
+      if (narrow && canZoom) {
+        var box = card.parentNode, cs = getComputedStyle(box), avail = box.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+        if (avail > 40) {
+          z = Math.min(1, avail / designWidth(table)); any = true;
+          card.classList.add('hs-fit'); card.style.zoom = String(Math.round(z * 10000) / 10000); card.style.setProperty('--fit-w', (Math.floor(avail / z * 100) / 100) + 'px');
+        }
+      } else if (card.classList.contains('hs-fit')) { card.classList.remove('hs-fit'); card.style.zoom = ''; card.style.removeProperty('--fit-w'); }
+      // pin the heading row unless the table scrolls sideways inside its card (then the card is the thing that scrolls)
+      var pin = card.classList.contains('hs-fit') || table.offsetWidth <= card.clientWidth + 1;
+      card.classList.toggle('hs-pin', pin);
+      card.style.setProperty('--fit-top', (Math.round(Math.max(bars, pinch) / z * 100) / 100) + 'px');
+    });
+    root.classList.toggle('hs-fitted', any);
+    // a line above the first table on a narrow screen, saying how to read it
+    var first = any ? document.querySelector('.tcard.hs-fit') : null, note = document.getElementById('hsFitNote');
+    if (first && (!note || note.nextElementSibling !== first)) {
+      if (note && note.parentNode) note.parentNode.removeChild(note);
+      note = document.createElement('p'); note.id = 'hsFitNote'; note.className = 'hs-fit-note'; note.textContent = 'The whole table is shown. Pinch to zoom in; the heading row stays in view as you scroll.';
+      first.parentNode.insertBefore(note, first);
+    }
+  }
+  function ask() { if (!queued) { queued = true; (window.requestAnimationFrame || setTimeout)(fit); } }
+  window.HSFit = { refresh: ask };
+  // the pages redraw their tables as figures load, are sorted or filtered
+  try { new MutationObserver(function (list) { for (var i = 0; i < list.length; i++) { if (list[i].addedNodes.length || list[i].removedNodes.length) { ask(); return; } } }).observe(document.body || root, { childList: true, subtree: true }); } catch (e) {}
+  window.addEventListener('resize', ask); window.addEventListener('orientationchange', ask); window.addEventListener('load', ask); document.addEventListener('hs-auth', ask);
+  if (window.visualViewport) { window.visualViewport.addEventListener('resize', ask); window.visualViewport.addEventListener('scroll', ask); }
+  ask();
 })();

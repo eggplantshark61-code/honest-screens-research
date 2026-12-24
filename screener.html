@@ -205,6 +205,22 @@
   .sc-presets button,.sc-btn{font:inherit;font-size:.84rem;font-weight:700;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
   .sc-presets button:hover,.sc-btn:hover{border-color:var(--cyan);color:var(--cyan)}
   .sc-presets button.on{background:var(--cyan);border-color:var(--cyan);color:#fff}
+  /* chart reading: two three-way switches (any, bullish, bearish) */
+  .sc-segs{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+  .sc-seg{display:inline-flex;align-items:center;gap:8px;font-size:.88rem;color:var(--muted)}
+  .sc-seg div{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .sc-seg button{font:inherit;font-size:.82rem;font-weight:700;padding:6px 13px;border:0;border-left:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+  .sc-seg button:first-child{border-left:0}
+  .sc-seg button:hover{color:var(--cyan)}
+  .sc-seg button.on{background:var(--cyan);color:#fff}
+  .sc-seg button.on[data-v="1"]{background:var(--green)}
+  .sc-seg button.on[data-v="-1"]{background:var(--red)}
+  .sc-seg button:disabled{opacity:.5;cursor:default;color:var(--muted)}
+  .sc-tag{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;color:var(--muted);background:var(--soft,var(--bg2))}
+  .sc-tag.up{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+  .sc-tag.dn{color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+  .pt.sc td.sc-chart{text-align:right;line-height:1.9}
+  .pt.sc td.sc-chart small{display:block;margin:0;line-height:1.2}
   .sc-filter{display:grid;grid-template-columns:minmax(0,1fr) 120px 120px 36px;gap:10px;align-items:center;margin-top:10px}
   .sc-filter select{width:100%}
   .sc-filter input{width:100%}
@@ -312,14 +328,19 @@
   // [key, name in the filter list, short name for a column, kind of figure, usual sort (1 smallest first, -1 largest first)]
   var GROUPS=[
     ['Ranks',[['ov','Rank (of 100)','Rank','n0',-1],['s','Top ranked score','Score','n1',-1],['rS','Financial strength rank (1 to 10)','Strength','n0',-1],['rP','Profitability rank (1 to 10)','Profit rank','n0',-1],['rG','Growth rank (1 to 10)','Growth rank','n0',-1],['rV','Value rank (1 to 10)','Value rank','n0',-1],['rM','Momentum rank (1 to 10)','Momentum','n0',-1],['saf','Safety (1 safest to 5)','Safety','n0',1],['pred','Earnings predictability (5 to 100)','Predictability','n0',-1],['pers','Growth persistence (5 to 100)','Persistence','n0',-1]]],
-    ['Valuation',[['pe','P/E','P/E','x',1],['pb','Price to book','P/B','x',1],['ps','Price to sales','P/S','x',1],['pfcf','Price to free cash flow','P/FCF','x',1],['evEbitda','EV to EBITDA','EV/EBITDA','x',1],['gp','Price against the Graham number (%)','vs Graham','gap',1],['d','Discount to the projected price (%)','Discount','disc',-1],['yld','Dividend yield (%)','Yield','pct2',-1],['payout','Dividend payout (% of profit)','Payout','pct0',1]]],
+    ['Valuation',[['pe','P/E','P/E','x',1],['pb','Price to book','P/B','x',1],['ps','Price to sales','P/S','x',1],['pfcf','Price to free cash flow','P/FCF','x',1],['evEbitda','EV to EBITDA','EV/EBITDA','x',1],['gp','Price against the Graham number (%)','vs Graham','gap',1],['d','Discount to the projected price (%)','Discount','disc',-1],['fu','Upside to our projected price (%)','Upside, projected','chg',-1],['gu','Upside to the Graham number (%)','Upside, Graham','chg',-1],['yld','Dividend yield (%)','Yield','pct2',-1],['payout','Dividend payout (% of profit)','Payout','pct0',1]]],
     ['Profitability',[['roic','Return on invested capital (%)','Return on capital','pct',-1],['roe','Return on equity (%)','ROE','pct',-1],['roa','Return on assets (%)','ROA','pct',-1],['gm','Gross margin (%)','Gross margin','pct',-1],['om','Operating margin (%)','Op. margin','pct',-1],['nm','Net margin (%)','Net margin','pct',-1],['fcfm','Free cash flow margin (%)','FCF margin','pct',-1]]],
     ['Growth, a year',[['rev3','Revenue growth, 3 years (%)','Rev. growth 3y','chg',-1],['rev1','Revenue growth, 1 year (%)','Rev. growth 1y','chg',-1],['rev5','Revenue growth, 5 years (%)','Rev. growth 5y','chg',-1],['ni3','Profit growth, 3 years (%)','Profit growth 3y','chg',-1],['ni1','Profit growth, 1 year (%)','Profit growth 1y','chg',-1],['ni5','Profit growth, 5 years (%)','Profit growth 5y','chg',-1]]],
-    ['Financial strength',[['de','Debt to equity','Debt/equity','x2',1],['cur','Current ratio','Current ratio','x2',-1],['ic','Interest cover (times)','Interest cover','x',-1],['alt','Altman Z-score','Altman Z','x',-1],['fs','F-score (0 to 9)','F-score','n0',-1]]],
+    ['Financial strength',[['de','Debt to equity','Debt/equity','x2',1],['cur','Current ratio','Current ratio','x2',-1],['ic','Interest cover (times)','Interest cover','x',-1],['alt','Altman Z-score','Altman Z','x',-1],['fs','Piotroski F-score (0 to 9)','Piotroski','n0',-1]]],
+    ['Chart reading',[['bu','Blended upside: wave target, projected price and Graham number (%)','Blended upside','chg',-1],['eu','Elliott wave target against the price (%)','Wave target','chg',-1],['ed','Price where the wave count fails, against the price (%)','Count fails at','chg',-1],['ewq','Elliott wave fit (1 loose to 3 close)','Wave fit','n0',-1]]],
     ['Price and size',[['p','Share price ($)','Price','money',-1],['mc','Market value ($ billions)','Market value','cap',-1],['rev','Revenue ($ billions)','Revenue','cap',-1],['ni','Profit ($ billions)','Profit','cap',-1],['m6','Price change, 6 months (%)','6 months','chg',-1],['y1','Price change, 1 year (%)','1 year','chg',-1]]]
   ];
   var M={};GROUPS.forEach(function(g){g[1].forEach(function(x){M[x[0]]={k:x[0],name:x[1],short:x[2],kind:x[3],dir:x[4]}})});
+  // [name, filters, chart reading wanted {ta, ew}: 1 bullish, -1 bearish (optional), figure to sort by (optional)]
   var PRESETS=[
+    ['Good setup',[['bu',15,null]],{ta:1,ew:1},'bu'],
+    ['Bearish charts',[],{ta:-1,ew:-1}],
+    ['High Piotroski',[['fs',8,null]],null,'fs'],
     ['Cheap and strong',[['ov',70,null],['pe',0.1,15],['de',null,1]]],
     ['Quality at a fair price',[['roic',15,null],['rP',8,null],['pe',0.1,25],['rev3',5,null]]],
     ['Graham bargains',[['gp',null,0],['rS',6,null]]],
@@ -329,7 +350,8 @@
   ];
   var DEFAULT_COLS=['pe','roic','rev3','de','gp','d'],MAX_EXTRA=6,STEP=50,KEY='hs.screen.state';
   var rows=null,loading=false,shownN=STEP,meta=null;
-  var state={q:'',sec:'',hide:true,filters:[],sort:{k:'ov',dir:-1}};
+  var state={q:'',sec:'',hide:true,filters:[],sort:{k:'ov',dir:-1},ta:0,ew:0};
+  var hasCharts=false;   // whether the saved figures carry chart readings (they arrive with the weekly run)
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function has(v){return v!==null&&v!==undefined&&isFinite(v)}
   // the SEC writes many company names in capitals
@@ -362,6 +384,7 @@
       state.q=typeof s.q==='string'?s.q.slice(0,40):'';state.sec=typeof s.sec==='string'?s.sec:'';state.hide=s.hide!==false;
       state.filters=(Array.isArray(s.filters)?s.filters:[]).filter(function(f){return f&&M[f.k]}).slice(0,12).map(function(f){return {k:f.k,min:has(f.min)?+f.min:null,max:has(f.max)?+f.max:null}});
       if(s.sort&&(M[s.sort.k]||s.sort.k==='n'))state.sort={k:s.sort.k,dir:s.sort.dir===1?1:-1};
+      state.ta=s.ta===1||s.ta===-1?s.ta:0;state.ew=s.ew===1||s.ew===-1?s.ew:0;
     }catch(e){}
   }
   function load(){
@@ -379,10 +402,20 @@
       var d=res&&res.data,cols=d&&Array.isArray(d.cols)?d.cols:null;
       if(!cols||!d.rows.length){message('The screener\'s figures have not been saved yet. They are worked out with the Top ranked list once a week, after Friday\'s close, so check back after the next run.');return}
       rows=d.rows.map(function(a){var o={};for(var i=0;i<cols.length;i++)o[cols[i]]=a[i];return o}).filter(function(o){return /^[A-Z][A-Z.\-]{0,7}$/.test(o.t)});
+      // figures worked out here from the saved ones: how far each yardstick is from the price
+      rows.forEach(function(o){
+        var p=o.p,gap=function(v){return has(v)&&v>0&&has(p)&&p>0?Math.round((v/p-1)*1000)/10:null};
+        o.fu=gap(o.m);o.gu=gap(o.g);o.eu=gap(o.ewt);o.ed=gap(o.ewi);
+        // blended upside: the average of the wave target, the projected price and the Graham number, when at least two of them exist
+        var parts=[o.eu,o.fu,o.gu].filter(has);o.bu=parts.length>=2?Math.round(parts.reduce(function(a,b){return a+b},0)/parts.length*10)/10:null;
+        if(o.ta!==1&&o.ta!==-1&&o.ta!==0)o.ta=null;if(o.ew!==1&&o.ew!==-1&&o.ew!==0)o.ew=null;
+      });
+      hasCharts=rows.some(function(o){return o.ta!==null||o.ew!==null});
       meta=d;
       var built=new Date(d.built||res.updated),a=document.getElementById('scAsOf');
       a.style.display='';a.innerHTML='<span>'+rows.length.toLocaleString('en-US')+' companies &middot; prices at the <b>'+esc(d.priceDate||'')+'</b> close'+(isNaN(built)?'':' &middot; figures updated <b>'+MON[built.getMonth()]+' '+built.getDate()+', '+built.getFullYear()+'</b>')+'</span>';
       restore();
+      if(!hasCharts){state.ta=0;state.ew=0}
       var place=null;try{place=JSON.parse(sessionStorage.getItem('hs.screen.place')||'null');sessionStorage.removeItem('hs.screen.place')}catch(e){place=null}
       if(place&&place.n>STEP)shownN=Math.min(2000,+place.n);
       frame();draw();
@@ -402,9 +435,12 @@
         '<select id="scSec" aria-label="Sector"><option value="">All sectors</option>'+Object.keys(secs).sort().map(function(s){return '<option value="'+esc(s)+'"'+(s===state.sec?' selected':'')+'>'+esc(s)+' ('+secs[s]+')</option>'}).join('')+'</select>'+
         '<label class="sc-check"><input type="checkbox" id="scHide"'+(state.hide?' checked':'')+'> Hide companies whose figures need a second look</label></div>'+
       '<div class="sc-row"><span class="sc-label">Ready-made screens</span><div class="sc-presets" id="scPresets">'+PRESETS.map(function(p,i){return '<button type="button" data-preset="'+i+'">'+esc(p[0])+'</button>'}).join('')+'</div></div>'+
+      '<div class="sc-row"><span class="sc-label">Chart reading</span><div class="sc-segs" id="scSegs">'+[['ta','Trendlines and patterns'],['ew','Elliott wave']].map(function(x){
+          return '<span class="sc-seg" data-seg="'+x[0]+'">'+x[1]+'<div role="group" aria-label="'+x[1]+'">'+[[0,'Any'],[1,'Bullish'],[-1,'Bearish']].map(function(v){return '<button type="button" data-v="'+v[0]+'"'+(hasCharts?'':' disabled')+'>'+v[1]+'</button>'}).join('')+'</div></span>'}).join('')+'</div>'+
+        (hasCharts?'':'<span class="sc-hint" style="margin:0">Chart readings arrive with the next weekly update.</span>')+'</div>'+
       '<div class="sc-row" style="display:block"><span class="sc-label">Filters</span><div id="scFilters"></div>'+
         '<div class="sc-row"><button type="button" class="sc-btn" id="scAdd">+ Add a filter</button><button type="button" class="sc-btn" id="scReset">Clear all</button></div>'+
-        '<p class="sc-hint">Each filter keeps companies whose figure is at least the first number and at most the second. Leave either blank. A company with no figure for a filter is left out.</p></div>'+
+        '<p class="sc-hint">Each filter keeps companies whose figure is at least the first number and at most the second. Leave either blank. A company with no figure for a filter is left out. The chart reading is of each stock\'s six-month daily chart at the last weekly update.</p></div>'+
       '</div>'+
       '<div class="sc-count" id="scCount"></div><div id="scTable"></div>';
     document.getElementById('scBody').innerHTML=h;
@@ -416,14 +452,15 @@
         '<input type="number" step="any" inputmode="decimal" placeholder="At least" data-end="min" value="'+(has(f.min)?f.min:'')+'" aria-label="At least">'+
         '<input type="number" step="any" inputmode="decimal" placeholder="At most" data-end="max" value="'+(has(f.max)?f.max:'')+'" aria-label="At most">'+
         '<button type="button" class="sc-x" aria-label="Remove this filter" title="Remove this filter">&times;</button></div>'}).join('');
-    var active=PRESETS.findIndex(function(p){return p[1].length===state.filters.length&&p[1].every(function(x,i){var f=state.filters[i];return f.k===x[0]&&(f.min===x[1]||(!has(f.min)&&x[1]===null))&&(f.max===x[2]||(!has(f.max)&&x[2]===null))})});
-    Array.prototype.forEach.call(document.querySelectorAll('#scPresets button'),function(b,i){b.classList.toggle('on',i===active)});
+    filterMarks();
   }
   function matches(){
     var q=state.q.trim().toUpperCase(),fl=state.filters.filter(function(f){return has(f.min)||has(f.max)});
     return rows.filter(function(r){
       if(state.hide&&r.q)return false;
       if(state.sec&&r.sec!==state.sec)return false;
+      if(state.ta&&r.ta!==state.ta)return false;
+      if(state.ew&&r.ew!==state.ew)return false;
       if(q&&!(r.t.indexOf(q)===0||String(r.n).toUpperCase().indexOf(q)>=0||String(r.ind).toUpperCase().indexOf(q)>=0))return false;
       for(var i=0;i<fl.length;i++){var f=fl[i],v=r[f.k],u=unit(f.k);if(!has(v))return false;if(has(f.min)&&v<f.min*u)return false;if(has(f.max)&&v>f.max*u)return false}
       return true;
@@ -434,6 +471,15 @@
     if(M[state.sort.k]&&state.sort.k!=='p'&&state.sort.k!=='ov'&&out.indexOf(state.sort.k)<0)out.unshift(state.sort.k);
     DEFAULT_COLS.forEach(function(k){if(out.length<MAX_EXTRA&&out.indexOf(k)<0)out.push(k)});
     return out.slice(0,MAX_EXTRA);
+  }
+  var CHART_KEYS={bu:1,eu:1,ed:1,ewq:1};
+  function chartOn(){return hasCharts&&(state.ta!==0||state.ew!==0||!!CHART_KEYS[state.sort.k]||state.filters.some(function(f){return CHART_KEYS[f.k]}))}
+  function tag(v,text){return '<span class="sc-tag'+(v===1?' up':v===-1?' dn':'')+'">'+(v===1?'&#9650; ':v===-1?'&#9660; ':'')+esc(text)+'</span>'}
+  // what the six-month chart shows: the pattern or shape and which way it leans, then the wave under way
+  function chartCell(r){
+    var a=r.ta===null||r.ta===undefined?'<span class="flat">&ndash;</span>':tag(r.ta,r.tan||(r.ta===1?'Bullish':r.ta===-1?'Bearish':'No pattern'));
+    var b=r.ew===null||r.ew===undefined?'<small class="flat">no wave count</small>':'<small>'+tag(r.ew,'Wave '+(r.ewn||'?'))+'</small>';
+    return a+b;
   }
   var FLAGS={s:'the share count disagrees with the one implied by profit and earnings per share (often a company with more than one share class), so its per-share figures may be off',g:'profit is far above operating profit, so it includes large one-off gains',p:'the projected price is more than six times the share price'};
   function draw(){
@@ -448,18 +494,20 @@
       '<label class="tr-pick" style="display:block;margin:0">Sort by <select id="scSort">'+['ov','p'].concat(columns()).map(function(c){return '<option value="'+c+'"'+(c===k?' selected':'')+'>'+esc(M[c].short)+'</option>'}).join('')+'<option value="n"'+(k==='n'?' selected':'')+'>Name</option></select></label>';
     if(!list.length){document.getElementById('scTable').innerHTML='<p class="tr-msg">No company matches all of these. Loosen a filter, or clear them.</p>';return}
     var cols=columns(),th=function(key,label,cls){var on=key===k;return '<th'+(cls?' class="'+cls+'"':'')+' aria-sort="'+(on?(dir>0?'ascending':'descending'):'none')+'"><button type="button" class="tr-sort'+(on?' on':'')+'" data-sort="'+key+'">'+esc(label)+'<i aria-hidden="true">'+(on?(dir>0?'&#9650;':'&#9660;'):'&#8597;')+'</i></button></th>'};
-    var h='<div class="tcard"><table class="pt sc"><thead><tr>'+th('n','Stock','')+th('p','Price','num')+th('ov','Rank','num')+cols.map(function(c){return th(c,M[c].short,'num')}).join('')+'</tr></thead><tbody>';
+    var withChart=chartOn();if(withChart)cols=cols.slice(0,MAX_EXTRA-1);
+    var h='<div class="tcard"><table class="pt sc"><thead><tr>'+th('n','Stock','')+th('p','Price','num')+th('ov','Rank','num')+(withChart?'<th class="num">Chart</th>':'')+cols.map(function(c){return th(c,M[c].short,'num')}).join('')+'</tr></thead><tbody>';
     list.slice(0,shownN).forEach(function(r){
       var light=!has(r.ov)?'':r.ov>=70?'good':r.ov>=40?'fair':'weak',why=r.q?String(r.q).split('').map(function(c){return FLAGS[c]}).filter(Boolean):[];
       h+='<tr><td class="inv" data-label="Stock"><a href="stock.html?from=screen#'+esc(r.t)+'">'+esc(tidy(r.n)||r.t)+' ('+esc(r.t)+')</a>'+(why.length?'<span class="sc-flag" tabindex="0" title="Worth a second look: '+esc(why.join('; '))+'.">!</span>':'')+
           '<small>'+(has(r.mc)?cap(r.mc)+' \u00b7 ':'')+esc([r.sec,r.ind].filter(Boolean).join(' \u00b7 '))+'</small></td>'+
         '<td class="num" data-label="Price">'+fmt('p',r.p)+'</td>'+
         '<td class="num" data-label="Rank">'+(has(r.ov)?'<span class="tr-light '+light+'"></span>'+r.ov:'<span class="flat">&ndash;</span>')+'</td>'+
+        (withChart?'<td class="num sc-chart" data-label="Chart">'+chartCell(r)+'</td>':'')+
         cols.map(function(c){return '<td class="num" data-label="'+esc(M[c].short)+'">'+fmt(c,r[c])+'</td>'}).join('')+'</tr>';
     });
     h+='</tbody></table></div>';
     if(list.length>shownN)h+='<button type="button" class="btn sc-btn sc-more" id="scMore">Show '+Math.min(STEP,list.length-shownN)+' more ('+(list.length-shownN).toLocaleString('en-US')+' left)</button>';
-    h+='<p class="tr-foot">Figures come from each company\'s SEC filings and its closing price at the last weekly run; they are not live. Ranks, the Graham number and the projected price are worked out exactly as on each stock\'s own page. Sectors are approximate, taken from the SEC\'s industry codes. A yellow mark means a figure is worth a second look before relying on it. This is a research tool, not a recommendation.</p>';
+    h+='<p class="tr-foot">Figures come from each company\'s SEC filings and its closing price at the last weekly run; they are not live. Ranks, the Graham number and the projected price are worked out exactly as on each stock\'s own page. Sectors are approximate, taken from the SEC\'s industry codes. A yellow mark means a figure is worth a second look before relying on it. The chart reading is found by fixed rules on each stock\'s six-month daily chart at the last weekly run, the same rules as the chart on its own page; chart patterns and wave counts fail often. Blended upside is the plain average of how far the Elliott wave target, our projected price and the Graham number sit from the price. This is a research tool, not a recommendation.</p>';
     document.getElementById('scTable').innerHTML=h;
   }
   function changed(reset){if(reset!==false)shownN=STEP;save();draw()}
@@ -470,7 +518,12 @@
     var row=t.closest?t.closest('.sc-filter'):null;
     if(row&&t.tagName==='INPUT'){var f=state.filters[+row.getAttribute('data-i')],v=t.value.trim()===''?null:parseFloat(t.value);f[t.getAttribute('data-end')]=has(v)?v:null;clearTimeout(typing);typing=setTimeout(function(){filterMarks();changed()},200)}
   });
-  function filterMarks(){var active=PRESETS.findIndex(function(p){return p[1].length===state.filters.length&&p[1].every(function(x,i){var f=state.filters[i];return f.k===x[0]&&(f.min===x[1]||(!has(f.min)&&x[1]===null))&&(f.max===x[2]||(!has(f.max)&&x[2]===null))})});Array.prototype.forEach.call(document.querySelectorAll('#scPresets button'),function(b,i){b.classList.toggle('on',i===active)})}
+  // which ready-made screen, if any, is the one in force (its filters and its chart reading), and how the switches stand
+  function filterMarks(){
+    var active=PRESETS.findIndex(function(p){var c=p[2]||{};return (c.ta||0)===state.ta&&(c.ew||0)===state.ew&&p[1].length===state.filters.length&&p[1].every(function(x,i){var f=state.filters[i];return f.k===x[0]&&(f.min===x[1]||(!has(f.min)&&x[1]===null))&&(f.max===x[2]||(!has(f.max)&&x[2]===null))})});
+    Array.prototype.forEach.call(document.querySelectorAll('#scPresets button'),function(b,i){b.classList.toggle('on',i===active)});
+    Array.prototype.forEach.call(document.querySelectorAll('#scSegs .sc-seg'),function(g){var v=state[g.getAttribute('data-seg')];Array.prototype.forEach.call(g.querySelectorAll('button'),function(b){var on=+b.getAttribute('data-v')===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')})});
+  }
   body.addEventListener('change',function(e){
     var t=e.target;
     if(t.id==='scSec'){state.sec=t.value;changed();return}
@@ -486,9 +539,11 @@
     var sb=c('button[data-sort]');
     if(sb){var k=sb.getAttribute('data-sort');if(k===state.sort.k)state.sort.dir=-state.sort.dir;else state.sort={k:k,dir:k==='n'?1:M[k].dir};changed();var again=document.querySelector('#scTable button[data-sort="'+k+'"]');if(again)again.focus();return}
     var pb=c('button[data-preset]');
-    if(pb){var p=PRESETS[+pb.getAttribute('data-preset')];state.filters=p[1].map(function(x){return {k:x[0],min:x[1],max:x[2]}});state.sort={k:'ov',dir:-1};filterRows();changed();return}
+    if(pb){var p=PRESETS[+pb.getAttribute('data-preset')],pc=hasCharts&&p[2]?p[2]:{};state.filters=p[1].map(function(x){return {k:x[0],min:x[1],max:x[2]}});state.ta=pc.ta||0;state.ew=pc.ew||0;state.sort=p[3]&&M[p[3]]?{k:p[3],dir:M[p[3]].dir}:{k:'ov',dir:-1};filterRows();changed();return}
+    var sg=c('.sc-seg button');
+    if(sg&&!sg.disabled){state[c('.sc-seg').getAttribute('data-seg')]=+sg.getAttribute('data-v');filterMarks();changed();return}
     if(c('#scAdd')){if(state.filters.length<12){var used=state.filters.map(function(f){return f.k}),next=['pe','roic','rev3','de','ov','gp','yld','mc'].filter(function(k){return used.indexOf(k)<0})[0]||'pe';state.filters.push({k:next,min:null,max:null});filterRows();save();var sel=document.querySelector('#scFilters .sc-filter:last-child input');if(sel)sel.focus()}return}
-    if(c('#scReset')){state.q='';state.sec='';state.filters=[];state.sort={k:'ov',dir:-1};document.getElementById('scQ').value='';document.getElementById('scSec').value='';filterRows();changed();return}
+    if(c('#scReset')){state.q='';state.sec='';state.filters=[];state.ta=0;state.ew=0;state.sort={k:'ov',dir:-1};document.getElementById('scQ').value='';document.getElementById('scSec').value='';filterRows();changed();return}
     if(c('.sc-x')){state.filters.splice(+c('.sc-filter').getAttribute('data-i'),1);filterRows();changed();return}
     if(c('#scMore')){shownN+=STEP;changed(false)}
   });
