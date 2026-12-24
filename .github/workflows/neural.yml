@@ -1,14 +1,15 @@
 name: Neural training
 
 # Trains the two neural networks behind Research > Neural screens and tests them on a year they have not seen.
-# Runs every Friday morning (before the market opens), so the Friday evening scan scores every company with the
-# newest networks. It can also be run by hand from the Actions tab.
-# It reads four years of daily prices for the 2,000 largest US-listed companies (about 2,050 Marketstack requests)
-# and each company's filing dates from the SEC, then trains. It takes about 30 to 60 minutes.
+# Runs on the first day of each month, and by hand from the Actions tab. The Friday scan scores every company with
+# whichever networks were saved last.
+# It reads about four years of daily prices for the 2,000 largest US-listed companies, ONE Marketstack request for
+# each company (about 2,000 in all; the job stops itself at 2,600), and each company's filing dates from the SEC,
+# then trains. It takes about 30 to 60 minutes.
 
 on:
   schedule:
-    - cron: '15 12 * * 5'   # 12:15 UTC on Fridays
+    - cron: '15 12 1 * *'   # 12:15 UTC on the 1st of each month
   workflow_dispatch:
 
 permissions:
