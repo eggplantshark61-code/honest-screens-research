@@ -22,7 +22,7 @@ const pctOf = (a, b) => { const q = div(a, b); return q == null ? null : q * 100
 
 // Tag names to look for, in order of preference. US GAAP first, then IFRS (foreign filers).
 const TAGS = {
-  rev: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet', 'SalesRevenueGoodsNet', 'Revenue'],
+  rev: ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet', 'SalesRevenueGoodsNet', 'Revenue', 'RevenueFromContractsWithCustomers'],
   cogs: ['CostOfRevenue', 'CostOfGoodsAndServicesSold', 'CostOfGoodsSold', 'CostOfSales'],
   gp: ['GrossProfit'],
   oi: ['OperatingIncomeLoss', 'ProfitLossFromOperatingActivities'],
@@ -53,7 +53,7 @@ const TAGS = {
   sti: ['MarketableSecuritiesCurrent', 'ShortTermInvestments', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent', 'DebtSecuritiesCurrent', 'DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent', 'OtherShortTermInvestments', 'CurrentInvestments'],
   recv: ['AccountsReceivableNetCurrent', 'ReceivablesNetCurrent', 'TradeAndOtherCurrentReceivables', 'CurrentTradeReceivables'],
   inv: ['InventoryNet', 'Inventories'],
-  ap: ['AccountsPayableCurrent', 'AccountsPayableTradeCurrent', 'TradeAndOtherCurrentPayables'],
+  ap: ['AccountsPayableCurrent', 'AccountsPayableTradeCurrent', 'TradeAndOtherCurrentPayables', 'TradeAndOtherCurrentPayablesToTradeSuppliers'],
   retained: ['RetainedEarningsAccumulatedDeficit', 'RetainedEarnings'],
   ppe: ['PropertyPlantAndEquipmentNet', 'PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization', 'PropertyPlantAndEquipment'],
   debtComb: ['DebtLongtermAndShorttermCombinedAmount', 'DebtAndCapitalLeaseObligations', 'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities', 'Borrowings'],
@@ -63,6 +63,9 @@ const TAGS = {
   debtCur: ['LongTermDebtCurrent', 'DebtCurrent', 'LongTermDebtAndCapitalLeaseObligationsCurrent', 'CurrentPortionOfNoncurrentBorrowings', 'ShorttermBorrowings'],
   debtSt: ['ShortTermBorrowings', 'CommercialPaper'],
   float: ['EntityPublicFloat'],
+  rd: ['ResearchAndDevelopmentExpense', 'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost', 'ResearchAndDevelopmentExpenseSoftwareExcludingAcquiredInProcessCost'],
+  goodwill: ['Goodwill'],
+  intang: ['IntangibleAssetsNetExcludingGoodwill', 'FiniteLivedIntangibleAssetsNet', 'IntangibleAssetsOtherThanGoodwill'],
 };
 
 // All facts for a list of tag names. The tag the company is using now comes first; older tags only fill gaps
@@ -187,7 +190,7 @@ export function buildStock(meta, facts, subs) {
   const gpAt = (e) => { const g = near(ann.gp, e); if (g != null) return g; const r = near(ann.rev, e), c = near(ann.cogs, e); return r != null && c != null ? r - c : null; };
 
   // ---- trailing twelve months
-  const tt = {}; for (const k of ['rev', 'cogs', 'gp', 'oi', 'ni', 'eps', 'cfo', 'capex', 'da', 'intExp', 'tax', 'pretax', 'sga', 'dps', 'divPaid', 'buyback']) tt[k] = ttm(S[k]);
+  const tt = {}; for (const k of ['rev', 'cogs', 'gp', 'oi', 'ni', 'eps', 'cfo', 'capex', 'da', 'intExp', 'tax', 'pretax', 'sga', 'rd', 'dps', 'divPaid', 'buyback']) tt[k] = ttm(S[k]);
   for (const k of Object.keys(tt)) if (tt[k] && T(tt.rev.end) - T(tt[k].end) > 300 * DAY) tt[k] = null;
   const v = (k) => (tt[k] ? tt[k].val : null);
   out.basis = tt.rev.basis; out.periodEnd = tt.rev.end; out.fyEnd = E0;
@@ -221,16 +224,25 @@ export function buildStock(meta, facts, subs) {
 
   // ---- shares, market value (US dollar reporters whose listed share equals one ordinary share)
   const sdItems = S.sharesDil.items.filter((x) => x.start).sort((a, b) => (a.end < b.end ? -1 : 1)); const sdTop = sdItems[sdItems.length - 1]; const sdLast = sdTop && T(tt.rev.end) - T(sdTop.end) <= 300 * DAY ? sdTop.val : null;
-  const soI = instants(S.sharesOut); let shares = soI.length ? soI[soI.length - 1].val : null;
+  // The overall share count must be a recent one. Companies with more than one class of share often stopped
+  // reporting a single count years ago (each class is reported on its own after that), and the old figure is far
+  // from today's. Without a recent count the average diluted count of the latest period is used; failing that,
+  // the count implied by profit and reported earnings per share; failing that, no market value is worked out.
+  const soI = instants(S.sharesOut), soTop = soI[soI.length - 1], soOld = !!soTop && T(tt.rev.end) - T(soTop.end) > 400 * DAY;
+  let shares = soTop && !soOld ? soTop.val : null;
   if (shares == null || (sdLast && (shares < sdLast * 0.5 || shares > sdLast * 2))) shares = sdLast;
+  const epsRep = v('eps');
+  if (shares == null && ni > 0 && epsRep >= 0.05) { shares = ni / epsRep; out.notes.push('The share count is net income divided by reported earnings per share, because the SEC data has no recent share count for this company.'); }
+  if (shares == null) out.notes.push('The SEC data has no recent overall share count for this company (companies with more than one class of share often report each class separately), so market value and ratios based on it are not calculated.');
   const priceOk = out.price != null && out.cur === 'USD' && (!out.foreign || meta.ads === 1);
   if (out.price != null && !priceOk) out.notes.push(out.cur !== 'USD' ? 'This company reports in ' + out.cur + ', so ratios that compare the US share price with reported figures are not calculated.' : 'This is a foreign listing and the number of ordinary shares per listed share is not confirmed, so price-based ratios are not calculated.');
   const mcap = priceOk && shares ? out.price * shares : null;
   const ev = mcap != null ? mcap + (debt || 0) - (cashAll || 0) : null;
-  let eps = v('eps');
-  { const calc = ni != null && shares ? ni / shares : null; if (calc != null && (eps == null || eps / calc > 2 || eps / calc < 0.5)) { eps = calc; out.notes.push('Earnings per share is net income divided by the share count, because the per-share figure in the SEC data was missing or did not match the current share count.'); } }
+  let eps = epsRep, epsOff = false;   // epsOff: the reported per-share figure and the share count disagree, so the per-share numbers deserve a second look
+  { const calc = ni != null && shares ? ni / shares : null; if (calc != null && (eps == null || eps / calc > 2 || eps / calc < 0.5)) { epsOff = eps != null; eps = calc; out.notes.push('Earnings per share is net income divided by the share count, because the per-share figure in the SEC data was missing or did not match the current share count.'); } }
 
   out.hdr = { mcap: r2(mcap, 0), ev: r2(ev, 0), pe: priceOk && eps > 0 ? r2(out.price / eps) : null, pb: r2(div(mcap, b0.equity > 0 ? b0.equity : null)), ps: r2(div(mcap, rev)), pfcf: fcf > 0 ? r2(div(mcap, fcf)) : null, evEbitda: ebitda > 0 ? r2(div(ev, ebitda)) : null, evRev: r2(div(ev, rev)), ey: priceOk && eps != null ? r2(pctOf(eps, out.price)) : null, eps: r2(eps), shares: r2(shares, 0) };
+  if (epsOff) out.hdr.epsOff = true;
 
   // ---- Piotroski F-Score on the last two full fiscal years
   const f0 = bal(E0), f1 = bal(E1); const P = [];
@@ -280,7 +292,32 @@ export function buildStock(meta, facts, subs) {
 
   out.income = { rev: r2(rev, 0), cogs: r2(cogs, 0), gp: r2(gp, 0), oi: r2(oi, 0), ni: r2(ni, 0), fcf: r2(fcf, 0), cfo: r2(cfo, 0), ebitda: r2(ebitda, 0) };
   out.bal = { assets: r2(b0.assets, 0), liab: r2(b0.liab, 0), equity: r2(b0.equity, 0), cash: r2(cashAll, 0), debt: r2(debt, 0) };
-  out.hist = ends.slice(-10).map((e) => { const r = near(ann.rev, e), n = near(ann.ni, e), o = near(ann.oi, e), gg = gpAt(e); return { fy: e, rev: r2(r, 0), ni: r2(n, 0), fcf: r2(fcfA.has(e) ? fcfA.get(e) : null, 0), gm: r2(pctOf(gg, r), 1), om: r2(pctOf(o, r), 1) }; });
+  // ---- where the revenue goes (twelve months) and what the balance sheet is made of, for the charts on the page.
+  // Each "other" line is what is left after the named lines, so every column adds up to its reported total.
+  { const pos = (x) => (x != null && x > 0 ? x : null);
+    out.flow = { rev: r2(rev, 0), cogs: r2(cogs, 0), gp: r2(gp, 0), rd: r2(pos(v('rd')), 0), sga: r2(pos(v('sga')), 0), oi: r2(oi, 0), int: r2(intExp, 0), tax: r2(v('tax'), 0), pretax: r2(v('pretax'), 0), ni: r2(ni, 0) };
+    // named parts that fit inside a total, plus the remainder; a part that would push the sum past the total is dropped
+    const fit = (total, parts) => { const o = {}; let left = total; for (const [k, x] of parts) { if (x != null && x > 0 && x <= left * 1.001) { o[k] = r2(Math.min(x, left), 0); left -= Math.min(x, left); } } return [o, r2(Math.max(left, 0), 0)]; };
+    const gw = at('goodwill'), ig = at('intang');
+    if (b0.assets > 0 && b0.liab != null) {
+      const sh = { date: B, assets: r2(b0.assets, 0), liab: r2(b0.liab, 0), equity: r2(b0.assets - b0.liab, 0), split: b0.curAssets != null && b0.curLiab != null };
+      const stDebt = debt != null && b0.ltDebt != null ? Math.max(debt - b0.ltDebt, 0) : null, ltDebt = debt != null ? (b0.ltDebt != null ? Math.min(b0.ltDebt, debt) : debt) : null;
+      if (sh.split) {
+        const [ca, caO] = fit(b0.curAssets, [['cash', cashAll], ['recv', b0.recv], ['inv', b0.inv]]);
+        const [na, naO] = fit(b0.assets - b0.curAssets, [['ppe', b0.ppe], ['goodwill', gw], ['intang', ig]]);
+        const [cl, clO] = fit(b0.curLiab, [['ap', b0.ap], ['stDebt', stDebt]]);
+        const [nl, nlO] = fit(Math.max(b0.liab - b0.curLiab, 0), [['ltDebt', ltDebt]]);
+        sh.own = { ...ca, curOther: caO, ...na, ncOther: naO }; sh.owe = { ...cl, curOther: clO, ...nl, ncOther: nlO };
+      } else {
+        const [a1, aO] = fit(b0.assets, [['cash', cashAll], ['recv', b0.recv], ['inv', b0.inv], ['ppe', b0.ppe], ['goodwill', gw], ['intang', ig]]);
+        const [l1, lO] = fit(Math.max(b0.liab, 0), [['ap', b0.ap], ['ltDebt', debt]]);
+        sh.own = { ...a1, ncOther: aO }; sh.owe = { ...l1, ncOther: lO };
+      }
+      out.sheet = sh;
+    }
+    out.byYear = ends.slice(-10).map((e) => { const y = bal(e); return { fy: e, assets: r2(y.assets, 0), liab: r2(y.liab, 0), cash: r2(y.cashAll, 0), debt: r2(y.debt, 0) }; }).filter((y) => y.assets != null && y.liab != null);
+  }
+  out.hist = ends.slice(-10).map((e) => { const r = near(ann.rev, e), n = near(ann.ni, e), o = near(ann.oi, e), gg = gpAt(e); return { fy: e, rev: r2(r, 0), ni: r2(n, 0), fcf: r2(fcfA.has(e) ? fcfA.get(e) : null, 0), gm: r2(pctOf(gg, r), 1), om: r2(pctOf(o, r), 1), eps: r2(near(ann.eps, e), 2) }; });
 
   out.fv = fairValue(instants(S.float).map((x) => [x.end, x.val]), out.hist, out.income, out.growth.rev, out.hdr, out.periodEnd, out.cur === 'USD' && S.float.unit === 'USD');
 
@@ -313,6 +350,8 @@ export function buildStock(meta, facts, subs) {
 import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { prepareReports } from './build-research.mjs';
+import { updateInsiders } from './build-insiders.mjs';
 
 // Listed share = this many ordinary shares, for foreign companies that report in US dollars.
 // Leave a foreign ticker out and its price-based ratios are simply not shown.
@@ -337,6 +376,16 @@ async function main() {
   const contact = (process.env.SEC_CONTACT || '').trim();
   if (!/@/.test(contact)) throw new Error('Set SEC_CONTACT to a contact email. The SEC asks automated visitors to identify themselves.');
   const headers = { 'User-Agent': 'HonestScreens daily holdings summary (' + contact + ')', 'Accept-Encoding': 'gzip, deflate' };
+  const getText = async (url) => {
+    for (let i = 0; i < 3; i++) {
+      const r = await fetch(url, { headers });
+      if (r.ok) return r.text();
+      if (r.status === 404) return '';
+      await new Promise((res) => setTimeout(res, 1500 * (i + 1)));
+    }
+    throw new Error('SEC request failed: ' + url);
+  };
+  const built = {}, raw = {};   // what this run worked out, kept for the research step
   const get = async (url) => {
     for (let i = 0; i < 4; i++) {
       const r = await fetch(url, { headers });
@@ -346,11 +395,29 @@ async function main() {
     }
     throw new Error('SEC request failed: ' + url);
   };
-  const { asOf, rows } = readPortfolio(await readFile(path.join(root, 'portfolio.html'), 'utf8'));
-  if (!rows.length) throw new Error('No open positions found in portfolio.html');
+  // Where the positions come from, and where the summaries go:
+  //   with SUPABASE_SECRET_KEY set  -> read the open positions from the database, write the summaries to it
+  //   without it                    -> the old way: positions from portfolio.html, summaries to data/stocks
+  const secret = (process.env.SUPABASE_SECRET_KEY || '').trim();
+  const cfg = readAuthConfig(await readFile(path.join(root, 'auth-config.js'), 'utf8').catch(() => ''));
+  const db = secret && cfg.url ? database(cfg.url, secret) : null;
+  let asOf, rows;
+  if (db) {
+    ({ asOf, rows } = await db.positions());
+    console.log('Positions read from the database: ' + rows.length);
+  } else {
+    try { ({ asOf, rows } = readPortfolio(await readFile(path.join(root, 'portfolio.html'), 'utf8'))); }
+    catch (e) { asOf = ''; rows = []; }
+    if (!rows.length) {
+      console.log('portfolio.html no longer lists the positions, and SUPABASE_SECRET_KEY is not set, so there is nothing to build.');
+      console.log('Add the SUPABASE_SECRET_KEY secret in GitHub so this job can read the positions from the database.');
+      await pingDatabase(root);
+      return;
+    }
+  }
   const tickers = await get('https://www.sec.gov/files/company_tickers.json');
   const cikOf = {}; for (const o of Object.values(tickers)) if (!(o.ticker in cikOf)) cikOf[o.ticker] = o.cik_str;
-  const dir = path.join(root, 'data', 'stocks'); await mkdir(dir, { recursive: true });
+  const dir = path.join(root, 'data', 'stocks'); if (!db) await mkdir(dir, { recursive: true });
   const index = { checked: new Date().toISOString(), priceDate: asOf, stocks: [] };
   for (const row of rows) {
     const meta = { t: row.t, n: row.n, price: row.last, priceDate: asOf, ads: ADS_RATIO[row.t], pos: { n: row.n, d: row.d, open: row.open, last: row.last, w: row.w, rep: row.rep, notes: row.notes, group: row.group } };
@@ -362,20 +429,69 @@ async function main() {
         const subs = await get('https://data.sec.gov/submissions/CIK' + id + '.json');
         const facts = (await get('https://data.sec.gov/api/xbrl/companyfacts/CIK' + id + '.json')) || { facts: {} };
         data = buildStock(meta, facts, subs);
+        raw[row.t] = { facts, subs };
       }
     } catch (e) {
       // keep yesterday's file for this stock rather than publishing a broken one
       console.error(row.t + ': ' + e.message); index.stocks.push({ t: row.t, name: row.n, ok: false }); continue;
     }
-    await writeFile(path.join(dir, row.t + '.json'), JSON.stringify(data) + '\n');
+    built[row.t] = data;
+    if (db) await db.saveSummary(row.t, data, !data.noData);
+    else await writeFile(path.join(dir, row.t + '.json'), JSON.stringify(data) + '\n');
     index.stocks.push({ t: row.t, name: data.name, ok: !data.noData });
     console.log(row.t + ': ' + (data.noData ? 'no SEC figures' : data.basis + ' to ' + data.periodEnd));
     await new Promise((res) => setTimeout(res, 300)); // stay well under the SEC's request limit
+  }
+  if (db) {
+    await db.dropSummariesExcept(rows.map((r) => r.t));
+    // the summaries live in the database now, so the old public data files are removed from the site
+    const old = await readdir(dir).catch(() => []);
+    for (const f of old) if (f.endsWith('.json')) await unlink(path.join(dir, f));
+    if (old.length) console.log('Removed ' + old.filter((f) => f.endsWith('.json')).length + ' old data files from data/stocks.');
+    // research reports that are waiting: gather their figures and filings, then hand them to the writer
+    try { await prepareReports({ db, get, getText, cikOf, built, raw, buildStock, series, TAGS }); }
+    catch (e) { console.error('Research step skipped: ' + e.message); }
+    // insider buys and sells, from Form 4 filings
+    try { await updateInsiders({ db, getText, raw }); }
+    catch (e) { console.error('Insider step skipped: ' + e.message); }
+    return;   // the database was just used, so no separate ping is needed
   }
   const held = new Set(rows.map((r) => r.t + '.json'));
   for (const f of await readdir(dir)) if (f.endsWith('.json') && f !== 'index.json' && !held.has(f)) await unlink(path.join(dir, f));
   await writeFile(path.join(dir, 'index.json'), JSON.stringify(index) + '\n');
   await pingDatabase(root);
+}
+
+// Talks to the database with the project's secret key. The key comes from a GitHub secret and is
+// never written to the log or to any file.
+export function database(url, secret, fetchFn = fetch) {
+  const headers = { apikey: secret, Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' };
+  const call = async (method, pathAndQuery, body, extra) => {
+    const r = await fetchFn(url + '/rest/v1/' + pathAndQuery, { method, headers: { ...headers, ...(extra || {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (!r.ok) throw new Error('Database ' + method + ' ' + pathAndQuery.split('?')[0] + ' answered ' + r.status + ': ' + (await r.text()).slice(0, 200));
+    return r.status === 204 ? null : r.json().catch(() => null);
+  };
+  const short = (iso) => { const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; const p = String(iso).slice(0, 10).split('-'); return M[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; };
+  return {
+    call,
+    async positions() {
+      // Option positions are priced by hand and have no filings, so every job leaves them alone.
+      // Before supabase-step11-options.sql is run there is no kind column, and every position is a stock.
+      const q = 'positions?status=eq.open&select=ticker,name,group_name,opened_on,open_price,last_price,weight,report_id,notes&order=sort.asc,id.asc';
+      let pos;
+      try { pos = await call('GET', q + '&kind=eq.stock'); } catch (e) { pos = await call('GET', q); }
+      const set = await call('GET', 'portfolio_settings?select=as_of&limit=1');
+      const asOf = set && set[0] ? short(set[0].as_of) : '';
+      return { asOf, rows: (pos || []).map((p) => ({ t: p.ticker, n: p.name, d: short(p.opened_on), open: +p.open_price, last: +p.last_price, w: +p.weight, rep: p.report_id || null, notes: p.notes || '', group: p.group_name })) };
+    },
+    saveSummary(ticker, data, ok) {
+      return call('POST', 'stock_summaries?on_conflict=ticker', [{ ticker, data, ok, updated_at: new Date().toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    },
+    async dropSummariesExcept(tickers) {
+      if (!tickers.length) return;
+      await call('DELETE', 'stock_summaries?ticker=not.in.(' + tickers.map((t) => '"' + t + '"').join(',') + ')', undefined, { Prefer: 'return=minimal' });
+    }
+  };
 }
 
 // Reads the public Supabase address and public key from auth-config.js (nothing secret).
@@ -404,3 +520,4 @@ export async function pingDatabase(root, fetchFn = fetch) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch((e) => { console.error(e.message); process.exit(1); });
 }
+export { series, TAGS };
