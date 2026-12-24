@@ -509,7 +509,8 @@
   var canZoom = false; try { canZoom = !!(window.CSS && CSS.supports && CSS.supports('zoom', '0.5')); } catch (e) {}
   var root = document.documentElement, queued = false;
   // how wide each kind of table is drawn before it is scaled down
-  function designWidth(table) { var c = table.classList; return c.contains('sc') || c.contains('day') ? 960 : c.contains('open') ? 880 : 720; }
+  function designWidth(table) { var own = +table.getAttribute('data-fit-w'); if (own >= 400 && own <= 2400) return own;   // a table with chosen columns says how wide it needs to be
+    var c = table.classList; return c.contains('sc') || c.contains('day') ? 960 : c.contains('open') ? 880 : 720; }
   // the height of the bars pinned to the top of the page (the phone's menu bar and the search bar)
   function barsHeight() {
     var h = 0;

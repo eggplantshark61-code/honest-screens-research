@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Top ranked stocks — Honest Screens</title>
-<meta name="description" content="The 500 top ranked stocks among the largest US-listed companies, by scorecard rank, Graham number and discount to the projected price. Updated daily. Members only. Educational market research, not investment advice." />
+<meta name="description" content="The 1,000 top ranked stocks among about 6,000 US-listed companies, by scorecard rank, Graham number and discount to the projected price. Updated every Friday. Members only. Educational market research, not investment advice." />
 <meta name="author" content="Nathan Jimenez" />
 <meta name="robots" content="noindex, nofollow" />
 <meta name="theme-color" content="#0a0e1a" />
@@ -175,12 +175,32 @@
   .pt.tr th,.pt.tr td{padding:11px 12px}
   .pt.tr th{white-space:normal;line-height:1.3;letter-spacing:.4px;vertical-align:bottom}
   .pt.tr th:nth-child(1){width:5%}.pt.tr th:nth-child(2){width:25%}.pt.tr th:nth-child(3){width:10%}.pt.tr th:nth-child(4){width:10%}
-  .pt.tr th:nth-child(5){width:14%}.pt.tr th:nth-child(6){width:18%}.pt.tr th:nth-child(7){width:18%}
+  .pt.tr.own th:nth-child(5){width:14%}.pt.tr.own th:nth-child(6){width:18%}.pt.tr.own th:nth-child(7){width:18%}
+  .pt.tr.many th:nth-child(2){width:19%}.pt.tr.many th:nth-child(3),.pt.tr.many th:nth-child(4){width:auto}
   .pt.tr th.num,.pt.tr td.num{text-align:right}
   .tr-sort{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;display:inline-flex;align-items:flex-end;gap:5px;text-align:inherit}
   .tr-sort i{font-style:normal;font-size:.7rem;opacity:.45}
   .tr-sort:hover,.tr-sort.on{color:var(--cyan)}
   .tr-sort.on i{opacity:1}
+  .tr-cols{margin:0 0 12px}
+  .tr-cols summary{display:inline-block;list-style:none;cursor:pointer;font-size:.84rem;font-weight:700;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  .tr-cols summary::-webkit-details-marker{display:none}
+  .tr-cols summary:hover,.tr-cols[open] summary{border-color:var(--cyan);color:var(--cyan)}
+  .tr-cols-box{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .tr-cols-box p{font-size:.84rem;color:var(--muted);margin:0 0 12px}
+  .tr-cols-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 22px}
+  .tr-cols-grid label{display:flex;align-items:center;gap:8px;font-size:.86rem;padding:3px 0;cursor:pointer}
+  .tr-cols-grid input:disabled+span{color:var(--muted)}
+  .tr-btn{font:inherit;font-size:.8rem;font-weight:700;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--text);cursor:pointer;margin-left:6px}
+  .tr-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+  .tr-none{color:var(--muted)}
+  .tr-tag{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;color:var(--muted);background:var(--soft,var(--bg2))}
+  .tr-tag.up{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+  .tr-tag.dn{color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+  .pt.tr td.tr-chart .tr-tag{display:block;width:max-content;max-width:100%;margin-left:auto;overflow:hidden;text-overflow:ellipsis}
+  .pt.tr td.tr-chart .tr-tag+.tr-tag{margin-top:4px}
+  table.pt.tr.many{font-size:.86rem}
+  .pt.tr.many th,.pt.tr.many td{padding-left:7px;padding-right:7px}
   .tr-pick{display:none;font-size:.86rem;color:var(--muted);margin:0 0 12px 14px;vertical-align:middle}
   .tr-pick select{font:inherit;font-size:.9rem;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);margin-left:6px;max-width:100%}
   .pt.tr td{vertical-align:middle}
@@ -226,7 +246,7 @@
   <div class="wrap">
     <div class="kicker">Research</div>
     <h1>Top ranked <span class="grad-text">stocks</span></h1>
-    <p class="lead">The 500 best scores among the 2,000 largest US-listed companies, worked out from each company's SEC filings and its latest closing price. Click any stock for its full screen.</p>
+    <p class="lead">The <span id="trKept">1,000</span> best scores among <span id="trScanned">about 6,000</span> US-listed companies, every one the weekly scan covers, worked out from each company's SEC filings and its latest closing price. Click any stock for its full screen.</p>
     <div class="asof" id="trAsOf" style="display:none"></div>
   </div>
 </header>
@@ -276,18 +296,57 @@
   document.getElementById('yr').textContent=new Date().getFullYear();
 
   /* ================= TOP RANKED STOCKS =================
-     The list is worked out once a day by a GitHub job and kept in the database, which only hands it
+     The list is worked out once a week (Friday, after the close) by a GitHub job and kept in the database, which only hands it
      to a signed-in member whose plan is active (or to the admin). Nothing here is typed in by hand. */
   var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  // how many stocks a table shows: 25, 50, 100 or all of them (0). The choice is remembered in this browser.
-  var SIZES=[25,50,100,0],PER_KEY='hs.top.per';
+  // how many stocks a table shows: 25, 50, 100, 200, 500 or all of them (0). The choice is remembered in this browser.
+  var SIZES=[25,50,100,200,500,0],PER_KEY='hs.top.per';
+  // The columns after Stock and Price are the reader's to choose. [key, heading, kind of figure, which way it sorts first]
+  // The first four are the list's own; the rest ride along from the Screener's figures once the weekly run has saved them.
+  var COLS=[['s','Score','score',-1],['o','Rank (of 100)','rank',-1],['gp','Graham number','graham',1],['d','Projected price','proj',-1],
+    ['rS','Strength rank','n0',-1],['rP','Profit rank','n0',-1],['rG','Growth rank','n0',-1],['rV','Value rank','n0',-1],['rM','Momentum rank','n0',-1],['saf','Safety (1 safest)','n0',1,'Safety'],
+    ['pe','P/E','x',1],['pb','P/B','x',1],['ps','P/S','x',1],['evfcf','EV/FCF','x',1],['yld','Dividend yield','pct2',-1,'Yield'],['roic','Return on capital','pct',-1,'Return on capital'],['fs','Piotroski (0 to 9)','n0',-1,'Piotroski'],
+    ['m6','6 months','chg',-1],['y1','1 year','chg',-1],['l52','Above 52-week low','chg',1,'Above 52w low'],['sec','Sector','text',1],['ch','Chart reading','chart',-1,'Chart']];
+  // (a fifth item is a shorter name for the heading row; the list to tick uses the full one)
+  var CM={};COLS.forEach(function(c){CM[c[0]]=c});
+  function head(k){return CM[k][4]||CM[k][1]}
+  var OWN=['s','o','gp','d'],MAX_COLS=9,COL_KEY='hs.top.cols',cols=OWN.slice(),hasMore=false;
+  try{var sc=JSON.parse(localStorage.getItem(COL_KEY)||'null');if(Array.isArray(sc)){sc=sc.filter(function(k,i){return CM[k]&&sc.indexOf(k)===i}).slice(0,MAX_COLS);if(sc.length)cols=sc}}catch(e){}
   var rows=null,loading=false,page=0,PER=100;
   try{var saved=+localStorage.getItem(PER_KEY);if(localStorage.getItem(PER_KEY)!==null&&SIZES.indexOf(saved)>=0)PER=saved}catch(e){}
   function per(){return PER>0?PER:Math.max(1,rows?rows.length:1)}
   // sorting the table on show: which column, and which way (1 smallest first, -1 largest first)
   var SORTS={r:['Position',1,function(x){return x.r}],n:['Name',1,function(x){return tidy(x.n||x.t).toLowerCase()}],p:['Price',-1,function(x){return +x.p}],s:['Score',-1,function(x){return +x.s}],
     o:['Rank',-1,function(x){return +x.o}],gp:['Price against the Graham number',1,function(x){return +x.gp}],d:['Discount to the projected price',-1,function(x){return +x.d}]};
+  var has=function(v){return v!==null&&v!==undefined&&v!==''&&(typeof v!=='number'||isFinite(v))};
+  COLS.forEach(function(c){if(SORTS[c[0]])return;
+    SORTS[c[0]]=[c[1],c[3],c[2]==='text'?function(x){return has(x.sec)?String(x.sec).toLowerCase():null}:c[2]==='chart'?function(x){return has(x.ta)||has(x.ew)?(+x.ta||0)+(+x.ew||0):null}:function(x){return has(x[c[0]])?+x[c[0]]:null}]});
   var sortKey='r',sortDir=1;
+  // the columns on show: the chosen ones, leaving out any the saved list does not carry yet
+  function shown(){var out=cols.filter(function(k){return OWN.indexOf(k)>=0||hasMore});return out.length?out:OWN.slice()}
+  function signed(v,dp){return (v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(dp)+'%'}
+  function tag(v,text){return '<span class="tr-tag'+(v===1?' up':v===-1?' dn':'')+'">'+(v===1?'&#9650; ':v===-1?'&#9660; ':'')+esc(text)+'</span>'}
+  function cell(k,x){
+    var c=CM[k],kind=c[2],lab=' data-label="'+esc(head(k))+'"',v=x[k],none='<td class="num"'+lab+'><span class="tr-none">&ndash;</span></td>';
+    if(kind==='score')return '<td class="num"'+lab+'><span class="tr-score">'+Number(x.s).toFixed(1)+'</span></td>';
+    if(kind==='rank'){var light=x.ol==='good'||x.ol==='fair'||x.ol==='weak'?x.ol:(x.o>=70?'good':x.o>=40?'fair':'weak');
+      return '<td class="num"'+lab+'><i class="tr-light '+light+'" role="img" aria-label="'+(light==='good'?'Strong':light==='fair'?'Fair':'Weak')+'"></i>'+Math.round(x.o)+'</td>'}
+    if(kind==='graham'){var gp=Number(x.gp);return '<td class="num"'+lab+'>'+(isFinite(gp)?'<span class="'+(gp<=0?'up':'dn')+'">'+money(x.g)+'</span>':money(x.g))+'<small class="sub '+(gp<=0?'up':'dn')+'">price '+(isFinite(gp)?Math.abs(gp).toFixed(0)+'% '+(gp<=0?'below':'above'):'')+'</small></td>'}
+    if(kind==='proj'){var d=Number(x.d);return '<td class="num"'+lab+'>'+money(x.m)+'<small class="sub '+(d>=0?'up':'dn')+'">'+(isFinite(d)?Math.abs(d).toFixed(0)+'% '+(d>=0?'discount':'premium'):'')+'</small></td>'}
+    if(kind==='text')return '<td class="num"'+lab+'>'+(has(v)?esc(v):'<span class="tr-none">&ndash;</span>')+'</td>';
+    if(kind==='chart'){if(!has(x.ta)&&!has(x.ew))return none;
+      return '<td class="num tr-chart"'+lab+'>'+(has(x.ta)?tag(+x.ta,x.tan||(x.ta>0?'Bullish':x.ta<0?'Bearish':'Neutral')):'')+(has(x.ew)?' '+tag(+x.ew,x.ewn||(x.ew>0?'Wave up':x.ew<0?'Wave down':'Wave unclear')):'')+'</td>'}
+    if(!has(v))return none;v=+v;
+    var t=kind==='n0'?String(Math.round(v)):kind==='x'?v.toFixed(1):kind==='pct'?v.toFixed(1)+'%':kind==='pct2'?v.toFixed(2)+'%':kind==='chg'?'<span class="'+(v>0?'up':v<0?'dn':'')+'">'+signed(v,1)+'</span>':String(v);
+    return '<td class="num"'+lab+'>'+t+'</td>';
+  }
+  // the list of columns to tick
+  function colsBox(){
+    var box=document.getElementById('trColsBox');if(!box)return;var on=shown(),full=on.length>=MAX_COLS;
+    box.innerHTML='<p>Tick the figures you want in the heading row, up to '+MAX_COLS+'. #, Stock and Price always show.'+(hasMore?'':' The ranks, P/E and the other extra figures arrive with the next weekly update.')+' <button type="button" class="tr-btn" id="trColsReset">Back to the usual columns</button></p>'+
+      '<div class="tr-cols-grid">'+COLS.map(function(c){var k=c[0],tick=on.indexOf(k)>=0,off=(!tick&&full)||(OWN.indexOf(k)<0&&!hasMore);
+        return '<label><input type="checkbox" data-col="'+k+'"'+(tick?' checked':'')+(off?' disabled':'')+'><span>'+esc(c[1])+'</span></label>'}).join('')+'</div>';
+  }
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function money(v){return '$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
   function cap(v){return v>=1e12?'$'+(v/1e12).toFixed(2)+'T':v>=1e9?'$'+(v/1e9).toFixed(1)+'B':'$'+(v/1e6).toFixed(0)+'M'}
@@ -308,8 +367,11 @@
       loading=false;
       if(res.error) throw res.error;
       var d=res.data&&res.data[0]?res.data[0].data:null,list=d&&Array.isArray(d.rows)?d.rows.filter(ok):[];
-      if(!list.length){ message('The list has not been built yet. It is worked out after each market close, so check back this evening.'); return; }
-      rows=list;
+      if(!list.length){ message('The list has not been built yet. It is worked out every Friday after the market closes, so check back then.'); return; }
+      // the lead says what the saved list really holds
+      var nf=function(v){return Number(v).toLocaleString('en-US')},kept=document.getElementById('trKept'),scanned=document.getElementById('trScanned'),seen=+d.priced||+d.considered||0;
+      if(kept)kept.textContent=nf(list.length);if(scanned&&seen>=list.length)scanned.textContent=nf(seen);
+      rows=list;hasMore=list.some(function(x){return has(x.pe)||has(x.rS)||has(x.fs)});
       // coming back from a stock opened from this list: the same table, the same sorting, the same place on the page
       var place=null;try{place=JSON.parse(sessionStorage.getItem('hs.top.place')||'null');sessionStorage.removeItem('hs.top.place')}catch(e){place=null}
       if(place&&SORTS[place.k]){sortKey=place.k;sortDir=place.d===-1?-1:1;page=Math.max(0,Math.min(Math.ceil(list.length/per())-1,+place.p||0))}
@@ -320,14 +382,15 @@
       if(place&&isFinite(place.y)&&place.y>0){var y=+place.y,tries=0,stop=false,off=function(){stop=true};
         window.addEventListener('wheel',off,{once:true,passive:true});window.addEventListener('touchstart',off,{once:true,passive:true});window.addEventListener('keydown',off,{once:true});
         (function again(){if(stop)return;window.scrollTo(0,y);if(++tries<15&&Math.abs(window.scrollY-y)>4)setTimeout(again,120)})();}
-    }).catch(function(){ loading=false; message('The list is not available just now. It is rebuilt after each market close, so please try again later.'); });
+    }).catch(function(){ loading=false; message('The list is not available just now. It is rebuilt every Friday after the close, so please try again later.'); });
   }
   document.addEventListener('hs-auth',load);
   function draw(){
     var n=per(),pages=Math.ceil(rows.length/n);if(page>pages-1)page=pages-1;
     var from=page*n,part=rows.slice(from,from+n),h='',span=function(i){return (i*n+1)+' to '+Math.min(rows.length,(i+1)*n)};
     part.forEach(function(x,i){if(!isFinite(x.r))x.r=from+i+1});
-    var get=SORTS[sortKey][2];part.sort(function(a,b){var va=get(a),vb=get(b);return (va<vb?-1:va>vb?1:0)*sortDir||a.r-b.r});
+    var on=shown();if(!SORTS[sortKey]||(CM[sortKey]&&on.indexOf(sortKey)<0)){sortKey='r';sortDir=1}
+    var get=SORTS[sortKey][2];part.sort(function(a,b){var va=get(a),vb=get(b);if(va===null||vb===null)return (va===null?1:0)-(vb===null?1:0)||a.r-b.r;return (va<vb?-1:va>vb?1:0)*sortDir||a.r-b.r});   // a stock with no figure goes last either way
     var th=function(key,label,cls){var on=key===sortKey;return '<th'+(cls?' class="'+cls+'"':'')+' aria-sort="'+(on?(sortDir>0?'ascending':'descending'):'none')+'"><button type="button" class="tr-sort'+(on?' on':'')+'" data-sort="'+key+'">'+label+'<i aria-hidden="true">'+(on?(sortDir>0?'&#9650;':'&#9660;'):'&#8597;')+'</i></button></th>'};
     // which part of the list: a button for each table when there are few, otherwise back, a list to pick from, and forward
     if(pages>1&&pages<=6){h+='<div class="tr-tabs" role="group" aria-label="Which part of the list to show">';for(var i=0;i<pages;i++)h+='<button type="button" data-page="'+i+'"'+(i===page?' class="on" aria-pressed="true"':' aria-pressed="false"')+'>'+span(i)+'</button>';h+='</div>'}
@@ -335,23 +398,27 @@
       for(var j=0;j<pages;j++)h+='<option value="'+j+'"'+(j===page?' selected':'')+'>'+span(j)+'</option>';
       h+='</select><button type="button" data-page="'+(page+1)+'"'+(page===pages-1?' disabled':'')+' aria-label="The next table">Next &rsaquo;</button></div>'}
     h+='<label class="tr-per">Show <select id="trPer">'+SIZES.map(function(v){return '<option value="'+v+'"'+(v===PER?' selected':'')+'>'+(v?v:'All '+rows.length)+'</option>'}).join('')+'</select> a table</label>';
-    h+='<label class="tr-pick">Sort this table by <select id="trSort">'+Object.keys(SORTS).map(function(k){return '<option value="'+k+'"'+(k===sortKey?' selected':'')+'>'+SORTS[k][0]+'</option>'}).join('')+'</select></label>';
-    h+='<div class="tcard"><table class="pt tr"><thead><tr>'+th('r','#','num')+th('n','Stock','')+th('p','Price','num')+th('s','Score','num')+th('o','Rank (of 100)','num')+th('gp','Graham number','num')+th('d','Projected price','num')+'</tr></thead><tbody>';
+    h+='<label class="tr-pick">Sort this table by <select id="trSort">'+['r','n','p'].concat(on).map(function(k){return '<option value="'+k+'"'+(k===sortKey?' selected':'')+'>'+esc(SORTS[k][0])+'</option>'}).join('')+'</select></label>';
+    h+='<details class="tr-cols" id="trCols"'+(colsOpen?' open':'')+'><summary>Edit columns</summary><div class="tr-cols-box" id="trColsBox"></div></details>';
+    var many=on.length>5;
+    h+='<div class="tcard"><table class="pt tr'+(many?' many':'')+(on.join()===OWN.join()?' own':'')+'"'+(many?' data-fit-w="'+(720+112*(on.length-4)+(on.indexOf('ch')>=0?40:0))+'"':'')+'><thead><tr>'+th('r','#','num')+th('n','Stock','')+th('p','Price','num')+on.map(function(k){return th(k,esc(head(k)),'num')}).join('')+'</tr></thead><tbody>';
     part.forEach(function(x,i){
-      var light=x.ol==='good'||x.ol==='fair'||x.ol==='weak'?x.ol:(x.o>=70?'good':x.o>=40?'fair':'weak'),gp=Number(x.gp),d=Number(x.d);
       h+='<tr><td class="num" data-label="#">'+x.r+'</td>'+
         '<td class="inv" data-label="Stock"><a href="stock.html?from=top#'+esc(x.t)+'">'+esc(tidy(x.n)||x.t)+' ('+esc(x.t)+')</a><small>'+esc(x.ind||'')+(x.mc?(x.ind?' &middot; ':'')+cap(x.mc):'')+'</small></td>'+
-        '<td class="num" data-label="Price">'+money(x.p)+'</td>'+
-        '<td class="num" data-label="Score"><span class="tr-score">'+Number(x.s).toFixed(1)+'</span></td>'+
-        '<td class="num" data-label="Rank (of 100)"><i class="tr-light '+light+'" role="img" aria-label="'+(light==='good'?'Strong':light==='fair'?'Fair':'Weak')+'"></i>'+Math.round(x.o)+'</td>'+
-        '<td class="num" data-label="Graham number">'+(isFinite(gp)?'<span class="'+(gp<=0?'up':'dn')+'">'+money(x.g)+'</span>':money(x.g))+'<small class="sub '+(gp<=0?'up':'dn')+'">price '+(isFinite(gp)?Math.abs(gp).toFixed(0)+'% '+(gp<=0?'below':'above'):'')+'</small></td>'+
-        '<td class="num" data-label="Projected price">'+money(x.m)+'<small class="sub '+(d>=0?'up':'dn')+'">'+(isFinite(d)?Math.abs(d).toFixed(0)+'% '+(d>=0?'discount':'premium'):'')+'</small></td></tr>';
+        '<td class="num" data-label="Price">'+money(x.p)+'</td>'+on.map(function(k){return cell(k,x)}).join('')+'</tr>';
     });
-    h+='</tbody></table></div><p class="tr-foot">The score is the plain average of three parts, each from 0 to 100: the scorecard rank; the Graham score (100 when the price is 60% of the Graham number or less, 0 at four times it); and the discount score (100 when the price is 60% or more below the projected price, 0 at or above it). The projected price is the middle of our fair value range three years out, which is an estimate from each stock\'s own past multiples and not a forecast. Banks, insurers and other financial companies are left out, as are companies that do not report in US dollars, shares under $5, companies worth under $1 billion, and companies with losses or under five years of history. Click a column heading to sort the hundred on show; the # column keeps each stock\'s place in the full list. The list is a screen, a place to start reading, and not a recommendation.</p>';
-    document.getElementById('trBody').innerHTML=h;
+    h+='</tbody></table></div><p class="tr-foot">The score is the plain average of three parts, each from 0 to 100: the scorecard rank; the Graham score (100 when the price is 60% of the Graham number or less, 0 at four times it); and the discount score (100 when the price is 60% or more below the projected price, 0 at or above it). The projected price is the middle of our fair value range three years out, which is an estimate from each stock\'s own past multiples and not a forecast. Banks, insurers and other financial companies are left out, as are companies that do not report in US dollars, shares under $5, companies worth under $1 billion, and companies with losses or under five years of history. Click a column heading to sort the stocks on show; the # column keeps each stock\'s place in the full list. Edit columns chooses which figures the heading row carries. The list is a screen, a place to start reading, and not a recommendation.</p>';
+    document.getElementById('trBody').innerHTML=h;colsBox();
+    if(window.HSFit&&window.HSFit.refresh)window.HSFit.refresh();
   }
+  var colsOpen=false;
+  document.getElementById('trBody').addEventListener('toggle',function(e){if(e.target&&e.target.id==='trCols')colsOpen=e.target.open},true);
   document.getElementById('trBody').addEventListener('change',function(e){
     var t=e.target;if(!t)return;
+    if(t.getAttribute&&t.getAttribute('data-col')){var k=t.getAttribute('data-col'),cur=shown().slice();
+      if(t.checked){if(cur.indexOf(k)<0&&cur.length<MAX_COLS)cur.push(k)}else if(cur.length>1)cur=cur.filter(function(x){return x!==k});
+      cur=COLS.map(function(c){return c[0]}).filter(function(c){return cur.indexOf(c)>=0});   // always in the same order as the list of figures
+      cols=cur;try{localStorage.setItem(COL_KEY,JSON.stringify(cols))}catch(err){}colsOpen=true;draw();var box=document.querySelector('#trColsBox input[data-col="'+k+'"]');if(box)box.focus();return}
     if(t.id==='trSort'&&SORTS[t.value]){sortKey=t.value;sortDir=SORTS[sortKey][1];draw();return}
     if(t.id==='trPage'){page=Math.max(0,+t.value||0);draw();return}
     // a new table size keeps the stock that was first on show in view
@@ -360,6 +427,7 @@
   document.getElementById('trBody').addEventListener('click',function(e){
     // a stock is being opened: remember where in the list the reader was, for the way back
     if(e.target.closest&&e.target.closest('td.inv a')){try{sessionStorage.setItem('hs.top.place',JSON.stringify({p:page,k:sortKey,d:sortDir,y:Math.round(window.scrollY)}))}catch(err){}return}
+    if(e.target.closest&&e.target.closest('#trColsReset')){cols=OWN.slice();try{localStorage.removeItem(COL_KEY)}catch(err){}colsOpen=true;draw();return}
     var sb=e.target.closest?e.target.closest('button[data-sort]'):null;
     if(sb){var k=sb.getAttribute('data-sort');if(k===sortKey)sortDir=-sortDir;else{sortKey=k;sortDir=SORTS[k][1]}draw();var again=document.querySelector('#trBody button[data-sort="'+k+'"]');if(again)again.focus();return}
     var b=e.target.closest?e.target.closest('button[data-page]'):null;if(!b||b.disabled)return;page=Math.max(0,+b.getAttribute('data-page')||0);draw();var top=document.getElementById('trBody').getBoundingClientRect().top+window.scrollY-130;if(window.scrollY>top)window.scrollTo(0,top)});
