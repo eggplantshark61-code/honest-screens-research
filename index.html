@@ -117,6 +117,13 @@
   .about-card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:6px;position:relative}
   .about-inner{background:linear-gradient(160deg,#182036,#0e1424);border-radius:18px;padding:34px}
   .avatar{width:76px;height:76px;border-radius:18px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.8rem;color:#08101f;margin-bottom:20px}
+  /* the photo in the About card, with the NJ badge on its lower corner; without the picture the badge sits where it always did */
+  .about-photo{position:relative;margin-bottom:52px}
+  .about-photo img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:30% 20%;border-radius:14px;background:var(--line)}
+  .about-photo .avatar{position:absolute;left:18px;bottom:-32px;margin:0;box-shadow:0 0 0 4px var(--card)}
+  .about-photo.none{margin-bottom:0}
+  .about-photo.none img{display:none}
+  .about-photo.none .avatar{position:static;margin-bottom:20px;box-shadow:none}
   .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
   .chip{font-size:.82rem;font-weight:600;color:var(--muted);border:1px solid var(--line);padding:7px 13px;border-radius:100px}
 
@@ -201,6 +208,28 @@
 
   /* PERFORMANCE STATS */
   .pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:8px}
+  .pstats .stat h3.plain{color:var(--text)}
+  /* tracked gain by year: one pair of bars a year, Honest Screens above the S&P 500 */
+  .pstats .yb{grid-column:span 2}
+  .yb-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;margin-bottom:10px}
+  .yb-head h4{font-size:1rem;font-weight:700}
+  .yb-key{display:flex;gap:16px;font-size:.78rem;color:var(--muted)}
+  .yb-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .yb-row{position:relative;display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--line);outline:0}
+  .yb-row:first-child{border-top:0}
+  .yb-yr b{display:block;font-size:.98rem;line-height:1.2}
+  .yb-yr small{display:block;color:var(--muted);font-size:.72rem;line-height:1.3}
+  .yb-plot{position:relative;margin-right:82px}
+  .yb-plot.neg{margin-left:82px}
+  .yb-plot::before{content:"";position:absolute;top:-5px;bottom:-5px;left:var(--z,0%);width:1px;background:var(--line)}
+  .yb-bar{position:relative;height:14px;margin:3px 0}
+  .yb-bar i{position:absolute;top:0;bottom:0;min-width:2px;border-radius:0 4px 4px 0}
+  .yb-bar i.dn{border-radius:4px 0 0 4px}
+  .yb-bar span{position:absolute;top:50%;transform:translateY(-50%);padding:0 8px;font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .yb-bar.bm span{font-weight:500;color:var(--muted)}
+  .yb-row[data-tip]:hover::after,.yb-row[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% - 8px);z-index:2;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.76rem;color:var(--text);white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none}
+  .yb-row:focus-visible{box-shadow:0 0 0 2px var(--cyan);border-radius:6px}
+  .yb-note{font-size:.74rem;color:var(--muted);margin-top:10px;line-height:1.5}
 
   /* LIVE PORTFOLIO PIE CHART */
   .pie-wrap{display:flex;align-items:center;gap:44px;flex-wrap:wrap;justify-content:center}
@@ -262,6 +291,13 @@
     .grid{grid-template-columns:1fr}
     .method{grid-template-columns:1fr}
     .pstats{grid-template-columns:1fr}
+    .pstats .yb{grid-column:auto}
+    .about-photo{margin-bottom:42px}
+    .about-photo .avatar{width:60px;height:60px;border-radius:14px;font-size:1.4rem;left:14px;bottom:-26px}
+    .yb-row{grid-template-columns:86px minmax(0,1fr);gap:10px}
+    .yb-plot{margin-right:74px}
+    .yb-plot.neg{margin-left:74px}
+    .yb-row[data-tip]:hover::after,.yb-row[data-tip]:focus-visible::after{white-space:normal;left:0}
     .pie-wrap{flex-direction:column;text-align:center}
     .upd-item{grid-template-columns:1fr;gap:6px}
     .trust-stats{grid-template-columns:1fr}
@@ -440,7 +476,7 @@
     </div>
     <div class="about-card reveal">
       <div class="about-inner">
-        <div class="avatar">NJ</div>
+        <div class="about-photo"><img src="about-nate.jpg" alt="Portrait of Nathan Jimenez, the researcher behind Honest Screens" width="778" height="632" loading="lazy" decoding="async" onerror="this.parentNode.className='about-photo none'"><div class="avatar">NJ</div></div>
         <h3 style="font-size:1.3rem;font-weight:800">How I approach a name</h3>
         <p style="color:var(--muted);margin-top:12px">Start with the screen. Confirm the numbers across independent sources. Read the chart. Write the risks down first. If the story only works when you ignore the downside, it isn't a story worth publishing.</p>
         <div class="chips" style="margin-top:24px">
@@ -691,6 +727,11 @@
       if(live.best&&typeof live.best.pct==='number'){ bestG=live.best.pct; bestTxt=live.best.label?safe(live.best.label)+(live.best.note?' ('+safe(live.best.note)+')':''):safe(live.best.note||'a recently closed position'); }
       if(live.worst&&typeof live.worst.pct==='number'){ worstG=live.worst.pct; worstTxt=live.worst.label?safe(live.worst.label)+(live.worst.note?' ('+safe(live.worst.note)+')':''):safe(live.worst.note||'a recently closed position'); }
     }
+    // the day tracking started (the first buys), written like "Jun 27, 2025"
+    var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    function dayOf(iso,noYear){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||''));if(!m||!MON[+m[2]-1])return '';return MON[+m[2]-1]+' '+(+m[3])+(noYear?'':', '+m[1])}
+    var started=live?(dayOf(live.started)||(live.first_buys&&live.first_buys.from?safe(live.first_buys.from):'')):'';
+    var bench=(live&&live.beat&&typeof live.beat.benchmark==='number')?live.beat.benchmark:null;
     var statCards=[
       {h:Number(winRate).toFixed(0)+'%',p:'Win rate across '+total+' tracked closed trades ('+wins+' up / '+(total-wins)+' down)'},
       {h:sign(avg),p:'Average gain per closed trade'},
@@ -699,12 +740,43 @@
       {h:sign(gain),p:'Total tracked portfolio gain'+((live&&live.first_buys&&live.first_buys.count)?' (includes the first '+Number(live.first_buys.count)+' alerts, from '+safe(live.first_buys.from||'the start')+', each measured over one year)':'')},
       {h:beat,p:beatTxt}
     ];
+    // the S&P 500 over the same time sits between the total and the gap between the two
+    if(bench!==null) statCards.splice(5,0,{h:sign(bench),plain:true,p:'S&amp;P 500 over the same time'+(started?', since '+started+' (when tracking started)':', since tracking started')});
     var wrap=document.getElementById('pstatsGrid');wrap.innerHTML='';
     statCards.forEach(function(c){
       var el=document.createElement('div');el.className='stat';
-      el.innerHTML='<h3 class="grad-text">'+c.h+'</h3><p>'+c.p+'</p>';
+      el.innerHTML='<h3 class="'+(c.plain?'plain':'grad-text')+'">'+c.h+'</h3><p>'+c.p+'</p>';
       wrap.appendChild(el);
     });
+    var chart=yearBars(live,sign,dayOf);
+    if(chart) wrap.appendChild(chart);
+  }
+  // Tracked gain by year since the first buys: for each year, what was added to the total in that year, with the S&P 500 under it.
+  function yearBars(live,sign,dayOf){
+    var rows=(live&&Array.isArray(live.by_year)?live.by_year:[]).filter(function(y){return y&&typeof y.gain==='number'&&isFinite(y.gain)&&+y.year>1999});
+    if(!rows.length) return null;
+    var hasBm=rows.some(function(y){return typeof y.benchmark==='number'});
+    var vals=[0];rows.forEach(function(y){vals.push(y.gain);if(typeof y.benchmark==='number')vals.push(y.benchmark)});
+    var lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals), span=(hi-lo)||1, zero=(0-lo)/span*100;
+    function bar(v,cls,color){
+      var w=Math.abs(v)/span*100, up=v>=0;
+      return '<div class="yb-bar'+cls+'"><i'+(up?'':' class="dn"')+' style="left:'+(up?zero:zero-w).toFixed(2)+'%;width:'+w.toFixed(2)+'%;background:'+color+'"></i>'+
+        '<span style="'+(up?'left:'+(zero+w).toFixed(2)+'%':'right:'+(100-zero+w).toFixed(2)+'%')+'">'+sign(v)+'</span></div>';
+    }
+    var last=rows.length-1;
+    var body=rows.map(function(y,i){
+      var from=y.from?dayOf(y.from,true):'', to=(i===last&&y.through)?dayOf(y.through,true):'';
+      var when=from&&to?from+' to '+to:(from?'from '+from:(to?'through '+to:''));
+      var bm=typeof y.benchmark==='number'?y.benchmark:null;
+      var tip=bm===null?'':(y.gain-bm>=0?'Ahead of':'Behind')+' the S&P 500 by '+Math.abs(y.gain-bm).toFixed(2)+' points in '+(+y.year);
+      return '<div class="yb-row"'+(tip?' tabindex="0" data-tip="'+tip.replace(/&/g,'&amp;')+'"':'')+'><div class="yb-yr"><b>'+(+y.year)+'</b>'+(when?'<small>'+when+'</small>':'')+'</div>'+
+        '<div class="yb-plot'+(lo<0?' neg':'')+'" style="--z:'+zero.toFixed(2)+'%">'+bar(y.gain,'','var(--cyan)')+(bm===null?'':bar(bm,' bm','#8492ad'))+'</div></div>';
+    }).join('');
+    var el=document.createElement('div');el.className='stat yb';
+    el.innerHTML='<div class="yb-head"><h4>Tracked gain by year</h4>'+(hasBm?'<div class="yb-key"><span><i style="background:var(--cyan)"></i>Honest Screens</span><span><i style="background:#8492ad"></i>S&amp;P 500</span></div>':'')+'</div>'+
+      '<div>'+body+'</div>'+
+      '<p class="yb-note">What each year added to the total; the years add up to it. The first alerts ran from June 2025 to June 2026 and are split at their last close of 2025.'+(hasBm?' S&amp;P 500 is the fund SPY, price only, over the same stretches.':'')+'</p>';
+    return el;
   }
   window.HSLiveStats=function(live){ try{ renderPerfStats(live); }catch(e){} };
   renderPerfStats();

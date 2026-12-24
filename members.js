@@ -464,8 +464,10 @@
     }
     if (portfolioFor === userId()) return;
     portfolioFor = userId();
-    Promise.all([portfolio(), reports()]).then(function (both) {
-      var p = both[0], reps = both[1], order = [], byName = {};
+    Promise.all([portfolio(), reports(), trackRecord()]).then(function (both) {
+      var p = both[0], reps = both[1], tr = both[2], order = [], byName = {};
+      // the S&P 500 over the same time, for the tile beside the total (from the public totals; left out if they did not load)
+      window.BENCH = tr && tr.beat && typeof tr.beat.benchmark === 'number' ? { pct: +tr.beat.benchmark, since: /^\d{4}-(0[1-9]|1[0-2])-\d{2}/.test(String(tr.started || '')) ? shortDate(tr.started) : esc((tr.first_buys && tr.first_buys.from) || '') } : null;
       p.open.forEach(function (r) {
         if (!byName[r.group_name]) { byName[r.group_name] = { name: esc(r.group_name), note: esc(r.group_note), rows: [] }; order.push(byName[r.group_name]); }
         if (!byName[r.group_name].note && r.group_note) byName[r.group_name].note = esc(r.group_note);

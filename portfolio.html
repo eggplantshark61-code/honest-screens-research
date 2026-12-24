@@ -62,6 +62,13 @@
   .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
   .tile h3{font-size:1.75rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
   .tile p{font-size:.84rem;color:var(--muted);margin-top:6px}
+  /* five tiles once the S&P 500 figure is in */
+  .tiles.five{grid-template-columns:repeat(5,1fr)}
+  @media(max-width:1180px){
+    .tiles.five{grid-template-columns:repeat(6,minmax(0,1fr))}
+    .tiles.five .tile{grid-column:span 2}
+    .tiles.five .tile:nth-child(n+4){grid-column:span 3}
+  }
 
   /* PORTFOLIO TABLES */
   .group{margin-bottom:40px}
@@ -145,6 +152,9 @@
   }
   @media(max-width:900px){
     .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .tiles.five{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .tiles.five .tile,.tiles.five .tile:nth-child(n+4){grid-column:auto}
+    .tiles.five .tile:last-child{grid-column:1/-1}
     .tile{padding:16px}
     .tile h3{font-size:1.5rem}
   }
@@ -275,6 +285,7 @@
   // from the database for a signed-in member and then calls render().
   var AS_OF = '';
   var TOTAL_GAIN = 0;
+  var BENCH = null;     // the S&P 500 over the same time: {pct, since}; members.js fills it from the public totals
   var CASH = 0;
   var GROUPS = [];
   // closed positions with full entry/exit detail
@@ -351,12 +362,18 @@
     var all=[];GROUPS.forEach(function(g){all=all.concat(g.rows)});
     var invested=all.reduce(function(a,r){return a+r.w},0);
 
-    document.getElementById('tiles').innerHTML=[
+    var tiles=[
       [all.length+'','Open positions'],
       [invested.toFixed(2)+'%','Of the book invested'],
       [CASH.toFixed(2)+'%','Held in cash'],
       ['<span class="grad-text">+'+TOTAL_GAIN.toFixed(2)+'%</span>','Total tracked gain']
-    ].map(function(t){return '<div class="tile"><h3>'+t[0]+'</h3><p>'+t[1]+'</p></div>'}).join('');
+    ];
+    // the S&P 500 over the same time, with the day tracking started
+    var bm=window.BENCH;
+    if(bm&&typeof bm.pct==='number'&&isFinite(bm.pct)) tiles.push([(bm.pct>=0?'+':'\u2212')+Math.abs(bm.pct).toFixed(2)+'%','S&amp;P 500 over the same time'+(bm.since?', since '+bm.since:', since tracking started')]);
+    var tileBox=document.getElementById('tiles');
+    tileBox.className='tiles'+(tiles.length===5?' five':'');
+    tileBox.innerHTML=tiles.map(function(t){return '<div class="tile"><h3>'+t[0]+'</h3><p>'+t[1]+'</p></div>'}).join('');
 
     // the day's change of each holding, when the prices carry one (a "day" on any row)
     var showDay=all.some(function(r){return r.day&&typeof r.day.pct==='number'});
