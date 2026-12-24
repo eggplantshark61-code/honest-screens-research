@@ -326,6 +326,8 @@
     portfolio: portfolio,
     recent: { list: recentList, add: recentAdd, clear: function () { recentSave([]); }, remove: function (t) { recentSave(recentList().filter(function (x) { return x.t !== t; })); } },
     insiders: insiders, screener: screener, priceOf: priceOf, worth: worth, ccText: ccText,
+    // for a stock's page while it is open: any stock's saved lookup, its newest price (asked for at most once a minute), and whether the market is open
+    lookup: lookup, quote: function (t) { return ask({ action: 'quote', t: t }); }, marketOpen: marketOpen,
     // the saved charts of stocks already looked up, for the Recent page (nothing is fetched from the price service)
     // the daily Markets notes that have been published, newest first
     marketNotes: function (limit) { if (!active()) return Promise.reject(new Error('signin')); return auth().client.from('market_notes').select('id,day,title,body,words,facts,published_at').eq('status', 'published').order('day', { ascending: false }).limit(limit || 30).then(function (res) { if (res.error) throw res.error; return res.data || []; }); },

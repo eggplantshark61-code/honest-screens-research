@@ -391,6 +391,24 @@
   .hc-plot canvas:active{cursor:grabbing}
   .hc-hint,.hc-note{color:var(--muted);font-size:.78rem;margin-top:8px}
   .hc-none{color:var(--muted);font-size:.9rem}
+  /* the neural reading */
+  .nn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}
+  .nn-k{font-size:.86rem;color:var(--muted);margin-bottom:4px}
+  .nn-v{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .nn-v b{font-size:2rem;font-weight:800;letter-spacing:-.5px;line-height:1.1}
+  .nn-v span{color:var(--muted);font-size:.9rem}
+  .nn-tag{font-style:normal;font-size:.74rem;font-weight:700;padding:2px 9px;border-radius:999px;color:var(--muted);background:var(--soft,var(--bg2));margin-left:4px}
+  .nn-up .nn-tag.hot{color:var(--green);background:color-mix(in srgb,var(--green) 13%,transparent)}
+  .nn-dn .nn-tag.hot{color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent)}
+  .nn-track{position:relative;height:8px;border-radius:999px;background:var(--soft,var(--bg2));margin-top:10px;overflow:hidden}
+  .nn-track i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
+  .nn-up .nn-track i{background:var(--green)}.nn-dn .nn-track i{background:var(--red)}
+  .nn-track u{position:absolute;left:90%;top:0;bottom:0;width:2px;background:var(--card)}
+  .nn-note{font-size:.84rem;color:var(--muted);line-height:1.6;margin:16px 0 0}
+  .nn-note b{color:var(--text)}
+  .nn-note a{color:var(--cyan);font-weight:600}
+  @media(max-width:640px){.nn-grid{grid-template-columns:minmax(0,1fr)}}
+
   .hc-read{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
   .hc-read h4{font-size:1rem;font-weight:800;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:6px}
   .hc-read h4 span{font-size:.8rem;font-weight:400;color:var(--muted)}
@@ -493,6 +511,7 @@
   (function(){try{var b=document.getElementById('backLink');
     if(/[?&]from=top(&|$)/.test(location.search)){b.setAttribute('href','top.html');b.innerHTML='&larr; Back to Top ranked stocks';}
     else if(/[?&]from=screen(&|$)/.test(location.search)){b.setAttribute('href','screener.html');b.innerHTML='&larr; Back to the screener';}
+    else if(/[?&]from=neural(&|$)/.test(location.search)){b.setAttribute('href','neural.html');b.innerHTML='&larr; Back to Neural screens';}
     else if(/[?&]from=recent(&|$)/.test(location.search)){b.setAttribute('href','recent.html');b.innerHTML='&larr; Back to Recent';}}catch(e){}})();
   // the day's change, next to the price: "+$1.50 (+0.60%) on the day"
   function dayHtml(d){
@@ -531,6 +550,7 @@
     HSData.priceOf(d.t).then(function(x){
       if(!x||shown!==d||!has(x.price))return;
       d.price=x.price;d.priceDate=x.priceDate;if(x.day)d.day=x.day;else delete d.day;d.pos.last=x.price;priceLine(d);
+      if(/ ET$/.test(x.priceDate||'')&&LV&&LV.d===d)liveApply(d,{p:x.price,d:new Date().toLocaleDateString('en-CA',{timeZone:'America/New_York'}),label:x.priceDate,spy:null,every:15});
       var r=document.getElementById('tRet');if(r&&d.pos.open>0)r.innerHTML=signed(Math.round((posWorth(d.pos)/d.pos.open-1)*10000)/100,2);
     },function(){});
   });
@@ -575,7 +595,8 @@
 
     if(d.notes&&d.notes.length)h.push('<div class="notes">'+d.notes.map(function(n){return '<p>'+esc(n)+'</p>'}).join('')+'</div>');
 
-    var chartBox='<div class="group-head"><h3>Price chart</h3><span>Daily prices, adjusted for share splits &middot; updated after each market close</span></div><div class="tcard pad hcbox" id="hcBox"><p class="hc-none">Loading the price history&hellip;</p></div>';
+    var chartBox='<div class="group-head"><h3>Price chart</h3><span id="hcWhen">Daily prices, adjusted for share splits &middot; updated after each market close, and each minute while the market is open</span></div><div class="tcard pad hcbox" id="hcBox"><p class="hc-none">Loading the price history&hellip;</p></div>'+
+      '<div id="nnWrap"><div class="group-head"><h3>Neural reading</h3><span id="nnWhen"></span></div><div class="tcard pad" id="nnBox"><p class="hc-none">Working out the reading&hellip;</p></div></div>';
     if(d.noData){
       h.push(chartBox);h.push(filings(d));
       document.getElementById('stockBody').innerHTML=h.join('');drawChart(d);return;
@@ -679,10 +700,89 @@
       if(!window.HSChart){none('The chart could not be loaded. Refresh the page to try again.');return}
       if(!rows||rows.length<30){none(d.searched?'No price history was available for this stock, so there is no chart.':'The chart appears after the next evening price update, once the daily price history for '+esc(t)+' has been saved.');return}
       try{window.hsChart=HSChart.mount(box,rows)}catch(e){none('The chart could not be drawn.')}
+      liveStart(d,rows);
     };
     if(d.bars&&d.bars.length){show(d.bars);return}
     if(d.searched||!window.HSData||!HSData.bars){show(null);return}
     HSData.bars(t).then(show,function(){show(null)});
+  }
+
+  // ---- the neural reading, and the one-minute refresh while a stock's page is open
+  // The two networks, the table that turns their answer into a score, and the market's bars (SPY) are read once a visit.
+  var NN={ready:null,model:null,star:null,spy:null};
+  function nnLoad(){
+    if(NN.ready)return NN.ready;
+    var HS=window.HSAuth;
+    if(!window.HSNeural||!(HS&&HS.client&&HS.session&&HS.account&&HS.account.is_active))return Promise.resolve(null);
+    var one=function(q){return q.then(function(r){return r.error||!r.data||!r.data[0]?null:r.data[0].data},function(){return null})};
+    NN.ready=Promise.all([one(HS.client.from('neural_model').select('data').limit(1)),one(HS.client.from('neural_ctx').select('data').eq('t','*').limit(1)),
+      window.HSData&&HSData.lookup?HSData.lookup('SPY').then(function(x){return x&&x.bars&&x.bars.length?x.bars:null},function(){return null}):null
+    ]).then(function(a){NN.model=HSNeural.usable(a[0])?a[0]:null;NN.star=a[1]&&a[1].q?a[1]:(NN.model&&NN.model.q&&NN.model.q.up?{q:NN.model.q}:null);NN.spy=a[2]?asc(a[2]):null;return NN});
+    return NN.ready;
+  }
+  function asc(rows){return rows.slice().sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0})}
+  // the bars with today's price in them: today's bar is moved if the close job already wrote one, added otherwise
+  function withToday(base,day,p,seen){
+    var out=base.slice(),n=out.length,last=out[n-1],ld=last?String(last[0]).slice(0,10):'';
+    if(ld===day)out[n-1]=[last[0],last[1],Math.max(last[2]||p,p),Math.min(last[3]||p,p),p,last[5]];
+    else if(ld<day)out.push([day,seen.o,seen.h,seen.l,p,null]);
+    return out;
+  }
+  var LV=null;   // the stock being watched: { d, bars, ctx, timer, seen, info }
+  function nnTag(v){return v>=90?['Top tenth of the stocks scanned',1]:v>=75?['Top quarter',0]:v<=25?['Bottom quarter',0]:['Middle of the pack',0]}
+  function nnDraw(d,rd,live){
+    var box=document.getElementById('nnBox'),when=document.getElementById('nnWhen');if(!box||shown!==d)return;
+    var m=NN.model,s=m&&m.stats;
+    if(!m){box.innerHTML='<p class="hc-none">The neural reading appears here once the model has been trained and a Friday scan has run with it.</p>';return}
+    if(!NN.spy){box.innerHTML='<p class="hc-none">The market\'s history could not be read just now, so there is no neural reading. Refresh the page to try again.</p>';if(when)when.textContent='';return}
+    if(!rd||!has(rd.upScore)||!has(rd.dnScore)){box.innerHTML='<p class="hc-none">No neural reading for this stock. It needs a year of daily prices that reach the latest market day.</p>';if(when)when.textContent='';return}
+    var meter=function(cls,label,v){var t=nnTag(v);return '<div class="nn-m '+cls+'"><div class="nn-k">'+label+'</div><div class="nn-v"><b>'+v+'</b><span>of 100</span><em class="nn-tag'+(t[1]?' hot':'')+'">'+t[0]+'</em></div><div class="nn-track" aria-hidden="true"><i style="width:'+v+'%"></i><u></u></div></div>'};
+    var mv=Math.round((s&&s.move)||8),hz=(s&&s.horizon)||21,line=function(x,word){return x&&has(x.top10)&&has(x.base)?'stocks scoring 90 or more for a '+word+' went on to '+word+' '+mv+'% or more <b>'+x.top10+'%</b> of the time, against <b>'+x.base+'%</b> for all stocks':''};
+    var up=s?line(s.up,'rise'):'',dn=s?line(s.dn,'fall'):'',weak=s&&s.up&&s.dn&&has(s.up.top10)&&has(s.dn.top10)&&s.up.top10<s.up.base*1.15&&s.dn.top10<s.dn.base*1.15;
+    box.innerHTML='<div class="nn-grid">'+meter('nn-up','Rise of '+mv+'% or more within '+hz+' trading days',rd.upScore)+meter('nn-dn','Fall of '+mv+'% or more within '+hz+' trading days',rd.dnScore)+'</div>'+
+      '<p class="nn-note">Two small neural networks compare this stock\'s recent price and volume, the market\'s, and how lately the company filed news with the SEC'+(m.groups&&m.groups.short?', and the share of its off-exchange volume sold short,':'')+' with past set-ups. A score says where the stock stands among every company in the last Friday scan: 90 or more is the top tenth.'+
+      (up||dn?' Tested on '+esc(dateLong(s.testFrom||''))+' to '+esc(dateLong(s.testTo||''))+', a stretch the networks had not seen: '+[up,dn].filter(Boolean).join('; ')+'.':'')+(weak?' <b>In that test the scores did little better than chance, so treat them as unproven.</b>':'')+
+      ' A score is a pattern match, not a forecast, and not advice. <a href="neural.html">How it works</a></p>';
+    if(when)when.textContent=live?'Updated '+live.label+' \u00b7 '+(live.every===1?'updates every minute while this page is open':'updates every 15 minutes for the rest of today'):'At the '+dateLong(rd.day)+' close';
+  }
+  function nnRead(d,bars,spy,live){
+    if(!NN.model||!bars||!spy||!window.HSNeural)return null;
+    var c=LV&&LV.d===d?LV.ctx:null;
+    try{return HSNeural.read(NN.model,NN.star,bars,spy,c&&c.E?c.E:null,c&&c.S?c.S:null,{live:!!live})}catch(e){return null}
+  }
+  // a new price: today's bar moves, and the price line, the chart with its reading, and the neural reading follow
+  function liveApply(d,q){
+    if(shown!==d||!LV||LV.d!==d||!q||!(q.p>0))return;
+    var s=LV.seen||(LV.seen={o:q.p,h:q.p,l:q.p});if(q.p>s.h)s.h=q.p;if(q.p<s.l)s.l=q.p;
+    var bars=withToday(LV.bars,q.d,q.p,s),added=bars.length>LV.bars.length,n=bars.length;
+    if(d.searched){var prev=n>=2?bars[n-2][4]:null;d.price=Math.round(q.p*100)/100;d.priceDate=q.label;
+      if(prev>0)d.day={chg:Math.round((q.p-prev)*100)/100,pct:Math.round((q.p/prev-1)*10000)/100};priceLine(d)}
+    try{if(window.hsChart&&window.hsChart.update&&document.getElementById('hcBox')&&document.getElementById('hcBox').contains(document.querySelector('#hcBox canvas')))window.hsChart.update(bars)}catch(e){}
+    var cs=document.getElementById('hcWhen');if(cs)cs.textContent='Daily prices, adjusted for share splits \u00b7 today\'s bar at '+q.label;
+    var spy=NN.spy&&q.spy>0?withToday(NN.spy,q.d,q.spy,LV.spySeen||(LV.spySeen={o:q.spy,h:q.spy,l:q.spy})):NN.spy;
+    nnDraw(d,nnRead(d,bars,spy,added),q);
+  }
+  function liveSoon(ms){if(!LV)return;clearTimeout(LV.timer);var me=LV;LV.timer=setTimeout(function(){if(LV===me)liveTick()},ms)}
+  function liveTick(){
+    var me=LV;if(!me||shown!==me.d)return;
+    if(document.visibilityState&&document.visibilityState!=='visible'){liveSoon(60000);return}   // not on screen: nothing is asked for
+    if(!window.HSData||!HSData.quote||!HSData.marketOpen||!HSData.marketOpen(new Date())){liveSoon(5*60000);return}
+    me.last=Date.now();
+    HSData.quote(me.d.t).then(function(q){if(LV!==me)return;me.info=q;if(q&&q.live)liveApply(me.d,q);liveSoon(q&&q.every>1?5*60000:60000)},
+      function(e){if(LV!==me)return;liveSoon(e&&e.code==='none'?30*60000:5*60000)});   // a holding nobody has searched has no quote: its price follows the portfolio's
+  }
+  document.addEventListener('visibilitychange',function(){if(LV&&document.visibilityState==='visible'&&Date.now()-(LV.last||0)>=55000)liveSoon(300)});
+  // called once a stock's chart has its bars
+  function liveStart(d,rows){
+    if(LV)clearTimeout(LV.timer);LV=null;
+    if(!rows||rows.length<30)return;
+    var me=LV={d:d,bars:asc(rows),ctx:null,timer:null,seen:null,last:0},HS=window.HSAuth;
+    nnLoad().then(function(nn){
+      if(LV!==me||shown!==d)return;
+      if(!nn){var w=document.getElementById('nnWrap');if(w)w.style.display='none';liveSoon(1500);return}
+      var ctx=NN.model&&HS&&HS.client?HS.client.from('neural_ctx').select('data').eq('t',d.t).limit(1).then(function(r){return r.error||!r.data||!r.data[0]?null:r.data[0].data},function(){return null}):Promise.resolve(null);
+      return ctx.then(function(c){if(LV!==me||shown!==d)return;me.ctx=c;nnDraw(d,nnRead(d,me.bars,NN.spy,false),null);liveSoon(1500)});
+    },function(){if(LV===me)liveSoon(1500)});
   }
   // ---- traffic lights: green, amber or red against fixed cut-offs that are the same for every company
   var ST_WORD={good:'Good',fair:'Fair',weak:'Weak',na:'Not rated'};
@@ -956,5 +1056,6 @@
 <script src="members.js"></script>
 <script src="ranks.js"></script>
 <script src="chart.js"></script>
+<script src="neural.js"></script>
 </body>
 </html>

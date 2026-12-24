@@ -349,6 +349,7 @@
     ['Profitability',[['roic','Return on invested capital (%)','Return on capital','pct',-1],['roe','Return on equity (%)','ROE','pct',-1],['roa','Return on assets (%)','ROA','pct',-1],['gm','Gross margin (%)','Gross margin','pct',-1],['om','Operating margin (%)','Op. margin','pct',-1],['nm','Net margin (%)','Net margin','pct',-1],['fcfm','Free cash flow margin (%)','FCF margin','pct',-1]]],
     ['Growth, a year',[['rev3','Revenue growth, 3 years (%)','Rev. growth 3y','chg',-1],['rev1','Revenue growth, 1 year (%)','Rev. growth 1y','chg',-1],['rev5','Revenue growth, 5 years (%)','Rev. growth 5y','chg',-1],['ni3','Profit growth, 3 years (%)','Profit growth 3y','chg',-1],['ni1','Profit growth, 1 year (%)','Profit growth 1y','chg',-1],['ni5','Profit growth, 5 years (%)','Profit growth 5y','chg',-1]]],
     ['Financial strength',[['de','Debt to equity','Debt/equity','x2',1],['cur','Current ratio','Current ratio','x2',-1],['ic','Interest cover (times)','Interest cover','x',-1],['alt','Altman Z-score','Altman Z','x',-1],['fcfup','Years in a row free cash flow has risen','FCF rises','n0',-1],['dfcf','Debt to free cash flow','Debt/FCF','x2',1],['dfcfdn','Debt to free cash flow fell over the year (1 yes, 0 no)','Debt/FCF fell','n0',-1],['fs','Piotroski F-score (0 to 9)','Piotroski','n0',-1]]],
+    ['Neural scores',[['nu','Neural bullish score (0 to 100)','Neural bull','n0',-1],['nd','Neural bearish score (0 to 100)','Neural bear','n0',-1]]],
     ['Chart reading',[['bu','Blended upside: wave target, projected price and Graham number (%)','Blended upside','chg',-1],['eu','Elliott wave target against the price (%)','Wave target','chg',-1],['ed','Price where the wave count fails, against the price (%)','Count fails at','chg',-1],['ewq','Elliott wave fit (1 loose to 3 close)','Wave fit','n0',-1]]],
     ['Price and size',[['p','Share price ($)','Price','money',-1],['mc','Market value ($ billions)','Market value','cap',-1],['rev','Revenue ($ billions)','Revenue','cap',-1],['ni','Profit ($ billions)','Profit','cap',-1],['m6','Price change, 6 months (%)','6 months','chg',-1],['y1','Price change, 1 year (%)','1 year','chg',-1],['m6p','6-month strength: share of companies it has outrun (%)','6m strength','pct0',-1],['l52','Above the 52-week low (%)','Above 52w low','chg',1],['h52','From the 52-week high (%)','From 52w high','chg',-1]]]
   ];
@@ -369,11 +370,15 @@
     ['Graham net-nets',[['ncav',0.1,67]],null,'ncav','Benjamin Graham\'s liquidation-value screen: market value below 67% of net current asset value (current assets less all liabilities).',1],
     ['Graham deep value',[['ptb',0.01,0.67],['cur',2,null],['de',null,1],['pe5',0.1,40]],null,'ptb','Four of Benjamin Graham\'s deep-value tests: price under 0.67 times tangible book, a current ratio above 2, debt below book value, and a P/E under 40% of its highest year-end P/E in five years.',1],
     ['Walter Schloss',[['l52',null,10],['pb',0.01,1],['de',null,0.1]],null,'l52','Beaten-down stocks with asset backing: within 10% of the 52-week low, price below book value, and debt under 10% of equity.',1],
-    ['Kirkpatrick bargain',[['psp',null,10],['m6p',70,null]],null,'m6p','Charles Kirkpatrick\'s pairing of a very low price to sales (the cheapest tenth of companies) with a six-month price change stronger than 70% of companies.',1]
+    ['Kirkpatrick bargain',[['psp',null,10],['m6p',70,null]],null,'m6p','Charles Kirkpatrick\'s pairing of a very low price to sales (the cheapest tenth of companies) with a six-month price change stronger than 70% of companies.',1],
+    // the neural screens (the seventh item marks them: they wait for the scan to have saved scores)
+    ['Neural bullish',[['nu',90,null]],null,'nu','The top tenth of scores from the network trained on rises of 8% or more within 21 trading days. See Research > Neural screens for how it tested.',0,1],
+    ['Neural bearish',[['nd',90,null]],null,'nd','The top tenth of scores from the network trained on falls of 8% or more within 21 trading days. See Research > Neural screens for how it tested.',0,1]
   ];
   var DEFAULT_COLS=['pe','roic','rev3','de','gp','d'],MAX_EXTRA=6,STEP=50,KEY='hs.screen.state';
   var rows=null,loading=false,shownN=STEP,meta=null;
   var state={q:'',sec:'',hide:true,filters:[],sort:{k:'ov',dir:-1},ta:0,ew:0,cols:null};   // cols: the columns the reader chose for the heading row, or null for the automatic ones
+  var hasNeural=false;   // whether the saved figures carry neural scores (they arrive once the networks are trained and a scan has used them)
   var hasBargain=false;  // whether the saved figures carry the bargain screens' columns (they arrive with the weekly run)
   var MAX_COLS=8;
   var hasCharts=false;   // whether the saved figures carry chart readings (they arrive with the weekly run)
@@ -438,6 +443,7 @@
       });
       hasCharts=rows.some(function(o){return o.ta!==null||o.ew!==null});
       var scanned=document.getElementById('scScanned');if(scanned&&rows.length)scanned.textContent=rows.length.toLocaleString('en-US');   // the lead says how many the saved scan really holds
+      hasNeural=rows.some(function(o){return has(o.nu)&&has(o.nd)});
       hasBargain=rows.some(function(o){return has(o.evfcf)||has(o.ncav)||has(o.l52)});
       // where each company stands among the rest: the share with a lower price to sales, and the share it has outrun over six months
       var rank=function(src,dst,positive){var v=rows.filter(function(o){return has(o[src])&&(!positive||o[src]>0)}).map(function(o){return o[src]}).sort(function(a,b){return a-b}),n=v.length;
@@ -466,7 +472,7 @@
       '<div class="sc-row"><input type="search" id="scQ" placeholder="Ticker, company or industry" maxlength="40" value="'+esc(state.q)+'" aria-label="Ticker, company or industry">'+
         '<select id="scSec" aria-label="Sector"><option value="">All sectors</option>'+Object.keys(secs).sort().map(function(s){return '<option value="'+esc(s)+'"'+(s===state.sec?' selected':'')+'>'+esc(s)+' ('+secs[s]+')</option>'}).join('')+'</select>'+
         '<label class="sc-check"><input type="checkbox" id="scHide"'+(state.hide?' checked':'')+'> Hide companies whose figures need a second look</label></div>'+
-      '<div class="sc-row"><span class="sc-label">Ready-made screens</span><div class="sc-presets" id="scPresets">'+PRESETS.map(function(p,i){return p[5]?'':'<button type="button" data-preset="'+i+'"'+(p[4]?' title="'+esc(p[4])+'"':'')+'>'+esc(p[0])+'</button>'}).join('')+'</div></div>'+
+      '<div class="sc-row"><span class="sc-label">Ready-made screens</span><div class="sc-presets" id="scPresets">'+PRESETS.map(function(p,i){return p[5]?'':'<button type="button" data-preset="'+i+'"'+(p[4]?' title="'+esc(p[4])+'"':'')+(p[6]&&!hasNeural?' disabled':'')+'>'+esc(p[0])+'</button>'}).join('')+'</div></div>'+
       '<div class="sc-row"><span class="sc-label">Bargain screens</span><div class="sc-presets" id="scBargains">'+PRESETS.map(function(p,i){return p[5]?'<button type="button" data-preset="'+i+'" title="'+esc(p[4])+'"'+(hasBargain?'':' disabled')+'>'+esc(p[0])+'</button>':''}).join('')+'</div>'+
         (hasBargain?'':'<span class="sc-hint" style="margin:0">The bargain screens\' figures arrive with the next weekly update.</span>')+'</div>'+
       '<div class="sc-row"><span class="sc-label">Chart reading</span><div class="sc-segs" id="scSegs">'+[['ta','Trendlines and patterns'],['ew','Elliott wave']].map(function(x){

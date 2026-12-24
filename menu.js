@@ -71,6 +71,7 @@
       { label: 'Updates', href: 'updates.html', page: 'updates.html' },
       { label: 'Top ranked stocks', href: 'top.html', page: 'top.html' },
       { label: 'Screener', href: 'screener.html', page: 'screener.html' },
+      { label: 'Neural screens', href: 'neural.html', page: 'neural.html' },
       { label: 'Recent', href: 'recent.html', page: 'recent.html' }
     ] },
     { label: 'Stats', icon: 'bars', href: home('stats-section'), id: 'stats-section' },
@@ -79,7 +80,7 @@
 
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
-  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html' || page === 'screener.html' || page === 'recent.html') openGroups.research = true;
+  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html' || page === 'screener.html' || page === 'neural.html' || page === 'recent.html') openGroups.research = true;
   if (onHome || page === 'method.html') openGroups.home = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
   var SECTION_GROUP = { updates: 'research', method: 'home' };
@@ -505,7 +506,7 @@
 (function () {
   if (typeof document === 'undefined' || window.HSFit) return;
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  if (['top.html', 'screener.html', 'portfolio.html'].indexOf(page) < 0) return;
+  if (['top.html', 'screener.html', 'neural.html', 'portfolio.html'].indexOf(page) < 0) return;
   var canZoom = false; try { canZoom = !!(window.CSS && CSS.supports && CSS.supports('zoom', '0.5')); } catch (e) {}
   var root = document.documentElement, queued = false;
   // how wide each kind of table is drawn before it is scaled down

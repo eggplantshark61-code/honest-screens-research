@@ -633,7 +633,16 @@
     if (root.ResizeObserver) new root.ResizeObserver(resized).observe(plot); else root.addEventListener('resize', resized);
 
     size(); if (G.w < 560 && !opts.range) st.range = '3M'; setUnit(opts.unit && UNITS.some(function (u) { return u[0] === opts.unit; }) ? opts.unit : 'D');
-    return { state: st, setRange: setRange, setUnit: setUnit, zoom: zoom, pan: pan, reading: function () { return st.read; }, waves: function () { return st.ew; },
+    // Today's bar has moved (a live price): take the new daily bars and draw again, leaving the view where the reader
+    // put it. A view that ended on the newest bar still ends on it.
+    function update(rows2) {
+      var d2 = prepare(rows2).bars; if (d2.length < 30) return false;
+      var atEnd = st.v1 >= st.bars.length - 1, was = st.bars.length;
+      daily = d2; st.bars = aggregate(daily, st.unit); st.ma = MA.map(function (n) { return sma(st.bars, n); }); st.S = series(st.bars);
+      var grew = st.bars.length - was; if (atEnd && grew > 0) { st.v0 += grew; st.v1 += grew; }
+      st.readKey = ''; clamp(); draw(); return true;
+    }
+    return { state: st, setRange: setRange, setUnit: setUnit, zoom: zoom, pan: pan, update: update, reading: function () { return st.read; }, waves: function () { return st.ew; },
       // switch one of the layers on or off from outside (lines, patterns, ma, waves)
       show: function (k, on) { if (k in st.show) { st.show[k] = !!on; sync(); draw(); } } };
   }

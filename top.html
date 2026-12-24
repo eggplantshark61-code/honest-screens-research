@@ -306,7 +306,7 @@
   var COLS=[['s','Score','score',-1],['o','Rank (of 100)','rank',-1],['gp','Graham number','graham',1],['d','Projected price','proj',-1],
     ['rS','Strength rank','n0',-1],['rP','Profit rank','n0',-1],['rG','Growth rank','n0',-1],['rV','Value rank','n0',-1],['rM','Momentum rank','n0',-1],['saf','Safety (1 safest)','n0',1,'Safety'],
     ['pe','P/E','x',1],['pb','P/B','x',1],['ps','P/S','x',1],['evfcf','EV/FCF','x',1],['yld','Dividend yield','pct2',-1,'Yield'],['roic','Return on capital','pct',-1,'Return on capital'],['fs','Piotroski (0 to 9)','n0',-1,'Piotroski'],
-    ['m6','6 months','chg',-1],['y1','1 year','chg',-1],['l52','Above 52-week low','chg',1,'Above 52w low'],['sec','Sector','text',1],['ch','Chart reading','chart',-1,'Chart']];
+    ['m6','6 months','chg',-1],['y1','1 year','chg',-1],['l52','Above 52-week low','chg',1,'Above 52w low'],['sec','Sector','text',1],['ch','Chart reading','chart',-1,'Chart'],['nu','Neural bullish score','n0',-1,'Neural bull'],['nd','Neural bearish score','n0',-1,'Neural bear']];
   // (a fifth item is a shorter name for the heading row; the list to tick uses the full one)
   var CM={};COLS.forEach(function(c){CM[c[0]]=c});
   function head(k){return CM[k][4]||CM[k][1]}
