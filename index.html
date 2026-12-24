@@ -95,6 +95,71 @@
   h1{font-size:clamp(2.6rem,6vw,4.6rem);line-height:1.03;font-weight:800;margin:24px 0 18px;letter-spacing:-1.5px}
   .lead{font-size:clamp(1.05rem,2vw,1.3rem);color:var(--muted);max-width:640px;margin-bottom:34px}
   .cta{display:flex;gap:14px;flex-wrap:wrap}
+  /* the home page's opening: our dark blue behind the title, with a phone showing a ranks and chart screen */
+  header.hero{padding:92px 0 84px;color:#fff;background:radial-gradient(760px 520px at 84% 34%,rgba(63,124,246,.42),rgba(63,124,246,0) 64%),linear-gradient(118deg,#071330 0%,#0f2257 54%,#1b3c9e 120%)}
+  header.hero .blob{display:none}
+  .hero-top{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:28px;align-items:center;min-height:560px}
+  header.hero h1{color:#fff;margin-top:22px;font-size:clamp(2.6rem,4.6vw,4.6rem)}
+  header.hero h1 .grad-text,header.hero .stat h3.grad-text{background:linear-gradient(120deg,#8db4ff,#dbe7ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  header.hero .lead{color:#c9d7f7}
+  header.hero .eyebrow{color:#e3ecff;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.24)}
+  header.hero .eyebrow b{background:#8db4ff;box-shadow:0 0 10px rgba(141,180,255,.8)}
+  header.hero .btn-p{background:#fff;color:#10245a;box-shadow:0 14px 30px -16px rgba(0,0,0,.7)}
+  header.hero .btn-s{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.5)}
+  header.hero .btn-s:hover{border-color:#fff}
+  header.hero .stats{margin-top:44px}
+  header.hero .stat{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.17);box-shadow:none}
+  header.hero .stat p{color:#c3d1f2}
+  .hero-art{display:flex;justify-content:center;align-items:center;height:560px;pointer-events:none;user-select:none}
+  .hp{position:relative;flex:0 0 auto;width:272px;height:556px;padding:9px;border-radius:44px;background:#0a0f1e;
+    transform:perspective(1500px) rotateY(-17deg) rotateX(7deg) rotateZ(7deg);
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16),11px 6px 0 -1px #1a2340,13px 8px 0 -1px rgba(255,255,255,.10),46px 70px 80px -34px rgba(0,0,0,.7)}
+  .hp::before{content:"";position:absolute;top:17px;left:50%;width:74px;height:18px;margin-left:-37px;border-radius:12px;background:#0a0f1e;z-index:2}
+  .hp-screen{height:100%;border-radius:36px;background:#f5f7fb;overflow:hidden;color:#212531;font-size:10px;line-height:1.3;padding:38px 12px 0;display:flex;flex-direction:column;gap:8px}
+  .hp-bar{display:flex;align-items:center;gap:6px;font-weight:800;font-size:11px}
+  .hp-bar i{width:16px;height:16px;border-radius:5px;background:linear-gradient(120deg,#1a3fb5,#2f6bf0)}
+  .hp-bar span{margin-left:auto;font-weight:700;font-size:8px;letter-spacing:.6px;text-transform:uppercase;color:#5c6e99;border:1px solid #d5deee;border-radius:99px;padding:1px 7px}
+  .hp-card{background:#fff;border:1px solid #d5deee;border-radius:12px;padding:9px 10px}
+  .hp-co{display:flex;justify-content:space-between;align-items:flex-end}
+  .hp-co b{display:block;font-size:13px;font-weight:800}
+  .hp-co small{font-size:8.5px;color:#5c6e99}
+  .hp-co .up{color:#0f7f52;font-weight:700}
+  .hp-score{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center}
+  .hp-ring{width:64px;height:64px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,#fff 0 59%,rgba(255,255,255,0) 60%),conic-gradient(#2f6bf0 0 81%,#e6ebf4 81% 100%)}
+  .hp-ring b{font-size:19px;font-weight:800;line-height:1}
+  .hp-ring small{font-size:7px;color:#5c6e99}
+  .hp-rank{display:grid;grid-template-columns:76px 1fr 12px;gap:6px;align-items:center;margin:3.5px 0;font-size:8.5px;color:#4a5777}
+  .hp-rank i{height:5px;border-radius:9px;background:linear-gradient(90deg,#2f6bf0 var(--v),#e6ebf4 var(--v))}
+  .hp-rank b{color:#212531;font-size:9px;text-align:right}
+  .hp-tabs{display:flex;gap:5px;margin-bottom:6px}
+  .hp-tabs span{font-size:8px;font-weight:700;color:#4a5777;border:1px solid #d5deee;border-radius:99px;padding:2px 8px}
+  .hp-tabs span.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+  .hp-card svg{display:block;width:100%;height:auto}
+  .hp-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hp-tiles small{display:block;font-size:8px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#5c6e99}
+  .hp-tiles b{font-size:17px;font-weight:800;color:#1d4ed8}
+  .hp-tiles span{font-size:8px;color:#5c6e99;margin-left:3px}
+  .hp-fv small{display:block;font-size:8px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#5c6e99}
+  .hp-fv b{font-size:13px;font-weight:800}
+  .hp-fvbar{position:relative;height:6px;border-radius:9px;background:#e6ebf4;margin:7px 0 3px}
+  .hp-fvbar i{position:absolute;left:46%;right:12%;top:0;bottom:0;border-radius:9px;background:#8fb4f5}
+  .hp-fvbar u{position:absolute;left:30%;top:-3px;bottom:-3px;width:3px;border-radius:2px;background:#212531}
+  @media(max-width:1320px){
+    .hero-top{grid-template-columns:minmax(0,1fr) 300px;gap:18px}
+    .hp{transform:perspective(1500px) rotateY(-17deg) rotateX(7deg) rotateZ(7deg) scale(.9)}
+  }
+  @media(max-width:920px){
+    header.hero{padding:104px 0 64px}
+    .hero-top{display:block;min-height:0}
+    .hero-art{height:330px;margin-top:34px;align-items:flex-start;overflow:hidden;padding-top:16px;-webkit-mask-image:linear-gradient(#000 72%,rgba(0,0,0,0));mask-image:linear-gradient(#000 72%,rgba(0,0,0,0))}
+    .hp{transform:rotateZ(5deg)}
+    header.hero .stats{margin-top:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(max-width:520px){
+    header.hero .stats{gap:12px}
+    header.hero .stat{padding:16px}
+    header.hero .stat h3{font-size:1.4rem;line-height:1.1}
+  }
   .btn{padding:14px 28px;border-radius:12px;font-weight:700;font-size:1rem;cursor:pointer;border:0;transition:transform .15s,box-shadow .2s;display:inline-block}
   .btn-p{background:var(--grad);color:#08101f;box-shadow:0 10px 30px -8px rgba(124,92,255,.6)}
   .btn-p:hover{transform:translateY(-2px)}
@@ -209,27 +274,47 @@
   /* PERFORMANCE STATS */
   .pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:8px}
   .pstats .stat h3.plain{color:var(--text)}
-  /* tracked gain by year: one pair of bars a year, Honest Screens above the S&P 500 */
-  .pstats .yb{grid-column:span 2}
-  .yb-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap;margin-bottom:10px}
-  .yb-head h4{font-size:1rem;font-weight:700}
-  .yb-key{display:flex;gap:16px;font-size:.78rem;color:var(--muted)}
-  .yb-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-  .yb-row{position:relative;display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--line);outline:0}
-  .yb-row:first-child{border-top:0}
-  .yb-yr b{display:block;font-size:.98rem;line-height:1.2}
-  .yb-yr small{display:block;color:var(--muted);font-size:.72rem;line-height:1.3}
-  .yb-plot{position:relative;margin-right:82px}
-  .yb-plot.neg{margin-left:82px}
-  .yb-plot::before{content:"";position:absolute;top:-5px;bottom:-5px;left:var(--z,0%);width:1px;background:var(--line)}
-  .yb-bar{position:relative;height:14px;margin:3px 0}
-  .yb-bar i{position:absolute;top:0;bottom:0;min-width:2px;border-radius:0 4px 4px 0}
-  .yb-bar i.dn{border-radius:4px 0 0 4px}
-  .yb-bar span{position:absolute;top:50%;transform:translateY(-50%);padding:0 8px;font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .yb-bar.bm span{font-weight:500;color:var(--muted)}
-  .yb-row[data-tip]:hover::after,.yb-row[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;right:0;bottom:calc(100% - 8px);z-index:2;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.76rem;color:var(--text);white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none}
-  .yb-row:focus-visible{box-shadow:0 0 0 2px var(--cyan);border-radius:6px}
-  .yb-note{font-size:.74rem;color:var(--muted);margin-top:10px;line-height:1.5}
+  /* the banner beside the tiles: the total against the S&P 500 as two rings */
+  .pstats .gb{grid-column:span 2;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 26px;color:#fff;
+    background:linear-gradient(125deg,#0a1838 0%,#11265c 58%,#1a3fb5 135%)}
+  .gb-txt{min-width:0;flex:1 1 auto}
+  .gb-kick{font-size:.72rem;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#9db8ff}
+  .gb-txt h4{font-size:1.28rem;font-weight:800;line-height:1.25;margin-top:6px;color:#fff}
+  .gb-years{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .gb-years span{font-size:.78rem;font-weight:600;color:#dbe6ff;border:1px solid rgba(255,255,255,.26);border-radius:100px;padding:4px 11px;white-space:nowrap}
+  .gb-years b{color:#fff;font-variant-numeric:tabular-nums}
+  .gb .gb-fine{font-size:.7rem;line-height:1.45;color:#b4c4ea;margin-top:12px}
+  .gb-rings{display:flex;align-items:center;flex:0 0 auto}
+  .gb-ring{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;background:#fff;color:#212531;text-align:center;line-height:1.15}
+  .gb-ring small{font-size:.74rem;font-weight:600;color:#4a5777}
+  .gb-ring b{font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .gb-ring.bm{width:118px;height:118px;border:9px solid #c3ccdc;box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+  .gb-ring.bm b{font-size:1.12rem;margin-top:3px}
+  .gb-ring.hs{width:146px;height:146px;margin-left:-14px;border:10px solid #3f7cf6;box-shadow:0 0 0 5px rgba(63,124,246,.28),0 0 38px rgba(63,124,246,.75)}
+  .gb-ring.hs b{font-size:1.4rem;margin-top:4px}
+  /* the gain chart under the tiles: narrower than the grid and centered, with the tiles' outline */
+  .gc{max-width:880px;margin:16px auto 0;padding:22px 22px 18px}
+  .gc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px 18px;flex-wrap:wrap;margin-bottom:12px}
+  .gc-head h4{font-size:1.05rem;font-weight:800}
+  .gc .gc-head p{font-size:.8rem;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+  .gc-keys{display:flex;gap:10px}
+  .gc-key{border:1px solid var(--line);border-radius:10px;padding:7px 12px;min-width:128px}
+  .gc-key span{display:flex;align-items:center;gap:7px;font-size:.76rem;font-weight:600;color:var(--muted)}
+  .gc-key i{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+  .gc-key b{display:block;font-size:1.05rem;font-weight:800;font-variant-numeric:tabular-nums;margin-top:1px;color:var(--text)}
+  .gc-plot{position:relative;touch-action:pan-y;outline:0;border-radius:8px}
+  .gc-plot:focus-visible{box-shadow:0 0 0 2px var(--cyan)}
+  .gc-plot svg{display:block;width:100%;height:auto;overflow:visible}
+  .gc-plot text{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}
+  .gc-grid{stroke:var(--line);stroke-width:1}
+  .gc-zero{stroke:var(--muted);stroke-width:1;opacity:.55}
+  .gc-tip{position:absolute;top:8px;z-index:2;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:.78rem;line-height:1.5;white-space:nowrap;box-shadow:0 10px 26px rgba(15,25,60,.16)}
+  .gc-tip b{display:block;font-size:.8rem;margin-bottom:2px}
+  .gc-tip span{display:flex;align-items:center;gap:7px;color:var(--muted)}
+  .gc-tip span i{width:8px;height:8px;border-radius:50%}
+  .gc-tip span em{font-style:normal;font-weight:700;color:var(--text);margin-left:auto;padding-left:14px;font-variant-numeric:tabular-nums}
+  .gc-tip u{display:block;text-decoration:none;border-top:1px solid var(--line);margin-top:4px;padding-top:4px;color:var(--muted)}
+  .gc .gc-note{font-size:.74rem;color:var(--muted);margin-top:10px;line-height:1.5}
 
   /* LIVE PORTFOLIO PIE CHART */
   .pie-wrap{display:flex;align-items:center;gap:44px;flex-wrap:wrap;justify-content:center}
@@ -291,13 +376,13 @@
     .grid{grid-template-columns:1fr}
     .method{grid-template-columns:1fr}
     .pstats{grid-template-columns:1fr}
-    .pstats .yb{grid-column:auto}
+    .pstats .gb{grid-column:auto;flex-direction:column;align-items:flex-start;padding:22px}
+    .gb-rings{align-self:center}
+    .gc{padding:18px 14px 14px}
+    .gc-keys{width:100%}
+    .gc-key{flex:1 1 0;min-width:0}
     .about-photo{margin-bottom:42px}
     .about-photo .avatar{width:60px;height:60px;border-radius:14px;font-size:1.4rem;left:14px;bottom:-26px}
-    .yb-row{grid-template-columns:86px minmax(0,1fr);gap:10px}
-    .yb-plot{margin-right:74px}
-    .yb-plot.neg{margin-left:74px}
-    .yb-row[data-tip]:hover::after,.yb-row[data-tip]:focus-visible::after{white-space:normal;left:0}
     .pie-wrap{flex-direction:column;text-align:center}
     .upd-item{grid-template-columns:1fr;gap:6px}
     .trust-stats{grid-template-columns:1fr}
@@ -329,9 +414,11 @@
 </nav>
 <script src="menu.js"></script>
 
-<header>
+<header class="hero">
   <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
   <div class="wrap">
+   <div class="hero-top">
+   <div class="hero-copy">
     <div class="eyebrow"><b></b> Independent Equity Research</div>
     <h1>Data-driven <span class="grad-text">market research</span>,<br>explained clearly.</h1>
     <p class="lead">I build quantitative stock screens and pair them with technical and Elliott Wave analysis — with every price target confirmed across multiple independent sources. Educational research, not advice.</p>
@@ -339,6 +426,38 @@
       <a href="research.html" class="btn btn-p">View Research</a>
       <a href="#about" class="btn btn-s">About Me</a>
     </div>
+   </div>
+   <!-- a picture only: an example screen with made-up figures, drawn in the page -->
+   <div class="hero-art" aria-hidden="true">
+    <div class="hp"><div class="hp-screen">
+      <div class="hp-bar"><i></i>Honest Screens<span>Example</span></div>
+      <div class="hp-card hp-co"><div><b>Example Co.</b><small>XMPL &middot; Technology</small></div><div style="text-align:right"><b>$84.20</b><small class="up">+1.84% today</small></div></div>
+      <div class="hp-card hp-score">
+        <div class="hp-ring"><b>81</b><small>overall</small></div>
+        <div>
+          <div class="hp-rank"><span>Financial strength</span><i style="--v:80%"></i><b>8</b></div>
+          <div class="hp-rank"><span>Profitability</span><i style="--v:90%"></i><b>9</b></div>
+          <div class="hp-rank"><span>Growth</span><i style="--v:70%"></i><b>7</b></div>
+          <div class="hp-rank"><span>Value</span><i style="--v:60%"></i><b>6</b></div>
+          <div class="hp-rank"><span>Momentum</span><i style="--v:90%"></i><b>9</b></div>
+        </div>
+      </div>
+      <div class="hp-card">
+        <div class="hp-tabs"><span class="on">Trendlines</span><span class="on">Elliott Wave</span><span>1Y</span></div>
+        <svg viewBox="0 0 230 112" role="presentation" focusable="false">
+          <defs><linearGradient id="hpFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6bf0" stop-opacity=".28"/><stop offset="1" stop-color="#2f6bf0" stop-opacity="0"/></linearGradient></defs>
+          <g stroke="#e6ebf4" stroke-width="1"><line x1="0" x2="230" y1="24" y2="24"/><line x1="0" x2="230" y1="56" y2="56"/><line x1="0" x2="230" y1="88" y2="88"/></g>
+          <path d="M0 96 L14 90 26 93 40 70 52 62 64 68 76 78 88 74 104 50 118 38 130 30 142 42 154 50 166 44 182 28 196 18 208 12 220 16 230 10 L230 112 0 112Z" fill="url(#hpFill)"/>
+          <path d="M0 96 L14 90 26 93 40 70 52 62 64 68 76 78 88 74 104 50 118 38 130 30 142 42 154 50 166 44 182 28 196 18 208 12 220 16 230 10" fill="none" stroke="#1d4ed8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <g stroke="#8492ad" stroke-width="1.2" stroke-dasharray="4 3"><line x1="6" y1="104" x2="226" y2="34"/><line x1="30" y1="62" x2="226" y2="0"/></g>
+          <g font-size="8" font-weight="700" fill="#fff" text-anchor="middle"><circle cx="52" cy="52" r="6.5" fill="#172a6e"/><text x="52" y="55">1</text><circle cx="76" cy="88" r="6.5" fill="#172a6e"/><text x="76" y="91">2</text><circle cx="130" cy="20" r="6.5" fill="#172a6e"/><text x="130" y="23">3</text><circle cx="154" cy="60" r="6.5" fill="#172a6e"/><text x="154" y="63">4</text><circle cx="208" cy="24" r="6.5" fill="#172a6e"/><text x="208" y="27">5</text></g>
+        </svg>
+      </div>
+      <div class="hp-tiles"><div class="hp-card"><small>Safety</small><b>2</b><span>of 5</span></div><div class="hp-card"><small>Strength</small><b>A</b><span>grade</span></div></div>
+      <div class="hp-card hp-fv"><small>Fair value range in 3 years</small><b>$92 to $118</b><div class="hp-fvbar"><i></i><u></u></div></div>
+    </div></div>
+   </div>
+   </div>
 
     <div class="stats reveal">
       <div class="stat"><h3 class="grad-text">3-source</h3><p>Every price target cross-checked &amp; averaged</p></div>
@@ -359,6 +478,7 @@
     </div>
 
     <div class="pstats reveal" id="pstatsGrid"></div>
+    <div class="stat gc" id="gainChart" hidden></div>
 
     <div style="margin-top:64px">
       <h3 style="font-size:1.3rem;font-weight:800;margin-bottom:6px">Current core holdings</h3>
@@ -748,38 +868,117 @@
       el.innerHTML='<h3 class="'+(c.plain?'plain':'grad-text')+'">'+c.h+'</h3><p>'+c.p+'</p>';
       wrap.appendChild(el);
     });
-    var chart=yearBars(live,sign,dayOf);
-    if(chart) wrap.appendChild(chart);
+    var banner=gainBanner(live,gain,bench,started,sign,dayOf);
+    if(banner) wrap.appendChild(banner);
   }
-  // Tracked gain by year since the first buys: for each year, what was added to the total in that year, with the S&P 500 under it.
-  function yearBars(live,sign,dayOf){
-    var rows=(live&&Array.isArray(live.by_year)?live.by_year:[]).filter(function(y){return y&&typeof y.gain==='number'&&isFinite(y.gain)&&+y.year>1999});
-    if(!rows.length) return null;
-    var hasBm=rows.some(function(y){return typeof y.benchmark==='number'});
-    var vals=[0];rows.forEach(function(y){vals.push(y.gain);if(typeof y.benchmark==='number')vals.push(y.benchmark)});
-    var lo=Math.min.apply(null,vals), hi=Math.max.apply(null,vals), span=(hi-lo)||1, zero=(0-lo)/span*100;
-    function bar(v,cls,color){
-      var w=Math.abs(v)/span*100, up=v>=0;
-      return '<div class="yb-bar'+cls+'"><i'+(up?'':' class="dn"')+' style="left:'+(up?zero:zero-w).toFixed(2)+'%;width:'+w.toFixed(2)+'%;background:'+color+'"></i>'+
-        '<span style="'+(up?'left:'+(zero+w).toFixed(2)+'%':'right:'+(100-zero+w).toFixed(2)+'%')+'">'+sign(v)+'</span></div>';
-    }
-    var last=rows.length-1;
-    var body=rows.map(function(y,i){
-      var from=y.from?dayOf(y.from,true):'', to=(i===last&&y.through)?dayOf(y.through,true):'';
-      var when=from&&to?from+' to '+to:(from?'from '+from:(to?'through '+to:''));
-      var bm=typeof y.benchmark==='number'?y.benchmark:null;
-      var tip=bm===null?'':(y.gain-bm>=0?'Ahead of':'Behind')+' the S&P 500 by '+Math.abs(y.gain-bm).toFixed(2)+' points in '+(+y.year);
-      return '<div class="yb-row"'+(tip?' tabindex="0" data-tip="'+tip.replace(/&/g,'&amp;')+'"':'')+'><div class="yb-yr"><b>'+(+y.year)+'</b>'+(when?'<small>'+when+'</small>':'')+'</div>'+
-        '<div class="yb-plot'+(lo<0?' neg':'')+'" style="--z:'+zero.toFixed(2)+'%">'+bar(y.gain,'','var(--cyan)')+(bm===null?'':bar(bm,' bm','#8492ad'))+'</div></div>';
-    }).join('');
-    var el=document.createElement('div');el.className='stat yb';
-    el.innerHTML='<div class="yb-head"><h4>Tracked gain by year</h4>'+(hasBm?'<div class="yb-key"><span><i style="background:var(--cyan)"></i>Honest Screens</span><span><i style="background:#8492ad"></i>S&amp;P 500</span></div>':'')+'</div>'+
-      '<div>'+body+'</div>'+
-      '<p class="yb-note">What each year added to the total; the years add up to it. The first alerts ran from June 2025 to June 2026 and are split at their last close of 2025.'+(hasBm?' S&amp;P 500 is the fund SPY, price only, over the same stretches.':'')+'</p>';
+  // The banner beside the tiles: the total tracked gain and the S&P 500 as two rings, with the years under the heading.
+  function gainBanner(live,gain,bench,started,sign,dayOf){
+    if(!live||bench===null) return null;
+    var years=(Array.isArray(live.by_year)?live.by_year:[]).filter(function(y){return y&&typeof y.gain==='number'&&isFinite(y.gain)&&+y.year>1999});
+    var until=live.beat&&live.beat.as_of?dayOf(live.beat.as_of):'';
+    var el=document.createElement('div');el.className='stat gb';
+    el.innerHTML='<div class="gb-txt"><div class="gb-kick">'+(started?'Since '+started:'Since tracking started')+'</div>'+
+      '<h4>Total tracked gain against the S&amp;P 500</h4>'+
+      (years.length?'<div class="gb-years">'+years.map(function(y){return '<span'+(typeof y.benchmark==='number'?' title="S&amp;P 500 in '+(+y.year)+': '+sign(y.benchmark)+'"':'')+'>'+(+y.year)+' <b>'+sign(y.gain)+'</b></span>'}).join('')+'</div>':'')+
+      '<p class="gb-fine">Counted from the first buys'+(started?' on '+started:'')+(until?' to '+until:'')+'. Past performance is no guarantee of future results.</p></div>'+
+      '<div class="gb-rings"><div class="gb-ring bm"><small>S&amp;P 500</small><b>'+sign(bench)+'</b></div><div class="gb-ring hs"><small>Honest Screens</small><b>'+sign(gain)+'</b></div></div>';
     return el;
   }
   window.HSLiveStats=function(live){ try{ renderPerfStats(live); }catch(e){} };
   renderPerfStats();
+
+  // ---- the gain chart: total tracked gain and the S&P 500, day by day since the first buys ----
+  // The days come from the database's public track_curve() (dates and two percentages a day). It is asked for
+  // only when the stats come near the screen. If it is not there, the chart stays hidden.
+  (function(){
+    var host=document.getElementById('gainChart'); if(!host) return;
+    var HS='var(--cyan)', BM='#8492ad', MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var pts=null, cur=-1, geo=null, asked=false;
+    function pc(n){return (n>=0?'+':'')+Number(n).toFixed(2)+'%'}
+    function day(iso){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso);return MON[+m[2]-1]+' '+(+m[3])+', '+m[1]}
+    function stamp(iso){var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(iso);return Date.UTC(+m[1],+m[2]-1,+m[3])}
+    function ask(){
+      if(asked) return; asked=true;
+      var cfg=window.HS_AUTH||{}; if(!cfg.url||!cfg.key||!window.fetch) return;
+      fetch(String(cfg.url).replace(/\/$/,'')+'/rest/v1/rpc/track_curve',{method:'POST',headers:{apikey:cfg.key,Authorization:'Bearer '+cfg.key,'Content-Type':'application/json'},body:'{}'})
+        .then(function(r){if(!r.ok) throw new Error('http '+r.status);return r.json()})
+        .then(function(d){
+          var list=(d&&Array.isArray(d.points)?d.points:[]).filter(function(p){return Array.isArray(p)&&/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(p[0]))&&typeof p[1]==='number'&&isFinite(p[1])&&typeof p[2]==='number'&&isFinite(p[2])}).slice(0,6000);
+          if(list.length<2) return;
+          pts=list.map(function(p){return {d:p[0],t:stamp(p[0]),g:p[1],b:p[2]}}).sort(function(a,b){return a.t-b.t});
+          build();
+        }).catch(function(){});
+    }
+    function build(){
+      host.hidden=false;
+      host.innerHTML='<div class="gc-head"><div><h4>Tracked gain since '+day(pts[0].d)+'</h4><p id="gcDay"></p></div>'+
+        '<div class="gc-keys"><div class="gc-key"><span><i style="background:'+HS+'"></i>Honest Screens</span><b id="gcHs"></b></div><div class="gc-key"><span><i style="background:'+BM+'"></i>S&amp;P 500</span><b id="gcBm"></b></div></div></div>'+
+        '<div class="gc-plot" id="gcPlot" tabindex="0" role="img"></div>'+
+        '<p class="gc-note">Total tracked gain: the first alerts at each day&#39;s close until they were sold in June 2026, then the logged total and every sale on its date. An open position counts only once it is sold. S&amp;P 500 is the fund SPY, price only, counted the same way. Move across the chart, or use the arrow keys, to read any day.</p>';
+      var plot=document.getElementById('gcPlot'), last=pts[pts.length-1];
+      plot.setAttribute('aria-label','Line chart of the total tracked gain and the S&P 500 from '+day(pts[0].d)+' to '+day(last.d)+'. Latest: Honest Screens '+pc(last.g)+', S&P 500 '+pc(last.b)+'.');
+      draw(); read(-1);
+      function at(e){ if(!geo) return; var r=plot.getBoundingClientRect(), x=(e.clientX-r.left)*(geo.W/r.width), t=geo.t0+(x-geo.L)/geo.pw*(geo.t1-geo.t0), lo=0, hi=pts.length-1;
+        while(hi-lo>1){var mid=(lo+hi)>>1; if(pts[mid].t<t) lo=mid; else hi=mid}
+        read(Math.abs(pts[lo].t-t)<=Math.abs(pts[hi].t-t)?lo:hi); }
+      plot.addEventListener('pointermove',at); plot.addEventListener('pointerdown',at);
+      plot.addEventListener('pointerleave',function(e){ if(e.pointerType!=='touch') read(-1) });
+      plot.addEventListener('blur',function(){read(-1)});
+      plot.addEventListener('keydown',function(e){ var k=e.key, i=cur<0?pts.length-1:cur;
+        if(k==='ArrowLeft') i=Math.max(0,i-1); else if(k==='ArrowRight') i=Math.min(pts.length-1,i+1); else if(k==='Home') i=0; else if(k==='End') i=pts.length-1; else if(k==='Escape'){read(-1);return} else return;
+        e.preventDefault(); read(i); });
+      var timer=null; window.addEventListener('resize',function(){clearTimeout(timer);timer=setTimeout(function(){var keep=cur;draw();read(keep)},120)});
+    }
+    // the plot: a grid, the two lines with a soft fill under each, month labels along the bottom and percent labels on the right
+    function draw(){
+      var plot=document.getElementById('gcPlot'), W=Math.max(280,Math.round(plot.clientWidth)), H=W<520?250:330, L=6, R=46, T=10, B=24, pw=W-L-R, ph=H-T-B;
+      var lo=0, hi=0; pts.forEach(function(p){lo=Math.min(lo,p.g,p.b);hi=Math.max(hi,p.g,p.b)});
+      var span=(hi-lo)||1, pad=span*0.06; hi+=pad; if(lo<0) lo-=pad;
+      var steps=[5,10,20,25,50,100,200,250,500,1000], step=steps[steps.length-1]; for(var i=0;i<steps.length;i++){ if((hi-lo)/steps[i]<=6){step=steps[i];break} }
+      var t0=pts[0].t, t1=pts[pts.length-1].t;
+      function X(t){return L+(t-t0)/((t1-t0)||1)*pw}
+      function Y(v){return T+(hi-v)/(hi-lo)*ph}
+      geo={W:W,H:H,L:L,R:R,T:T,B:B,pw:pw,ph:ph,t0:t0,t1:t1,X:X,Y:Y};
+      var s='<svg viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" aria-hidden="true"><defs><linearGradient id="gcFillHs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6bf0" stop-opacity=".30"/><stop offset="1" stop-color="#2f6bf0" stop-opacity=".02"/></linearGradient>'+
+        '<linearGradient id="gcFillBm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8492ad" stop-opacity=".26"/><stop offset="1" stop-color="#8492ad" stop-opacity=".04"/></linearGradient></defs>';
+      for(var v=Math.ceil(lo/step)*step; v<=hi; v+=step){ var y=Y(v).toFixed(1);
+        s+='<line class="'+(v===0?'gc-zero':'gc-grid')+'" x1="'+L+'" x2="'+(L+pw)+'" y1="'+y+'" y2="'+y+'"/><text x="'+(L+pw+8)+'" y="'+y+'" dominant-baseline="middle">'+v+'%</text>'; }
+      // a label at the start of a month, as many as fit
+      var months=[], d=new Date(t0); d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1));
+      while(d.getTime()<=t1){months.push(d.getTime());d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1))}
+      var every=Math.max(1,Math.ceil(months.length/Math.max(2,Math.floor(pw/74))));
+      months.forEach(function(m,i){ if(i%every) return; var x=X(m), dt=new Date(m); if(x>L+pw-18) return;
+        s+='<line class="gc-grid" x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+(T+ph)+'" y2="'+(T+ph+4)+'"/><text x="'+x.toFixed(1)+'" y="'+(H-6)+'" text-anchor="middle">'+MON[dt.getUTCMonth()]+" '"+String(dt.getUTCFullYear()).slice(2)+'</text>'; });
+      function path(k){return pts.map(function(p,i){return (i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p[k]).toFixed(1)}).join('')}
+      var base=Y(Math.max(lo,0)).toFixed(1), close='L'+X(t1).toFixed(1)+' '+base+'L'+X(t0).toFixed(1)+' '+base+'Z';
+      s+='<path d="'+path('b')+close+'" fill="url(#gcFillBm)"/><path d="'+path('g')+close+'" fill="url(#gcFillHs)"/>'+
+        '<path id="gcPathB" d="'+path('b')+'" fill="none" stroke="'+BM+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
+        '<path id="gcPathH" d="'+path('g')+'" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke:'+HS+'"/>'+
+        '<g id="gcMark" style="display:none"><line id="gcLine" class="gc-zero" y1="'+T+'" y2="'+(T+ph)+'"/><circle id="gcDotB" r="4.5" fill="'+BM+'" stroke-width="2" style="stroke:var(--card)"/><circle id="gcDotH" r="4.5" stroke-width="2" style="fill:'+HS+';stroke:var(--card)"/></g></svg>'+
+        '<div class="gc-tip" id="gcTip" hidden></div>';
+      plot.innerHTML=s;
+    }
+    // show one day: the two boxes, the line and dots, and the note beside the pointer. -1 goes back to the latest day.
+    function read(i){
+      cur=i; var on=i>=0&&i<pts.length, p=pts[on?i:pts.length-1];
+      document.getElementById('gcHs').textContent=pc(p.g); document.getElementById('gcBm').textContent=pc(p.b);
+      document.getElementById('gcDay').textContent=(on?'':'Latest: ')+day(p.d);
+      var mark=document.getElementById('gcMark'), tip=document.getElementById('gcTip'); if(!mark||!tip||!geo) return;
+      mark.style.display=on?'':'none'; tip.hidden=!on; if(!on) return;
+      var x=geo.X(p.t), line=document.getElementById('gcLine'); line.setAttribute('x1',x.toFixed(1)); line.setAttribute('x2',x.toFixed(1));
+      var dh=document.getElementById('gcDotH'), db=document.getElementById('gcDotB');
+      dh.setAttribute('cx',x.toFixed(1)); dh.setAttribute('cy',geo.Y(p.g).toFixed(1)); db.setAttribute('cx',x.toFixed(1)); db.setAttribute('cy',geo.Y(p.b).toFixed(1));
+      var gap=p.g-p.b;
+      tip.innerHTML='<b>'+day(p.d)+'</b><span><i style="background:'+HS+'"></i>Honest Screens<em>'+pc(p.g)+'</em></span><span><i style="background:'+BM+'"></i>S&amp;P 500<em>'+pc(p.b)+'</em></span><u>'+(gap>=0?'Ahead by ':'Behind by ')+Math.abs(gap).toFixed(2)+' points</u>';
+      var box=document.getElementById('gcPlot'), scale=box.clientWidth/geo.W, px=x*scale, w=tip.offsetWidth;
+      // beside the line, on whichever side has room; on a narrow screen with room on neither side the boxes above carry the reading
+      var right=px+14+w<=box.clientWidth-geo.R*scale, left=px-14-w>=0;
+      if(!right&&!left) tip.hidden=true; else tip.style.left=Math.round(right?px+14:px-14-w)+'px';
+    }
+    var sec=document.getElementById('stats-section');
+    if('IntersectionObserver' in window&&sec){ var io=new IntersectionObserver(function(en){ if(en.some(function(e){return e.isIntersecting})){io.disconnect();ask()} },{rootMargin:'700px 0px'}); io.observe(sec); }
+    else window.addEventListener('load',ask);
+  })();
 
   // ---- live portfolio pie chart ----
   // Current stock holdings as a share of the invested book (these add up to 100). Update this array when the concentration changes —
