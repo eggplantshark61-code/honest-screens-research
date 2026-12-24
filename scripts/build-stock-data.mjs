@@ -317,7 +317,7 @@ export function buildStock(meta, facts, subs) {
     }
     out.byYear = ends.slice(-10).map((e) => { const y = bal(e); return { fy: e, assets: r2(y.assets, 0), liab: r2(y.liab, 0), cash: r2(y.cashAll, 0), debt: r2(y.debt, 0) }; }).filter((y) => y.assets != null && y.liab != null);
   }
-  out.hist = ends.slice(-10).map((e) => { const r = near(ann.rev, e), n = near(ann.ni, e), o = near(ann.oi, e), gg = gpAt(e); return { fy: e, rev: r2(r, 0), ni: r2(n, 0), fcf: r2(fcfA.has(e) ? fcfA.get(e) : null, 0), gm: r2(pctOf(gg, r), 1), om: r2(pctOf(o, r), 1) }; });
+  out.hist = ends.slice(-10).map((e) => { const r = near(ann.rev, e), n = near(ann.ni, e), o = near(ann.oi, e), gg = gpAt(e); return { fy: e, rev: r2(r, 0), ni: r2(n, 0), fcf: r2(fcfA.has(e) ? fcfA.get(e) : null, 0), gm: r2(pctOf(gg, r), 1), om: r2(pctOf(o, r), 1), eps: r2(near(ann.eps, e), 2) }; });
 
   out.fv = fairValue(instants(S.float).map((x) => [x.end, x.val]), out.hist, out.income, out.growth.rev, out.hdr, out.periodEnd, out.cur === 'USD' && S.float.unit === 'USD');
 
