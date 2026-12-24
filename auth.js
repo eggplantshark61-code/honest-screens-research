@@ -16,7 +16,7 @@
   var UNLOCK_KEY = 'hsr_unlocked_v1';      // the pages' own "show the members' sections" switch
   var VIA_KEY = 'hsr_via_login_v1';        // set when that switch was turned on by a sign-in
   var CACHE_KEY = 'hsr_account_v1';        // last known account, used if the check cannot be reached
-  var PAGES = /^(index|portfolio|stock|updates|top|screener|neural|recent|markets|method|account|admin)\.html(#[A-Za-z0-9_.\-]*)?$/;
+  var PAGES = /^(index|portfolio|paper|stock|updates|top|screener|neural|recent|markets|method|account|admin)\.html(#[A-Za-z0-9_.\-]*)?$/;
 
   var configured = !!(CFG.url && CFG.key);
   // A password-reset link is meant to open reset.html. If it lands on another page (it falls back

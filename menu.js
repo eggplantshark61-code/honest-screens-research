@@ -21,6 +21,7 @@
     doc: '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20V3.5Z"/><path d="M14 3.5V8h4"/><path d="M10 12.5h5M10 16h5"/>',
     bars: '<path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/>',
     pulse: '<path d="M3 13h4l2.5-7 4 13 2.5-6H21"/>',
+    wallet: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"/><path d="M4 7V6a2 2 0 0 1 2-2h10"/><path d="M16 13.5h.01"/>',
     user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.5-5.5 7-5.5s6.2 1.9 7 5.5"/>',
     plus: '<circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/>',
     out: '<path d="M10 4.5H6.5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1H10"/><path d="M14.5 8.5 18 12l-3.5 3.5M18 12H9.5"/>',
@@ -65,6 +66,7 @@
     { label: 'Portfolio', icon: 'layers', key: 'portfolio', sub: [
       { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' }
     ] },
+    { label: 'My portfolio', icon: 'wallet', href: 'paper.html', page: 'paper.html' },
     { label: 'Markets', icon: 'pulse', href: 'markets.html', page: 'markets.html' },
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', href: 'research.html', page: 'research.html' },
@@ -506,7 +508,7 @@
 (function () {
   if (typeof document === 'undefined' || window.HSFit) return;
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  if (['top.html', 'screener.html', 'neural.html', 'portfolio.html'].indexOf(page) < 0) return;
+  if (['top.html', 'screener.html', 'neural.html', 'paper.html', 'portfolio.html'].indexOf(page) < 0) return;
   var canZoom = false; try { canZoom = !!(window.CSS && CSS.supports && CSS.supports('zoom', '0.5')); } catch (e) {}
   var root = document.documentElement, queued = false;
   // how wide each kind of table is drawn before it is scaled down

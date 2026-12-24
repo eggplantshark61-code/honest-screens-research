@@ -295,6 +295,7 @@
 
     <div id="topContent" data-nosnippet style="display:none">
       <div id="nnTest"></div>
+      <div id="nnLive"></div>
       <div id="trBody"><p class="tr-msg">Loading the scores&hellip;</p></div>
     </div>
 
@@ -348,10 +349,11 @@
     }
     loading=true;
     var one=function(q){return q.then(function(r){return r.error||!r.data||!r.data[0]?null:r.data[0]},function(){return null})};
-    Promise.all([one(HS.client.from('screener').select('data,updated_at').limit(1)),one(HS.client.from('neural_model').select('data,updated_at').limit(1))]).then(function(a){
+    var record=HS.client.from('neural_log').select('day,scored,out').order('day',{ascending:false}).limit(60).then(function(r){return r.error?null:(r.data||[])},function(){return null});
+    Promise.all([one(HS.client.from('screener').select('data,updated_at').limit(1)),one(HS.client.from('neural_model').select('data,updated_at').limit(1)),record]).then(function(a){
       loading=false;
       var d=a[0]&&a[0].data,cols=d&&Array.isArray(d.cols)?d.cols:null;model=a[1]&&a[1].data&&a[1].data.nets?a[1].data:null;
-      drawTest();
+      drawTest();drawLive(a[2]);
       if(!model){message('The networks have not been trained yet. The scores appear after the training job has run once and the next Friday scan has used it.');return}
       var list=cols&&Array.isArray(d.rows)?d.rows.map(function(r){var o={};for(var i=0;i<cols.length;i++)o[cols[i]]=r[i];return o}).filter(function(o){return /^[A-Z][A-Z.\-]{0,7}$/.test(o.t)&&has(o.nu)&&has(o.nd)&&has(o.p)}):[];
       if(!list.length){message('The networks are trained, and the scores will appear after the next Friday scan.');return}
@@ -394,6 +396,26 @@
       (weak?'<b>In this test the scores did little better than chance, so treat them as unproven.</b> ':'')+
       'What the test leaves out: the companies are today\'s largest, so ones that failed or were taken over along the way are missing, which flatters the past; no trading costs are counted; and a pattern that held in one year can stop holding. '+
       'The networks see price, volume, the S&amp;P 500 fund SPY, and the dates of each company\'s SEC filings (8-K news, results and insiders\' Form 4s)'+(model.groups&&model.groups.short?', and the share of off-exchange volume sold short, from FINRA\'s daily files':'')+'. They do not read the news itself. A score is a pattern match, not a forecast, and not advice.</p>';
+  }
+  // ---- the live record: each Friday's scores as they were published, measured 21 trading days later and never revised
+  function drawLive(weeks){
+    var el=document.getElementById('nnLive');if(!el)return;
+    if(!model||weeks===null){el.innerHTML='';return}
+    var head='<div class="group-head" style="margin-bottom:12px"><h3 style="font-size:1.2rem;font-weight:800">Live record</h3><span>Scores as published, measured 21 trading days later</span></div>';
+    if(!weeks.length){el.innerHTML=head+'<p class="nn-caveat">The live record starts with the next Friday scan. Each week\'s scores are kept exactly as published, and 21 trading days later they are measured: how often the stocks scored 90 or more went on to make the move, against how often any scored stock did. The first result appears about five weeks after the first scan.</p>';return}
+    var done=weeks.filter(function(w){return w.out&&w.out.up&&w.out.dn}),tot={n:0,ub:0,db:0,un:0,uh:0,dn:0,dh:0};
+    done.forEach(function(w){var o=w.out;tot.n+=o.n;tot.ub+=o.up.base*o.n;tot.db+=o.dn.base*o.n;tot.un+=o.up.n;tot.uh+=o.up.hits;tot.dn+=o.dn.n;tot.dh+=o.dn.hits});
+    var pc=function(a,b){return b?(Math.round(a/b*1000)/10)+'%':'&ndash;'},v=function(x){return has(x)?x+'%':'&ndash;'},h=head;
+    if(done.length)h+='<p class="nn-caveat" style="margin-bottom:12px">Over the <b>'+done.length+'</b> week'+(done.length===1?'':'s')+' measured so far: of '+tot.un.toLocaleString('en-US')+' stocks scored 90 or more for a rise, <b>'+pc(tot.uh,tot.un)+'</b> went on to rise 8% or more, against <b>'+pc(tot.ub,tot.n*100)+'</b> of all scored stocks. Of '+tot.dn.toLocaleString('en-US')+' scored 90 or more for a fall, <b>'+pc(tot.dh,tot.dn)+'</b> went on to fall 8% or more, against <b>'+pc(tot.db,tot.n*100)+'</b> of all. '+(done.length<8?'That is too few weeks to judge by. ':'')+'Companies that stopped trading before the 21 days were up are not counted.</p>';
+    else h+='<p class="nn-caveat" style="margin-bottom:12px">No week has reached its 21 trading days yet. The first result appears about five weeks after the first scan.</p>';
+    h+='<div class="tcard" style="margin-bottom:26px"><table class="pt tr nnl" data-fit-w="820"><thead><tr><th>Scores of</th><th class="num">Companies</th><th class="num">Rise: scored 90+</th><th class="num">Rise: all</th><th class="num">Fall: scored 90+</th><th class="num">Fall: all</th><th class="num">Measured to</th></tr></thead><tbody>';
+    weeks.slice(0,26).forEach(function(w){var o=w.out&&w.out.up?w.out:null;
+      h+='<tr><td data-label="Scores of">'+dayOf(w.day)+'</td><td class="num" data-label="Companies">'+Number(o?o.n:w.scored).toLocaleString('en-US')+'</td>'+
+        (o?'<td class="num" data-label="Rise: scored 90+"><b>'+v(o.up.top)+'</b><small class="sub">'+o.up.hits+' of '+o.up.n+'</small></td><td class="num" data-label="Rise: all">'+v(o.up.base)+'</td><td class="num" data-label="Fall: scored 90+"><b>'+v(o.dn.top)+'</b><small class="sub">'+o.dn.hits+' of '+o.dn.n+'</small></td><td class="num" data-label="Fall: all">'+v(o.dn.base)+'</td><td class="num" data-label="Measured to">'+dayOf(o.to)+'</td>'
+          :'<td class="num" colspan="5" data-label="Result"><span class="tr-none">Waiting for its 21 trading days</span></td>')+'</tr>'});
+    h+='</tbody></table></div>';
+    el.innerHTML=h;
+    if(window.HSFit&&window.HSFit.refresh)window.HSFit.refresh();
   }
   document.getElementById('nnTest').addEventListener('mouseover',function(e){var g=e.target.closest?e.target.closest('g.col'):null;if(g){var p=g.closest('.nn-card').querySelector('.nn-read');if(p)p.innerHTML='<b>'+esc(g.getAttribute('data-read'))+'</b>'}});
   document.getElementById('nnTest').addEventListener('focusin',function(e){var g=e.target.closest?e.target.closest('g.col'):null;if(g){var p=g.closest('.nn-card').querySelector('.nn-read');if(p)p.innerHTML='<b>'+esc(g.getAttribute('data-read'))+'</b>'}});
