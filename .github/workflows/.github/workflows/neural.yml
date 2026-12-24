@@ -1,0 +1,41 @@
+name: Neural training
+
+# Trains the two neural networks behind Research > Neural screens and tests them on a year they have not seen.
+# Runs every Friday morning (before the market opens), so the Friday evening scan scores every company with the
+# newest networks. It can also be run by hand from the Actions tab.
+# It reads four years of daily prices for the 2,000 largest US-listed companies (about 2,050 Marketstack requests)
+# and each company's filing dates from the SEC, then trains. It takes about 30 to 60 minutes.
+
+on:
+  schedule:
+    - cron: '15 12 * * 5'   # 12:15 UTC on Fridays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neural-training
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Train and test the networks
+        env:
+          # A contact email, as the SEC asks of automated visitors (the same variable the other jobs use).
+          SEC_CONTACT: ${{ vars.SEC_CONTACT }}
+          # Leave this variable unset. Setting it to "on" adds FINRA's daily short sale volume files as an input;
+          # FINRA's terms make that data free for non-commercial use only, so check them before turning it on.
+          NEURAL_SHORT: ${{ vars.NEURAL_SHORT }}
+          # Both are GitHub secrets. Neither is ever written to the log.
+          MARKETSTACK_KEY: ${{ secrets.MARKETSTACK_KEY }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: node scripts/train-neural.mjs
