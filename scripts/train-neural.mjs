@@ -1,9 +1,10 @@
 // Honest Screens: training the two neural networks behind Research > Neural screens.
 //
-// Run by .github/workflows/neural.yml (weekly, before the Friday scan). It:
+// Run by .github/workflows/neural.yml (once a month, and by hand from the Actions tab). It:
 //
-//   1. takes the largest US-listed companies on the SEC's list and reads four years of their daily prices and volume
-//      from Marketstack, with the S&P 500 fund SPY for the market;
+//   1. takes the 2,000 largest US-listed companies on the SEC's list and reads about four years of their daily prices
+//      and volume from Marketstack, with the S&P 500 fund SPY for the market. That is ONE Marketstack request per
+//      company, about 2,000 in all, and the job stops itself if it would ever use more than BUDGET;
 //   2. reads each company's recent SEC filings (when it filed news on Form 8-K, results, and insiders' Form 4s);
 //   3. cuts that history into examples: what a stock's picture looked like on a given day (the inputs in neural.js),
 //      and whether the stock went on to rise 8% or more, or fall 8% or more, over the next 21 trading days;
@@ -31,6 +32,7 @@ import { universeOf } from './build-top-stocks.mjs';
 import { dailyBars, shortVolume, back } from './neural-data.mjs';
 
 const N = createRequire(import.meta.url)('../neural.js');
+export const BUDGET = 2600;   // the most Marketstack requests one training run may make
 export const STOCKS = 2000, YEARS = 4, STEP = 5, FOLDS = 3, FOLD_DAYS = 122, EMBARGO_DAYS = 31, MIN_PRICE = 2, MIN_DOLLARS = 1e6;
 
 // a repeatable source of random numbers, so the same history trains the same network
@@ -151,16 +153,18 @@ export function train(D, groups, { log = () => {}, seed = 1, epochs = 30, folds 
     mean: Array.from(sc.mean, r6), std: Array.from(sc.std, r6), nets: { up: up.net, dn: dn.net }, q: { up: qu, dn: qd }, stats };
 }
 
-export async function run({ db, get, getText = null, key, fetchFn = fetch, log = console.log, now = new Date(), stocks = STOCKS, years = YEARS, step = STEP, short = false, secRate = 8, lanes = 3, pause = 200, seed = 1, epochs = 30 }) {
+export async function run({ db, get, getText = null, key, fetchFn = fetch, log = console.log, now = new Date(), stocks = STOCKS, years = YEARS, step = STEP, short = false, secRate = 8, lanes = 3, pause = 100, seed = 1, epochs = 30, budget = BUDGET }) {
   const list = universeOf(await get('https://www.sec.gov/files/company_tickers.json'), stocks);
   if (!list.length) throw new Error('The SEC list of companies could not be read.');
   const today = now.toISOString().slice(0, 10), from = back(today, Math.round(years * 365.25) + 10);
   // the market first: without SPY there is nothing to measure a stock against
-  let M = null; await dailyBars({ tickers: ['SPY'], from, to: today, key, fetchFn, lanes: 1, pause, log, each: (t, rows) => { M = N.prepare(rows); } });
+  const used = { n: 0 };   // Marketstack requests made, counted the way Marketstack counts them
+  let M = null; await dailyBars({ tickers: ['SPY'], from, to: today, key, fetchFn, lanes: 1, pause, log, budget, used, each: (t, rows) => { if (rows) M = N.prepare(rows); } });
   if (!M || M.n < N.YEAR * 2) throw new Error('The market history (SPY) could not be read, so the model was left as it is.');
-  const byT = {}; const got = await dailyBars({ tickers: list.map((x) => x.t).filter((t) => t !== 'SPY'), from, to: today, key, fetchFn, lanes, pause, log, each: (t, rows) => { const P = N.prepare(rows); if (P.n >= N.YEAR + N.HORIZON + 2) byT[t] = P; } });
+  const byT = {}; const got = await dailyBars({ tickers: list.map((x) => x.t).filter((t) => t !== 'SPY'), from, to: today, key, fetchFn, lanes, pause, log, budget, used, each: (t, rows) => { if (!rows) return; const P = N.prepare(rows); if (P.n >= N.YEAR + N.HORIZON + 2) byT[t] = P; } });
   const have = list.filter((x) => byT[x.t]);
-  log('Companies considered: ' + list.length + ', with enough price history: ' + have.length + ' (' + (got.asked + 2) + ' price requests).');
+  log('Companies considered: ' + list.length + ', with enough price history: ' + have.length + '. Marketstack requests used: ' + used.n + '.');
+  if (got.stopped) throw new Error('The run reached its limit of ' + budget + ' Marketstack requests, so the model was left as it is.');
   if (have.length < Math.min(200, list.length * 0.25)) throw new Error('Too few price histories came back from Marketstack, so the model was left as it is.');
   // when each company filed news with the SEC, no faster than the SEC allows
   let slot = 0; const gap = secRate > 0 && isFinite(secRate) ? 1000 / secRate : 0, E = {}; let at = 0, noFilings = 0;
@@ -178,7 +182,7 @@ export async function run({ db, get, getText = null, key, fetchFn = fetch, log =
   log('Out of sample, ' + s.testFrom + ' to ' + s.testTo + '. ' + line('Rises', s.up) + '. ' + line('Falls', s.dn) + '.');
   await db.call('POST', 'neural_model?on_conflict=id', [{ id: true, data: model, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
   log('Model saved.');
-  return { considered: list.length, have: have.length, examples: D.n, groups, stats: s, asked: got.asked + 2 };
+  return { considered: list.length, have: have.length, examples: D.n, groups, stats: s, asked: used.n };
 }
 
 async function main() {

@@ -4,16 +4,27 @@
 // list (about 6,000 have a closing price), gets each one's prices from Marketstack and its filings from the SEC,
 // works out the same figures the stock pages show, and keeps the 1,000 with the best score.
 //
-// ONE SCAN FEEDS EVERY SCREEN. The prices are asked for once: the latest close, then one year of daily bars for
-// each company. Everything else is worked out from those: the price six and twelve months ago, the 52-week high and
-// low, and the chart reading. The Top ranked list, the Screener, its ready-made screens (the bargain screens and
+// ONE SCAN FEEDS EVERY SCREEN, AND EACH COMPANY COSTS ONE MARKETSTACK REQUEST. Marketstack counts every ticker named
+// in a call, on every page of the answer, so prices are asked for one company at a time: a single call returns up to
+// 1,000 daily bars (about four years), and that one answer gives everything the scan needs from prices: the latest
+// close, the price six and twelve months ago, the 52-week high and low, the last three year-end closes, the chart
+// reading and the neural inputs. The Top ranked list, the Screener and its ready-made screens (the bargain screens and
 // the chart screens) and the Neural screens all read the rows this one run saves.
+//
+// Tickers found to have no prices at Marketstack, or no figures at the SEC (funds, warrants, shells), are remembered
+// with the day they were tried and left alone for SKIP_DAYS, so they do not cost a request every week. The first run
+// asks about every ticker on the SEC's list (about 9,000 requests); later runs ask about the 6,000 or so that have
+// prices and figures, plus anything new. The run stops itself, saving nothing, if it would ever pass SCAN_BUDGET.
 //
 // THE NEURAL READING. If a trained model is saved (the Neural training job saves one), each company with a year of
 // bars, a price of $2 or more and at least $1 million a day traded gets two scores from 0 to 100: how it stands among
 // every company scanned for the network's "rise of 8% or more in 21 trading days" and for its "fall of 8% or more".
 // What the stock page needs to work the reading out again by the minute (each company's filing dates, and the table
 // that turns a probability into a score) is saved beside it (neural_ctx).
+//
+// THE LIVE RECORD. Each week's scores are also kept as they were published (neural_log). Once 21 trading days have
+// passed, a later scan measures that week from the bars it already has: how often the companies scored 90 or more
+// went on to make the 8% move, against how often any scored company did. Nothing is revised afterwards.
 //
 // The score is the plain average of three parts, each from 0 to 100:
 //   rank       the overall score on the scorecard (financial strength, profitability, growth, value and
@@ -53,7 +64,9 @@ const Ranks = createRequire(import.meta.url)('../ranks.js');   // the scorecard,
 const Chart = createRequire(import.meta.url)('../chart.js');
 const Neural = createRequire(import.meta.url)('../neural.js'); // the neural reading's inputs and networks, as on the stock page   // the chart reading and the Elliott wave count, as on the stock page
 export const UNIVERSE = 9000, KEEP = 1000, WARM = 200;
-export const HIST_DAYS = 400;    // one year of daily bars and four weeks to spare: the close a year ago is among them, and the neural reading has its 253 bars
+export const HIST_DAYS = 1480;   // how far back the one call per company reaches: about four years, which is the 1,000 bars a call may return
+export const SCAN_BUDGET = 12000; // the most Marketstack requests one scan may make
+export const SKIP_DAYS = 28;      // how long a ticker with no prices or no figures is left alone before it is tried again
 export const CHART_DAYS = 183;   // the stock page's chart opens on six months of daily bars; the reading is of that view
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const short = (iso) => { const p = String(iso).slice(0, 10).split('-'); return MON[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; };
@@ -87,7 +100,7 @@ export const SCREEN_COLS = ['t', 'n', 'ind', 'sec', 'ex', 'p', 'mc', 'rev', 'ni'
   'g', 'gp', 'm', 'd', 'm6', 'y1', 's', 'q',
   // for the bargain screens: enterprise value to free cash flow; years in a row free cash flow has risen; debt to free
   // cash flow, and whether that fell over the year (1) or not (0); market value as a percentage of net current asset
-  // value; price to tangible book; the P/E as a percentage of its highest year-end P/E in five years; how far the
+  // value; price to tangible book; the P/E as a percentage of its highest year-end P/E in the last three years; how far the
   // price is above its 52-week low and below its 52-week high, in percent
   'evfcf', 'fcfup', 'dfcf', 'dfcfdn', 'ncav', 'ptb', 'pe5', 'l52', 'h52',
   // the neural scores, 0 to 100: for a rise, and for a fall
@@ -173,8 +186,8 @@ export function screenObj(d, sic, top, chart, more) {
   const curAssets = sh.split && isN(own.cash) && isN(own.recv) && isN(own.curOther) ? own.cash + own.recv + own.curOther : null;
   const ncavVal = curAssets !== null && isN(sh.liab) ? curAssets - sh.liab : null;
   const tangible = isN(sh.equity) ? sh.equity - (isN(own.goodwill) ? own.goodwill : 0) - (isN(own.intang) ? own.intang : 0) : null;
-  // the highest P/E at a year end in the last five years: that year's last close over the earnings per share of the
-  // fiscal year that ended in it. An approximation of the five-year peak, from five closes rather than every day.
+  // the highest P/E at a year end in the last three years: that year's last close over the earnings per share of the
+  // fiscal year that ended in it. An approximation of the peak, from year-end closes rather than every day.
   let peak = null; const ye = (more && more.yearEnd) || {};
   // (where a year's earnings per share were not reported as such, profit over today's share count stands in)
   for (const x of hs) { const y = String(x.fy || '').slice(0, 4), e = x.eps > 0 ? x.eps : (x.ni > 0 && h.shares > 0 ? x.ni / h.shares : null); if (ye[y] > 0 && e > 0) { const v = ye[y] / e; if (peak === null || v > peak) peak = v; } }  const o = {
@@ -210,129 +223,112 @@ export function universeOf(tickers, size = UNIVERSE) {
   return out;
 }
 
-export async function run({ db, get, key, fetchFn = fetch, log = console.log, now = new Date(), size = UNIVERSE, keep = KEEP, workers = 8, pause = 100, secRate = 8, warm = null, warmPause = 250, warmTop = WARM, charts = true, lanes = 3, msPause = 200, getText = null, neural = true }) {
+export async function run({ db, get, key, fetchFn = fetch, log = console.log, now = new Date(), size = UNIVERSE, keep = KEEP, workers = 8, pause = 0, secRate = 8, msRate = 4, warm = null, warmPause = 250, warmTop = WARM, charts = true, getText = null, neural = true, budget = SCAN_BUDGET }) {
   const list = universeOf(await get('https://www.sec.gov/files/company_tickers.json'), size);
   if (!list.length) throw new Error('The SEC list of companies could not be read.');
-  // closing prices, a hundred tickers at a time
-  const price = {}, adjNow = {}; let priceDate = '';
-  const adj = (row) => (typeof row.adj_close === 'number' && row.adj_close > 0 ? row.adj_close : typeof row.close === 'number' && row.close > 0 ? row.close : null);   // split-adjusted, as the price history is
-  for (let i = 0; i < list.length; i += 100) {
-    const batch = list.slice(i, i + 100);
-    try {
-      const rows = (await msGet('/eod/latest', { symbols: batch.map((x) => msSymbol(x.t)).join(','), limit: 1000 }, key, fetchFn)).data || [];
-      for (const row of rows) { const sym = String(row.symbol || '').toUpperCase(), c = typeof row.close === 'number' && row.close > 0 ? row.close : null, d = String(row.date || '').slice(0, 10);
-        if (c !== null && !(sym in price)) { price[sym] = c; adjNow[sym] = adj(row); if (d > priceDate) priceDate = d; } }
-    } catch (e) { log('Prices for ' + batch[0].t + ' to ' + batch[batch.length - 1].t + ' not available (' + e.message + ')'); }
-    await new Promise((res) => setTimeout(res, 250));
-  }
   const back = (iso, days) => new Date(Date.parse(iso + 'T00:00:00Z') - days * 86400000).toISOString().slice(0, 10);
-  const priced = list.filter((x) => msSymbol(x.t) in price);
-  log('Companies considered: ' + list.length + ', with a closing price: ' + priced.length + (priceDate ? ' (' + short(priceDate) + ')' : ''));
-  if (priced.length < list.length * 0.25) throw new Error('Too few closing prices came back from Marketstack, so the list was left as it is.');
-  // One year of daily bars for every priced company: a hundred tickers a request, a thousand rows a page, newest
-  // first, a few batches at a time. Prices are the split-adjusted ones, as on the stock page's chart. These bars are
-  // asked for once and serve everything: the price six and twelve months ago (momentum), the 52-week high and low,
-  // and the chart reading. If a batch cannot be read in full, its companies go without those figures this week.
-  const hist = {}, days = {}; let histAsked = 0;
-  if (charts && priceDate) {
-    const from = back(priceDate, HIST_DAYS), pos = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : null), batches = [];
-    for (let i = 0; i < priced.length; i += 100) batches.push(priced.slice(i, i + 100));
-    let at = 0;
-    const lane = async () => { for (;;) { const batch = batches[at++]; if (!batch) return; const syms = batch.map((x) => msSymbol(x.t)), got1 = {};
-      try {
-        for (let offset = 0, page = 0; page < 60; page++) {
-          const j = await msGet('/eod', { symbols: syms.join(','), date_from: from, date_to: priceDate, sort: 'DESC', limit: 1000, offset }, key, fetchFn); histAsked++;
-          const got = j.data || [];
-          for (const row of got) {
-            const sym = String(row.symbol || '').toUpperCase(), day = String(row.date || '').slice(0, 10), c = adj(row); if (c === null || !day) continue;
-            const f = pos(row.close) ? c / row.close : 1, o = pos(row.adj_open) || (pos(row.open) ? row.open * f : null), h = pos(row.adj_high) || (pos(row.high) ? row.high * f : null), l = pos(row.adj_low) || (pos(row.low) ? row.low * f : null);
-            const v = pos(row.adj_volume) || (pos(row.volume) ? row.volume / f : null);
-            (got1[sym] = got1[sym] || []).push([days[day] || (days[day] = day), o, h, l, c, v]);
-          }
-          offset += got.length; const total = j.pagination && +j.pagination.total;
-          if (got.length < 1000 || (total > 0 && offset >= total)) break;
-          await new Promise((res) => setTimeout(res, msPause));
-        }
-        for (const sym of Object.keys(got1)) hist[sym] = got1[sym];
-      } catch (e) { log('A year of prices for ' + batch[0].t + ' to ' + batch[batch.length - 1].t + ' not available (' + e.message + '), so those companies get no momentum, 52-week or chart figures'); }
-      await new Promise((res) => setTimeout(res, msPause)); } };
-    await Promise.all(Array.from({ length: Math.max(1, lanes) }, lane));
-  }
-  // from the bars: the close on or just before a date (within a week of it), and the year's high and low
+  const pos = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : null);
+  const used = { n: 0 }, today = now.toISOString().slice(0, 10);   // used.n: Marketstack requests made, counted the way Marketstack counts them
+  // The market first (SPY): its newest bar is the day the whole scan is priced at, and its days are the trading calendar.
+  let spy = null; await dailyBars({ tickers: ['SPY'], from: back(today, HIST_DAYS), to: today, key, fetchFn, lanes: 1, pause: 0, log, budget, used, each: (t, bars) => { spy = bars; } });
+  if (!spy || spy.length < 30) throw new Error('The market history (SPY) could not be read from Marketstack, so the list was left as it is.');
+  const priceDate = spy.reduce((m, b) => (b[0] > m ? b[0] : m), ''), asOf = short(priceDate), recent = back(priceDate, 7);
+  // The tickers found before to have no prices or no figures, and when. Those tried in the last SKIP_DAYS are left alone.
+  let skipped = {}; try { const r = await db.call('GET', 'screener?select=skip:data->skip&limit=1'); if (r && r[0] && r[0].skip && typeof r[0].skip === 'object') skipped = r[0].skip; } catch (e) { skipped = {}; }
+  const freshFrom = back(priceDate, SKIP_DAYS), skip = {}, byT = {};
+  for (const x of list) { byT[x.t] = x; if (typeof skipped[x.t] === 'string' && skipped[x.t] > freshFrom) skip[x.t] = skipped[x.t]; }
+  const todo = list.filter((x) => !skip[x.t] && x.t !== 'SPY');
+  log('Companies on the SEC list: ' + list.length + '. Left alone this week (no prices or no figures when last tried): ' + Object.keys(skip).length + '. To read: ' + todo.length + '.');
+  if (todo.length + used.n > budget) throw new Error('Reading ' + todo.length + ' companies would pass this run\'s limit of ' + budget + ' Marketstack requests, so nothing was asked for and the list was left as it is.');
+  // from one company's bars: the close on or just before a date (within a week of it), the year's high and low, the
+  // last close of each of the three years before this one (as it traded, to sit beside the earnings reported then)
   const closeOn = (bars, iso) => { let best = null; for (const b of bars) if (b[0] <= iso && (!best || b[0] > best[0])) best = b; return best && best[0] >= back(iso, 6) ? best[4] : null; };
-  const change = (sym, days) => { const bars = hist[sym]; if (!bars || !(adjNow[sym] > 0) || !priceDate) return null; const was = closeOn(bars, back(priceDate, days)); return was > 0 ? Math.round((adjNow[sym] / was - 1) * 1000) / 10 : null; };
-  const range52 = (sym) => { const bars = hist[sym]; if (!bars || !(adjNow[sym] > 0) || !priceDate) return {}; const from = back(priceDate, 365); let hi = 0, lo = Infinity, n = 0;
+  const changeOf = (bars, adjNow, days) => { const was = closeOn(bars, back(priceDate, days)); return was > 0 && adjNow > 0 ? Math.round((adjNow / was - 1) * 1000) / 10 : null; };
+  const range52 = (bars, adjNow) => { const from = back(priceDate, 365); let hi = 0, lo = Infinity, n = 0;
     for (const b of bars) { if (b[0] < from) continue; n++; const h = b[2] > 0 ? b[2] : b[4], l = b[3] > 0 ? b[3] : b[4]; if (h > hi) hi = h; if (l < lo) lo = l; }
-    return n >= 120 && hi > 0 && lo > 0 && lo < Infinity ? { l52: (adjNow[sym] / lo - 1) * 100, h52: (adjNow[sym] / hi - 1) * 100 } : {}; };
-  // The last close of each of the five years before this one, for the P/E against its five-year peak: one request per
-  // hundred tickers per year. These are the prices as they traded (not adjusted), to sit beside the earnings reported then.
-  const yearEnd = {}; let yearAsked = 0;
-  if (charts && priceDate) {
-    const y0 = +priceDate.slice(0, 4), jobs = [];
-    for (let y = y0 - 1; y >= y0 - 5; y--) for (let i = 0; i < priced.length; i += 100) jobs.push([y, priced.slice(i, i + 100)]);
-    let at = 0;
-    const lane = async () => { for (;;) { const job = jobs[at++]; if (!job) return; const [y, batch] = job;
-      try {
-        const got = (await msGet('/eod', { symbols: batch.map((x) => msSymbol(x.t)).join(','), date_from: y + '-12-24', date_to: y + '-12-31', sort: 'DESC', limit: 1000 }, key, fetchFn)).data || []; yearAsked++;
-        for (const row of got) { const sym = String(row.symbol || '').toUpperCase(), c = typeof row.close === 'number' && row.close > 0 ? row.close : null; if (c === null) continue; const m = (yearEnd[sym] = yearEnd[sym] || {}); if (!(y in m)) m[y] = c; }
-      } catch (e) { log('Closing prices at the end of ' + y + ' for ' + batch[0].t + ' to ' + batch[batch.length - 1].t + ' not available (' + e.message + ')'); }
-      await new Promise((res) => setTimeout(res, msPause)); } };
-    await Promise.all(Array.from({ length: Math.max(1, lanes) }, lane));
-  }
-  // ---- the neural reading: the saved model, the market's bars (SPY), and short sale volume if the model was trained with it
+    return n >= 120 && hi > 0 && lo > 0 && lo < Infinity ? { l52: (adjNow / lo - 1) * 100, h52: (adjNow / hi - 1) * 100 } : {}; };
+  const yearEnds = (raw) => { const out = {}, y0 = +priceDate.slice(0, 4), best = {};
+    for (const row of raw || []) { const d = String(row.date || '').slice(0, 10), y = +d.slice(0, 4), c = pos(row.close); if (!c || y >= y0 || y < y0 - 3 || d < y + '-12-24') continue; if (!best[y] || d > best[y]) { best[y] = d; out[y] = c; } }
+    return out; };
+  // ---- the neural reading: the saved model, the market's bars, and short sale volume if the model was trained with it
   let model = null, MKT = null, shorts = {}, neuralWhy = '';
-  if (neural && charts && priceDate) {
+  if (neural && charts) {
     model = await readModel(db);
     if (!Neural.usable(model)) { model = null; neuralWhy = 'no trained model is saved yet (run the Neural training workflow once)'; }
     else {
-      let spy = hist.SPY || null;
-      if (!spy) { try { await dailyBars({ tickers: ['SPY'], from: back(priceDate, HIST_DAYS), to: priceDate, key, fetchFn, lanes: 1, pause: msPause, each: (t, rows) => { spy = rows; } }); histAsked++; } catch (e) { spy = null; } }
-      MKT = spy ? Neural.prepare(spy) : null;
-      if (!MKT || MKT.n <= Neural.YEAR || MKT.day[MKT.n - 1] !== priceDate) { model = null; neuralWhy = 'the market history (SPY) could not be read'; }
+      MKT = Neural.prepare(spy);
+      if (MKT.n <= Neural.YEAR) { model = null; neuralWhy = 'the market history (SPY) is too short'; }
       else if (model.groups && model.groups.short) {
-        if (getText) shorts = await shortVolume({ days: MKT.day.slice(-70), tickers: priced.map((x) => x.t), getText, log });
-        if (Object.keys(shorts).length < priced.length * 0.3) log('Short sale volume was read for only ' + Object.keys(shorts).length + ' companies; the rest get a reading without it.');
+        if (getText) shorts = await shortVolume({ days: MKT.day.slice(-70), tickers: todo.map((x) => x.t), getText, log });
+        if (Object.keys(shorts).length < todo.length * 0.3) log('Short sale volume was read for only ' + Object.keys(shorts).length + ' companies; the rest get a reading without it.');
       }
     }
   }
+  // the weeks of published scores whose 21 trading days are now up, to be measured in this pass
+  const pend = [];
+  if (model && MKT && MKT.n > Neural.HORIZON + 1) {
+    try {
+      const due = await db.call('GET', 'neural_log?out=is.null&day=lte.' + MKT.day[MKT.n - 1 - Neural.HORIZON] + '&select=day,rows&order=day.asc&limit=8');
+      for (const r of due || []) { const i0 = Neural.at(MKT, String(r.day)); if (i0 < 0 || MKT.day[i0] !== String(r.day) || i0 + Neural.HORIZON >= MKT.n || !Array.isArray(r.rows)) continue;
+        const by = new Map(); for (const x of r.rows) if (Array.isArray(x)) by.set(x[0], [x[1], x[2]]);
+        pend.push({ day: String(r.day), d1: MKT.day[i0 + Neural.HORIZON], by, a: { n: 0, f: 0, up: 0, dn: 0, nu: 0, hu: 0, fu: 0, nd: 0, hd: 0, fd: 0 } }); }
+    } catch (e) { /* the record's table has not been set up yet */ }
+  }
   const scoredNow = [];   // [the Screener row, the Top ranked row, the rise probability, the fall probability]
   const ctxRows = [];     // what the stock page needs to work a company's reading out again
-  // filings and figures, a few companies at a time. The SEC allows ten requests a second; however many workers there
-  // are, no more than secRate requests a second leave here, each one taking the next free slot.
+  // The SEC allows ten requests a second; however many companies are in hand at once, no more than secRate requests a
+  // second leave here, each one taking the next free slot.
   let slot = 0; const gap = secRate > 0 && isFinite(secRate) ? 1000 / secRate : 0;
   const sec = async (u) => { if (gap) { const t = Date.now(), at = Math.max(t, slot); slot = at + gap; if (at > t) await new Promise((res) => setTimeout(res, at - t)); } return get(u); };
-  const asOf = priceDate ? short(priceDate) : '', rows = [], screen = []; let next = 0, failed = 0, built = 0, read = 0;
-  const work = async () => {
-    for (;;) {
-      const x = priced[next++]; if (!x) return;
-      try {
-        const id = String(x.cik).padStart(10, '0');
-        const subs = await sec('https://data.sec.gov/submissions/CIK' + id + '.json'); if (pause) await new Promise((res) => setTimeout(res, pause));
-        const facts = await sec('https://data.sec.gov/api/xbrl/companyfacts/CIK' + id + '.json'); if (pause) await new Promise((res) => setTimeout(res, pause));
-        if (!subs || !facts) continue;
-        const d = buildStock({ t: x.t, n: x.name, price: price[msSymbol(x.t)], priceDate: asOf }, facts, subs); built++;
-        const sym = msSymbol(x.t), m6 = change(sym, 182), y1 = change(sym, 365); if (m6 !== null || y1 !== null) d.px = { change: { m6, y1 } };   // what the stock page's momentum rank reads
-        const row = scoreOne(d, +subs.sic || 0); if (row) rows.push(row);
-        let chart = null; try { const bars = hist[msSymbol(x.t)]; if (bars) chart = chartRead(bars); } catch (e) { chart = null; }
-        if (chart) read++;
-        const obj = screenObj(d, +subs.sic || 0, row, chart, { ...range52(sym), yearEnd: yearEnd[sym] });
-        if (obj) { screen.push(obj); if (row) for (const k of TOP_EXTRA) if (obj[k] !== null && obj[k] !== undefined && obj[k] !== '') row[k] = obj[k]; }
-        if (obj && model && hist[sym]) {
-          try {
-            const P = Neural.prepare(hist[sym]), i = P.n - 1, E = Neural.eventsOf(Neural.filingsOf(subs)), S = shorts[x.t] || null;
-            const liquid = i >= 21 && P.day[i] === priceDate && P.c[i] >= 2 && (P.vs[i + 1] - P.vs[i - 20]) / 21 * P.c[i] >= 1e6;   // as in the training: thinly traded stocks are left out
-            const pr = liquid ? Neural.probs(model, Neural.inputs(model, P, i, MKT, E, S)) : null;
-            if (pr) scoredNow.push([obj, row, pr.up, pr.dn]);
-            // the filing days of the last 200 days and the short share of the last 63: enough for the page's reading
-            const from = Neural.dayNum(priceDate) - 200, keepE = { first: E.first, k8: E.k8.filter((d) => d > from), er: E.er.filter((d) => d > from), f4: E.f4.filter((d) => d > from) };
-            ctxRows.push({ t: x.t, data: S ? { E: keepE, S: { d: S.d.slice(-63), r: S.r.slice(-63) } } : { E: keepE } });
-          } catch (e) { /* no reading for this one */ }
-        }
-        delete hist[sym];   // its bars are not needed again
-      } catch (e) { failed++; }
-    }
+  const rows = [], screen = []; let failed = 0, built = 0, read = 0, priced = 0;
+  // One company: its bars (one Marketstack request), its filings and figures from the SEC, and everything worked out
+  // from them. Its bars are let go as soon as it is done.
+  const one = async (t, bars, raw, err) => {
+    const x = byT[t]; if (!x) return;
+    if (!bars) { if (!err) skip[t] = priceDate; return; }                 // Marketstack has no prices for it
+    let last = bars[0]; for (const b of bars) if (b[0] > last[0]) last = b;
+    if (last[0] < recent) { skip[t] = priceDate; return; }                 // it has stopped trading
+    const lastRaw = (raw || []).find((r) => String(r.date || '').slice(0, 10) === last[0]), price = lastRaw && pos(lastRaw.close) ? lastRaw.close : last[4], adjNow = last[4];
+    priced++;
+    try {
+      const id = String(x.cik).padStart(10, '0');
+      const subs = await sec('https://data.sec.gov/submissions/CIK' + id + '.json'); if (pause) await new Promise((res) => setTimeout(res, pause));
+      const facts = await sec('https://data.sec.gov/api/xbrl/companyfacts/CIK' + id + '.json'); if (pause) await new Promise((res) => setTimeout(res, pause));
+      if (!subs || !facts) { skip[t] = priceDate; return; }               // a fund, a trust or a shell: nothing to work out
+      const d = buildStock({ t: x.t, n: x.name, price, priceDate: asOf }, facts, subs); built++;
+      const m6 = changeOf(bars, adjNow, 182), y1 = changeOf(bars, adjNow, 365); if (m6 !== null || y1 !== null) d.px = { change: { m6, y1 } };   // what the stock page's momentum rank reads
+      const row = scoreOne(d, +subs.sic || 0); if (row) rows.push(row);
+      let chart = null; if (charts) { try { chart = chartRead(bars); } catch (e) { chart = null; } }
+      if (chart) read++;
+      const obj = screenObj(d, +subs.sic || 0, row, chart, charts ? { ...range52(bars, adjNow), yearEnd: yearEnds(raw) } : null);
+      if (!obj) { skip[t] = priceDate; return; }
+      screen.push(obj); if (row) for (const k of TOP_EXTRA) if (obj[k] !== null && obj[k] !== undefined && obj[k] !== '') row[k] = obj[k];
+      if (model) {
+        try {
+          const P = Neural.prepare(bars), i = P.n - 1, E = Neural.eventsOf(Neural.filingsOf(subs)), S = shorts[x.t] || null;
+          const liquid = i >= 21 && P.day[i] === priceDate && P.c[i] >= 2 && (P.vs[i + 1] - P.vs[i - 20]) / 21 * P.c[i] >= 1e6;   // as in the training: thinly traded stocks are left out
+          const pr = liquid ? Neural.probs(model, Neural.inputs(model, P, i, MKT, E, S)) : null;
+          if (pr) scoredNow.push([obj, row, pr.up, pr.dn]);
+          // the filing days of the last 200 days and the short share of the last 63: enough for the page's reading
+          const from = Neural.dayNum(priceDate) - 200, keepE = { first: E.first, k8: E.k8.filter((d) => d > from), er: E.er.filter((d) => d > from), f4: E.f4.filter((d) => d > from) };
+          ctxRows.push({ t: x.t, data: S ? { E: keepE, S: { d: S.d.slice(-63), r: S.r.slice(-63) } } : { E: keepE } });
+        } catch (e) { /* no reading for this one */ }
+      }
+      if (pend.length) {   // how this company did after an earlier week's scores
+        const due = pend.filter((p) => p.by.has(x.t));
+        if (due.length) { const cl = {}; for (const b of bars) cl[b[0]] = b[4];
+          for (const p of due) { const c0 = cl[p.day], c1 = cl[p.d1]; if (!(c0 > 0) || !(c1 > 0)) continue;
+            const f = c1 / c0 - 1, sc = p.by.get(x.t), a = p.a, up = f >= Neural.MOVE, dn = f <= -Neural.MOVE;
+            a.n++; a.f += f; if (up) a.up++; if (dn) a.dn++;
+            if (sc[0] >= 90) { a.nu++; a.fu += f; if (up) a.hu++; }
+            if (sc[1] >= 90) { a.nd++; a.fd += f; if (dn) a.hd++; } } }
+      }
+    } catch (e) { failed++; }
   };
-  await Promise.all(Array.from({ length: workers }, work));
+  const got = await dailyBars({ tickers: todo.map((x) => x.t), from: back(priceDate, HIST_DAYS), to: priceDate, key, fetchFn, lanes: workers, pause: 0, rate: msRate, log, budget, used, each: one });
+  log('Marketstack requests used: ' + used.n + ' (one for each company asked about, and one for SPY). With a recent price: ' + priced + (priceDate ? ' (' + asOf + ')' : '') + '.');
+  if (got.stopped) throw new Error('The run reached its limit of ' + budget + ' Marketstack requests, so the list was left as it is.');
+  if (priced < todo.length * 0.25) throw new Error('Too few closing prices came back from Marketstack, so the list was left as it is.');
   // every company's probability becomes a score: where it stands among all the companies read this week
   let star = null;
   if (model && scoredNow.length >= 20) {
@@ -344,15 +340,15 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
   const top = rows.slice(0, keep).map((row, i) => ({ r: i + 1, ...row }));
   log('Figures worked out for ' + built + ' companies (' + failed + ' could not be read), ' + rows.length + ' met the conditions, top ' + top.length + ' kept.');
   if (rows.length < Math.min(keep, 20)) throw new Error('Too few companies could be scored, so the list was left as it is.');
-  await db.call('POST', 'top_stocks?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, considered: list.length, priced: priced.length, scored: rows.length, rows: top }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+  await db.call('POST', 'top_stocks?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, considered: list.length, priced: built, scored: rows.length, rows: top }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
   log('Top ranked stocks saved. First: ' + top.slice(0, 5).map((x) => x.t + ' ' + x.s).join(', '));
-  if (charts) log('Chart readings worked out for ' + read + ' companies (' + histAsked + ' requests for a year of daily prices, ' + yearAsked + ' for year-end closes).');
+  if (charts) log('Chart readings worked out for ' + read + ' companies.');
   // The Screener's figures: every company worked out above, largest first.
   let screened = 0;
   try {
     screen.sort((a, b) => (b.mc || 0) - (a.mc || 0) || (a.t < b.t ? -1 : 1));
     const wide = screen.map((obj) => SCREEN_COLS.map((k) => (obj[k] === undefined ? null : obj[k])));
-    await db.call('POST', 'screener?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, cols: SCREEN_COLS, rows: wide }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+    await db.call('POST', 'screener?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, cols: SCREEN_COLS, rows: wide, skip }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
     screened = screen.length; log('Screener figures saved for ' + screened + ' companies.');
   } catch (e) { log('The Screener figures were not saved (' + String(e.message || e).slice(0, 120) + '). If the Screener has not been set up yet, run supabase-step17-screener.sql.'); }
   // The neural reading's leftovers, for the stock page: the score table, and each company's filing days.
@@ -364,6 +360,20 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
       neuralSaved = scoredNow.length; log('Neural scores worked out for ' + neuralSaved + ' companies.');
     } catch (e) { log('The neural scores are in the Screener figures, but what the stock page needs was not saved (' + String(e.message || e).slice(0, 120) + '). Run supabase-step28-neural.sql.'); }
   } else if (neural && charts) log('No neural scores this week: ' + (neuralWhy || 'too few companies could be read') + '.');
+  // The live record: this week's scores as published, and the outcome of each earlier week that is now due.
+  let recorded = 0, measured = 0;
+  if (star) {
+    try { await db.call('POST', 'neural_log?on_conflict=day', [{ day: priceDate, scored: scoredNow.length, model: model.built || null, rows: scoredNow.map((r) => [r[0].t, r[0].nu, r[0].nd]), updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' }); recorded = scoredNow.length; }
+    catch (e) { log('This week\'s neural scores were not added to the live record (' + String(e.message || e).slice(0, 100) + '). Run supabase-step29-paper-and-record.sql.'); }
+  }
+  for (const p of pend) {
+    const a = p.a; if (a.n < 20) continue;
+    const pc = (x, y) => (y ? Math.round(x / y * 1000) / 10 : null);
+    const out = { measured: priceDate, to: p.d1, n: a.n, avg: pc(a.f, a.n), up: { base: pc(a.up, a.n), top: pc(a.hu, a.nu), n: a.nu, hits: a.hu, avg: pc(a.fu, a.nu) }, dn: { base: pc(a.dn, a.n), top: pc(a.hd, a.nd), n: a.nd, hits: a.hd, avg: pc(a.fd, a.nd) } };
+    try { await db.call('PATCH', 'neural_log?day=eq.' + p.day, { out, updated_at: now.toISOString() }, { Prefer: 'return=minimal' }); measured++;
+      log('Neural record, scores of ' + p.day + ' measured to ' + p.d1 + ': rises ' + out.up.top + '% of the ' + out.up.n + ' scored 90 or more against ' + out.up.base + '% of all ' + out.n + '; falls ' + out.dn.top + '% of ' + out.dn.n + ' against ' + out.dn.base + '%.'); }
+    catch (e) { log('The neural record for ' + p.day + ' could not be saved (' + String(e.message || e).slice(0, 100) + ').'); }
+  }
   // Have the pages of the first stocks on the list built now, two at a time, so they open at once for members.
   let ready = 0, already = 0, missed = 0;
   if (warm) {
@@ -376,7 +386,7 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
     await Promise.all([lane(), lane()]);
     log(stop ? 'The stock pages were not built ahead: the "stock-lookup" function did not accept the request (deploy its latest version).' : 'Stock pages built ahead: ' + ready + ' new, ' + already + ' already up to date' + (missed ? ', ' + missed + ' could not be built' : '') + '.');
   }
-  return { considered: list.length, priced: priced.length, scored: rows.length, kept: top.length, screened, read, histAsked, yearAsked, ready, already, missed, neural: neuralSaved };
+  return { considered: list.length, asked: used.n, left: Object.keys(skip).length, priced, built, scored: rows.length, kept: top.length, screened, read, ready, already, missed, neural: neuralSaved, recorded, measured };
 }
 
 async function main() {

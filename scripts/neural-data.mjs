@@ -1,7 +1,7 @@
 // Honest Screens: fetching the history the neural reading is built on. Shared by the training job
 // (train-neural.mjs) and the Friday scan (build-top-stocks.mjs), so both read the same data the same way.
 //
-//   dailyBars      years of daily bars from Marketstack, a hundred tickers a request, a thousand rows a page
+//   dailyBars      up to four years of daily bars from Marketstack, one ticker a request (see HOW MARKETSTACK COUNTS)
 //   shortVolume    the share of off-exchange volume sold short, from FINRA's daily files (only when switched on)
 //   readModel      the saved model, from the database
 import { msGet, msSymbol } from './update-prices.mjs';
@@ -17,26 +17,37 @@ export function barOf(row, days) {
   return [days ? (days[day] || (days[day] = day)) : day, o, h, l, c, v];
 }
 
-// Daily bars for a list of tickers between two days. each(sym, rows) is called once per ticker as its batch
-// finishes, so the caller can boil the rows down and let them go. A batch that cannot be read in full is skipped.
-export async function dailyBars({ tickers, from, to, key, fetchFn = fetch, each, lanes = 3, pause = 200, log = () => {} }) {
-  const batches = [], days = {}; for (let i = 0; i < tickers.length; i += 100) batches.push(tickers.slice(i, i + 100));
-  let at = 0, asked = 0, failed = 0;
-  const lane = async () => { for (;;) { const batch = batches[at++]; if (!batch) return; const got = {};
-    try {
-      for (let offset = 0, page = 0; page < 200; page++) {
-        const j = await msGet('/eod', { symbols: batch.map(msSymbol).join(','), date_from: from, date_to: to, sort: 'DESC', limit: 1000, offset }, key, fetchFn); asked++;
-        const rows = j.data || [];
-        for (const row of rows) { const b = barOf(row, days); if (b) (got[String(row.symbol || '').toUpperCase()] = got[String(row.symbol || '').toUpperCase()] || []).push(b); }
-        offset += rows.length; const total = j.pagination && +j.pagination.total;
-        if (rows.length < 1000 || (total > 0 && offset >= total)) break;
-        if (pause) await new Promise((res) => setTimeout(res, pause));
-      }
-      for (const t of batch) { const rows = got[msSymbol(t)]; if (rows) await each(t, rows); }
-    } catch (e) { failed++; log('Prices for ' + batch[0] + ' to ' + batch[batch.length - 1] + ' not available (' + e.message + ')'); }
+// HOW MARKETSTACK COUNTS. Every ticker named in a call is counted as one request against the monthly allowance, and
+// a call that names a hundred tickers and is read over many pages is counted a hundred times for every page. So the
+// cheap way to read history is the opposite of batching: ONE ticker a call, up to the 1,000 rows a call may return
+// (about four years of trading days), and never a second page. That is one counted request per company.
+//
+// each(ticker, rows, raw) is called as each company's rows arrive (newest first), so the caller can boil them down
+// and let them go. rows are [day, open, high, low, close, volume] adjusted for splits; raw are the rows as Marketstack
+// sent them. A company with no rows gets each(ticker, null). `budget` is the most counted requests this read may make:
+// when it is used up, nothing more is asked for and `stopped` comes back true.
+export async function dailyBars({ tickers, from, to, rows = 1000, key, fetchFn = fetch, each, lanes = 3, pause = 100, log = () => {}, budget = Infinity, used = { n: 0 }, rate = 0 }) {
+  const days = {}; let at = 0, failed = 0, stopped = false, slot = 0; const gap = rate > 0 && isFinite(rate) ? 1000 / rate : 0;
+  // with several lanes, no more than `rate` requests a second leave here
+  const turn = async () => { if (!gap) return; const t = Date.now(), w = Math.max(t, slot); slot = w + gap; if (w > t) await new Promise((res) => setTimeout(res, w - t)); };
+  const one = async (t) => { for (let tries = 0; ; tries++) {
+    try { return await msGet('/eod', { symbols: msSymbol(t), date_from: from, date_to: to, sort: 'DESC', limit: Math.min(1000, rows) }, key, fetchFn); }
+    catch (e) { if (tries >= 1 || !/429|rate|too many|could not be reached|answered 5/i.test(e.message)) throw e; await new Promise((res) => setTimeout(res, 2500)); } } };
+  const lane = async () => { for (;;) {
+    if (used.n >= budget) { stopped = true; return; }
+    const t = tickers[at++]; if (t === undefined) return;
+    used.n++;   // counted by Marketstack whether or not it answers with rows
+    await turn();
+    try { const raw = (await one(t)).data || [], bars = []; for (const row of raw) { const b = barOf(row, days); if (b) bars.push(b); }
+      await each(t, bars.length ? bars : null, raw); }
+    catch (e) {
+      // a ticker Marketstack does not know is the same as one with no prices; anything else is a failure to be tried again another week
+      if (/no_valid_symbols|invalid_symbol|not_found|validation_error|Marketstack (404|422)/i.test(e.message)) await each(t, null, null);
+      else { failed++; if (failed <= 5) log('Prices for ' + t + ' not available (' + e.message + ')'); await each(t, null, null, e); } }
     if (pause) await new Promise((res) => setTimeout(res, pause)); } };
   await Promise.all(Array.from({ length: Math.max(1, lanes) }, lane));
-  return { asked, failed };
+  if (stopped) log('Stopped asking Marketstack for prices: the limit of ' + budget + ' requests for this run was reached.');
+  return { asked: used.n, failed, stopped };
 }
 
 // FINRA's daily short sale volume file for one trading day: every trade reported off the exchanges (to a trade
