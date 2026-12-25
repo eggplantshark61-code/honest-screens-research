@@ -173,6 +173,9 @@
   .step:focus-visible{outline:2px solid var(--blue,#22d3ee);outline-offset:2px}
   .step b{color:var(--blue,#9fdcff)}
   .step.next{margin-left:auto}
+  /* in the bar at the top of the page, under the recent stocks: Previous at the far left, Next at the far right */
+  .hs-search .step-nav{margin:8px 0 0}
+  .hs-search .step{padding:6px 13px;font-size:.84rem}
   .state{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:34px 30px;color:var(--muted)}
   .state h3{color:var(--text);font-size:1.25rem;margin-bottom:10px}
   .state p{margin-top:10px;line-height:2.4}
@@ -1047,7 +1050,7 @@
   // The figures are no longer in data files. members.js reads them from the database for a signed-in member.
   function getJSON(url){return new Promise(function(res,rej){function go(){window.HSData.getJSON(url).then(res,rej)} if(window.HSData)go(); else document.addEventListener('hs-data-ready',go,{once:true});})}
 
-  // ---- Previous and Next, under the back link.
+  // ---- Previous and Next, in the bar at the top of the page.
   // Previous goes to the stock that was on screen just before this one (its ticker is on the button); used again it
   // keeps walking back through the stocks looked at in this tab. Next is for a holding only: the next one down the
   // portfolio, in the portfolio's own order.
@@ -1061,6 +1064,8 @@
   }
   function stepNav(t,list){
     var box=document.getElementById('stepNav');if(!box)return;
+    // the buttons live in the bar at the top (menu.js builds it), under the recent stocks; without that bar they stay under the back link
+    var bar=document.querySelector('.hs-search');if(bar&&box.parentNode!==bar)bar.appendChild(box);
     if(!/^[A-Z][A-Z.\-]{0,7}$/.test(t)){box.hidden=true;box.innerHTML='';return}
     var a=trailVisit(t),prev=a.length>=2?a[a.length-2]:null,i=-1,h='';
     for(var k=0;k<list.length;k++)if(list[k].t===t){i=k;break}
