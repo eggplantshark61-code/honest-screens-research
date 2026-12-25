@@ -66,6 +66,13 @@ const TAGS = {
   rd: ['ResearchAndDevelopmentExpense', 'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost', 'ResearchAndDevelopmentExpenseSoftwareExcludingAcquiredInProcessCost'],
   goodwill: ['Goodwill'],
   intang: ['IntangibleAssetsNetExcludingGoodwill', 'FiniteLivedIntangibleAssetsNet', 'IntangibleAssetsOtherThanGoodwill'],
+  // used only by the statement tables further down
+  sbc: ['ShareBasedCompensation', 'AllocatedShareBasedCompensationExpense', 'AdjustmentsForSharebasedPayments'],
+  cfi: ['NetCashProvidedByUsedInInvestingActivities', 'CashFlowsFromUsedInInvestingActivities'],
+  cff: ['NetCashProvidedByUsedInFinancingActivities', 'CashFlowsFromUsedInFinancingActivities'],
+  acq: ['PaymentsToAcquireBusinessesNetOfCashAcquired', 'PaymentsToAcquireBusinessesGross'],
+  debtIn: ['ProceedsFromIssuanceOfLongTermDebt', 'ProceedsFromIssuanceOfDebt', 'ProceedsFromIssuanceOfSeniorLongTermDebt', 'ProceedsFromBorrowingsClassifiedAsFinancingActivities'],
+  debtOut: ['RepaymentsOfLongTermDebt', 'RepaymentsOfDebt', 'RepaymentsOfSeniorDebt', 'RepaymentsOfBorrowingsClassifiedAsFinancingActivities'],
 };
 
 // All facts for a list of tag names. The tag the company is using now comes first; older tags only fill gaps
@@ -165,6 +172,13 @@ export function buildStock(meta, facts, subs) {
     out.cik = subs.cik; out.exch = (subs.exchanges || []).filter(Boolean).join(' / ') || null; out.sic = subs.sicDescription || null;
     out.fye = subs.fiscalYearEnd ? subs.fiscalYearEnd.slice(0, 2) + '-' + subs.fiscalYearEnd.slice(2) : null;
     out.cat = subs.category || null; out.state = subs.stateOfIncorporationDescription || subs.stateOfIncorporation || null;
+    // more of the company's SEC record, for the details box and for matching the company to the commodities it depends on
+    { const txt = (x, n) => (x == null || x === '' ? null : String(x).slice(0, n || 80)), ad = subs.addresses && subs.addresses.business;
+      const place = ad ? [ad.city, ad.stateOrCountryDescription || ad.stateOrCountry].map((x) => txt(x, 40)).filter(Boolean).join(', ') : '';
+      out.sicCode = /^\d{3,4}$/.test(String(subs.sic || '')) ? String(subs.sic) : null;
+      out.co = { ein: /^\d{9}$/.test(String(subs.ein || '')) ? String(subs.ein).slice(0, 2) + '-' + String(subs.ein).slice(2) : null, phone: txt(subs.phone, 24), place: place || null,
+        web: /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(String(subs.website || '')) ? txt(subs.website, 80) : null, type: txt(subs.entityType, 30),
+        tickers: (subs.tickers || []).filter(Boolean).slice(0, 6).map((x) => txt(x, 10)), was: (subs.formerNames || []).slice(0, 3).map((f) => ({ n: txt(f && f.name, 80), to: f && f.to ? String(f.to).slice(0, 10) : null })).filter((f) => f.n) }; }
     const R = subs.filings && subs.filings.recent; out.filings = [];
     if (R) {
       const want = { '10-K': 1, '20-F': 1, '40-F': 1, '10-Q': 2, '8-K': 3, '6-K': 3 }; const seen = {};
@@ -318,6 +332,19 @@ export function buildStock(meta, facts, subs) {
     out.byYear = ends.slice(-10).map((e) => { const y = bal(e); return { fy: e, assets: r2(y.assets, 0), liab: r2(y.liab, 0), cash: r2(y.cashAll, 0), debt: r2(y.debt, 0) }; }).filter((y) => y.assets != null && y.liab != null);
   }
   out.hist = ends.slice(-10).map((e) => { const r = near(ann.rev, e), n = near(ann.ni, e), o = near(ann.oi, e), gg = gpAt(e); return { fy: e, rev: r2(r, 0), ni: r2(n, 0), fcf: r2(fcfA.has(e) ? fcfA.get(e) : null, 0), gm: r2(pctOf(gg, r), 1), om: r2(pctOf(o, r), 1), eps: r2(near(ann.eps, e), 2) }; });
+
+  // ---- the statements themselves, for the tables on the page: the last six fiscal years, as filed. A line the
+  // company does not report in data form is left out; nothing here is estimated.
+  { const ys = ends.slice(-6), flow = (k) => { const m = A(k); return ys.map((e) => r2(near(m, e), k === 'eps' ? 2 : 0)); };
+    const paid = (k) => flow(k).map((x) => (x == null ? null : Math.abs(x)));
+    const bs = ys.map((e) => bal(e)), pick = (f) => bs.map((y) => r2(f(y), 0)), inst = (k) => ys.map((e) => r2(at(k, e), 0));
+    const keep = (rows) => rows.filter((r) => r[1].some((x) => x != null));
+    out.stmt = { years: ys,
+      inc: keep([['rev', flow('rev')], ['cogs', flow('cogs')], ['gp', ys.map((e) => r2(gpAt(e), 0))], ['rd', flow('rd')], ['sga', flow('sga')], ['oi', flow('oi')], ['int', paid('intExp')], ['pretax', flow('pretax')], ['tax', flow('tax')], ['ni', flow('ni')], ['eps', flow('eps')], ['shares', flow('sharesDil')]]),
+      bs: keep([['cash', pick((y) => y.cashAll)], ['recv', pick((y) => y.recv)], ['inv', pick((y) => y.inv)], ['curAssets', pick((y) => y.curAssets)], ['ppe', pick((y) => y.ppe)], ['goodwill', inst('goodwill')], ['intang', inst('intang')], ['assets', pick((y) => y.assets)],
+        ['ap', pick((y) => y.ap)], ['curLiab', pick((y) => y.curLiab)], ['debt', pick((y) => y.debt)], ['liab', pick((y) => y.liab)], ['retained', pick((y) => y.retained)], ['equity', pick((y) => y.equity)]]),
+      cf: keep([['cfo', flow('cfo')], ['da', flow('da')], ['sbc', flow('sbc')], ['capex', paid('capex')], ['fcf', ys.map((e) => r2(fcfA.has(e) ? fcfA.get(e) : null, 0))], ['acq', paid('acq')], ['cfi', flow('cfi')], ['divPaid', paid('divPaid')], ['buyback', paid('buyback')], ['debtIn', paid('debtIn')], ['debtOut', paid('debtOut')], ['cff', flow('cff')]]) };
+  }
 
   out.fv = fairValue(instants(S.float).map((x) => [x.end, x.val]), out.hist, out.income, out.growth.rev, out.hdr, out.periodEnd, out.cur === 'USD' && S.float.unit === 'USD');
 
