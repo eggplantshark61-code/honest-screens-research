@@ -2,9 +2,11 @@
    Builds the menu on the left (a slide-in drawer on phones) on every page that loads this file,
    and hides the old top bar. If this file is missing, the pages fall back to the top bar.
 
-   The Portfolio group lists every current holding and links to its summary page. That list is
-   read from data/stocks/index.json (the file the daily job writes), and only once the visitor
-   has unlocked the members' sections on this browser. */
+   The Portfolio group lists the newest positions (not the whole portfolio, which is on the Overview page) and links
+   each to its summary page. The list comes from the database, for a signed-in member.
+
+   Folded down to a strip of icons, pointing at an icon opens a small panel to its right with that item's name and,
+   for a group, its links. The panel goes when the pointer leaves it. */
 /* Where a visitor came from.
    A link such as honestscreens.com/screens.html?from=youtube names its source; without one, the site the visitor
    arrived from is used (google, reddit, youtube and so on), or "direct". The first source a browser arrives with is
@@ -104,11 +106,11 @@
       { label: 'See it in use', id: 'features' },
       { label: 'About me', id: 'about' },
       { label: 'Trusted by', id: 'trusted-by' },
+      { label: 'Contact', id: 'contact' },
       { label: 'Method', href: 'method.html', page: 'method.html' },
       { label: 'Learn', id: 'learn' },
-      { label: 'Questions', id: 'faq' },
       { label: 'Community', id: 'community' },
-      { label: 'Contact', id: 'contact' }
+      { label: 'Questions', id: 'faq' }
     ] },
     { label: 'Portfolio', icon: 'layers', key: 'portfolio', sub: [
       { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' }
@@ -247,7 +249,8 @@
     var mini = root.classList.contains('hs-mini');
     Array.prototype.forEach.call(side.querySelectorAll('.hs-item'), function (el) {
       var label = el.querySelector('span:not(.hs-badge)');
-      if (mini && label) el.setAttribute('title', label.textContent); else el.removeAttribute('title');
+      el.removeAttribute('title');
+      if (mini && label) el.setAttribute('aria-label', label.textContent); else el.removeAttribute('aria-label');
     });
   }
   function setMini(mini, keep) {
@@ -255,13 +258,52 @@
     fold.setAttribute('aria-expanded', mini ? 'false' : 'true');
     fold.setAttribute('aria-label', mini ? 'Expand the menu' : 'Collapse the menu');
     fold.setAttribute('title', mini ? 'Expand the menu' : 'Collapse the menu');
-    nameIcons();
+    nameIcons(); if (typeof flyHide === 'function') flyHide();
     if (keep !== false) { try { if (mini) localStorage.setItem(MINI_KEY, '1'); else localStorage.removeItem(MINI_KEY); } catch (e) {} }
     // charts and tables measure the page's width, so let them measure again once the menu has moved
     setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 220);
   }
   try { if (localStorage.getItem(MINI_KEY) === '1') setMini(true, false); } catch (e) {}
   fold.addEventListener('click', function () { setMini(!root.classList.contains('hs-mini')); });
+
+  // ---- folded menu: pointing at an icon opens a panel to its right with its name and, for a group, its links.
+  // It stays while the pointer is on the icon or on the panel, and goes as soon as the pointer leaves the panel.
+  var fly = document.createElement('div'); fly.className = 'hs-fly'; fly.id = 'hsFly'; fly.hidden = true; document.body.appendChild(fly);
+  var flyFor = null, flyTimer = null;
+  { var fcss = document.createElement('style');
+    fcss.textContent = '.hs-fly{position:fixed;z-index:80;min-width:196px;max-width:290px;max-height:calc(100vh - 16px);overflow:auto;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;' +
+      'box-shadow:0 16px 36px -16px rgba(23,42,110,.4);padding:8px}.hs-fly[hidden]{display:none}.hs-fly-h{font-size:.72rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--meta,var(--muted));padding:6px 10px}' +
+      '.hs-fly a{display:block;padding:8px 10px;border-radius:7px;font-size:.88rem;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none}' +
+      '.hs-fly a:hover,.hs-fly a:focus-visible{background:var(--soft);color:var(--text)}.hs-fly a.on{color:var(--blue)}.hs-fly a b{color:var(--text);margin-right:6px}.hs-fly a.on b{color:var(--blue)}' +
+      '.hs-fly p{padding:6px 10px;font-size:.8rem;color:var(--meta,var(--muted));line-height:1.45}.hs-fly .hs-new,.hs-sub .hs-new{font-size:.7rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding:8px 12px 2px}' +
+      '.hs-fly .hs-new{padding:8px 10px 2px}html.hs-mini .hs-item.fly{background:var(--soft);color:var(--text)}';
+    document.head.appendChild(fcss); }
+  function flyHide() { if (!fly) return; clearTimeout(flyTimer); if (flyFor) flyFor.classList.remove('fly'); flyFor = null; if (!fly.hidden) { fly.hidden = true; fly.innerHTML = ''; } }
+  function flyShow(el) {
+    clearTimeout(flyTimer);
+    if (!root.classList.contains('hs-mini') || !wide()) { flyHide(); return; }
+    if (flyFor === el) return;
+    if (flyFor) flyFor.classList.remove('fly');
+    var label = el.querySelector('span:not(.hs-badge)'), name = label ? label.textContent : (el.getAttribute('aria-label') || ''), group = el.getAttribute('data-group'), h = '';
+    if (group) { var sub = document.getElementById('hsSub-' + group); h = '<p class="hs-fly-h">' + esc(name) + '</p>' + (sub ? sub.innerHTML.replace(/ id="[^"]*"/g, '') : ''); }   // the group's own links, as they stand
+    else if (el.tagName === 'A' && el.getAttribute('href')) h = '<a href="' + esc(el.getAttribute('href')) + '"' + (el.classList.contains('on') ? ' class="on"' : '') + '>' + esc(name) + '</a>';
+    else h = '<p class="hs-fly-h">' + esc(name) + '</p>';
+    if (!name) { flyHide(); return; }
+    flyFor = el; el.classList.add('fly'); fly.innerHTML = h; fly.hidden = false;
+    var r = el.getBoundingClientRect(), sr = side.getBoundingClientRect(), vh = window.innerHeight || document.documentElement.clientHeight;
+    fly.style.left = Math.round(sr.right - 2) + 'px';   // touching the strip, so the pointer can cross without leaving both
+    fly.style.top = Math.max(8, Math.min(Math.round(r.top - 8), vh - fly.offsetHeight - 8)) + 'px';
+  }
+  var inside = function (node, box) { return !!(node && box && (node === box || box.contains(node))); };
+  side.addEventListener('mouseover', function (e) { var it = e.target.closest ? e.target.closest('.hs-item') : null; if (it && side.contains(it)) flyShow(it); });
+  // leaving the strip for anywhere but the panel closes it (after a moment, in case the pointer is on its way there)
+  side.addEventListener('mouseleave', function (e) { if (fly.hidden || inside(e.relatedTarget, fly)) return; clearTimeout(flyTimer); flyTimer = setTimeout(flyHide, 160); });
+  fly.addEventListener('mouseenter', function () { clearTimeout(flyTimer); });
+  // leaving the panel closes it, unless the pointer went back to the icon it belongs to
+  fly.addEventListener('mouseleave', function (e) { if (inside(e.relatedTarget, flyFor)) return; flyHide(); });
+  fly.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('a')) setTimeout(flyHide, 0); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') flyHide(); });
+  window.addEventListener('resize', flyHide); window.addEventListener('scroll', function () { if (!fly.hidden && flyFor) { var r = flyFor.getBoundingClientRect(); if (r.bottom < 0 || r.top > window.innerHeight) flyHide(); } }, { passive: true });
 
   // ---- groups ----
   side.addEventListener('click', function (e) {
@@ -463,10 +505,11 @@
     nameIcons();
     if (isOpen) {
       if (holdings && holdings.length && auth.signedIn) {
-        box.innerHTML = holdings.map(function (s) {
+        var fresh = newest(holdings);
+        box.innerHTML = '<p class="hs-new">New positions</p>' + fresh.map(function (s) {
           return '<a href="stock.html#' + esc(s.t) + '" data-stock="' + esc(s.t) + '" title="' + esc(s.name || s.t) + '"><b>' + esc(s.t) + '</b>' + esc(s.name || '') + '</a>';
         }).join('');
-        count.textContent = holdings.length;
+        count.textContent = fresh.length; count.setAttribute('title', fresh.length + ' new position' + (fresh.length === 1 ? '' : 's') + '. The whole portfolio is on the Overview page.');
         count.hidden = false;
       } else {
         box.innerHTML = '';
@@ -478,6 +521,17 @@
     }
     current = null;
     spy();
+  }
+  // The newest positions: those opened in the last NEW_DAYS days. If none is that recent, the latest batch (every
+  // position opened on the most recent opening date) is shown instead, so the list is never empty.
+  var NEW_DAYS = 45;
+  function newest(list) {
+    var dated = list.filter(function (s) { return /^\d{4}-\d{2}-\d{2}/.test(String(s.opened || '')); });
+    if (!dated.length) return list;   // no opening dates to go by (an older members.js): the list as it was
+    var cut = new Date(Date.now() - NEW_DAYS * 86400000).toISOString().slice(0, 10), last = dated.reduce(function (m, s) { return String(s.opened).slice(0, 10) > m ? String(s.opened).slice(0, 10) : m; }, '');
+    var recent = dated.filter(function (s) { return String(s.opened).slice(0, 10) >= cut; });
+    if (!recent.length) recent = dated.filter(function (s) { return String(s.opened).slice(0, 10) === last; });
+    return recent.sort(function (a, b) { return String(a.opened) < String(b.opened) ? 1 : String(a.opened) > String(b.opened) ? -1 : 0; });
   }
   function loadHoldings() {
     // the list comes from the database (members.js), for a signed-in member

@@ -87,7 +87,7 @@
     var name = commodityName(c.name), u = unitOf(c.unit), hist = c.hist || [];
     if (!has(c.p)) {
       var lastH = hist.length ? hist[hist.length - 1] : null;
-      if (!lastH) return '<div class="cm-card"><h4>' + esc(name) + '</h4><p class="cm-wait">' + (c.wait ? 'Fetching the price&hellip; one commodity can be fetched a minute.' : 'No price is available for this commodity today.') + '</p></div>';
+      if (!lastH) return '<div class="cm-card"><h4>' + esc(name) + '</h4><p class="cm-wait">' + (c.wait ? 'Fetching the price&hellip; one commodity can be fetched a minute.' : 'No price is available for this commodity just now.') + '</p></div>';
       c = { name: c.name, unit: c.unit, p: lastH[1], hist: hist, at: lastH[0], closeOnly: true };
     }
     var w1 = has(c.w1) ? c.w1 : fromHist(hist, 7), m1 = has(c.m1) ? c.m1 : fromHist(hist, 30), y1 = has(c.y1) ? c.y1 : fromHist(hist, 365);
@@ -107,35 +107,50 @@
   }
 
   // ------------------------------------------------------------------ analyst ratings
-  var SIDE = { buy: 'Buy', hold: 'Hold', sell: 'Sell' }, CHANGE = { up: ['Upgrade', 'up'], down: ['Downgrade', 'dn'], same: ['Kept', 'flat'], 'new': ['First rating', 'flat'] };
+  var SIDE = { buy: 'Buy', hold: 'Hold', sell: 'Sell' }, CHANGE = { up: ['Upgrade', 'up'], down: ['Downgrade', 'dn'], same: ['Maintained', 'flat'], 'new': ['Initiated coverage', 'flat'], first: ['Rated', 'flat'] };
+  // Marketstack's own word for a rating ("upgraded", "initiatedcoverage"...): up, down, same or new; anything else says nothing
+  function moveOf(x) { var w = String(x || '').toLowerCase().replace(/[^a-z]/g, ''); return /^upgrad/.test(w) ? 'up' : /^downgrad/.test(w) ? 'down' : /^(maintain|reiterat|reaffirm|kept|unchanged)/.test(w) ? 'same' : /^(initiat|assum|resum|new)/.test(w) ? 'new' : null; }
+  // ratings from J.P. Morgan are never shown: the site does not republish J.P. Morgan's research
+  var LEFT_OUT = /j\.?\s*p\.?\s*morgan|jpmorgan/i;
+  // a price target against the share price: green above it, red below
+  function tone(t, price) { return has(t) && price > 0 && t !== price ? (t > price ? ' class="up"' : ' class="dn"') : ''; }
   function ratingsHtml(rt, d, all) {
     if (!rt || !rt.ready) return '<p class="hc-none">' + (rt && rt.why === 'wait' ? 'Fetching the analyst ratings&hellip; one company can be fetched a minute, so this can take a moment.' : 'The analyst ratings could not be loaded just now.') + '</p>';
     if (rt.none || (!rt.con && !(rt.list && rt.list.length))) return '<p class="hc-none">No analyst ratings are on record for this stock.</p>';
     var c = rt.con || {}, h = [], price = d && has(d.price) ? d.price : null, cur = (d && d.cur) || 'USD';
+    // the rows: J.P. Morgan's left out, and each one's change taken from Marketstack's own word for it where there is one
+    var list = (rt.list || []).filter(function (x) { return !LEFT_OUT.test(x.firm || '') && !LEFT_OUT.test(x.who || ''); }).map(function (x) {
+      var said = moveOf(x.say), y = {}; for (var k in x) y[k] = x[k];
+      if (said) { y.ch = said; y.say = ''; } else if (y.ch === 'new' && !/^$/.test(String(x.say || ''))) y.ch = 'first';
+      return y; }), show = all ? list : list.slice(0, 8);
+    var ref = rt.at && isFinite(Date.parse(rt.at)) ? Date.parse(rt.at) : Date.now(), since = new Date(ref - 90 * 86400000).toISOString().slice(0, 10), recent = list.filter(function (x) { return x.d >= since; });
+    var moves = list.length ? { up: recent.filter(function (x) { return x.ch === 'up'; }).length, down: recent.filter(function (x) { return x.ch === 'down'; }).length, days: 90 } : rt.moves;
     var b = has(c.buy) ? c.buy : 0, ho = has(c.hold) ? c.hold : 0, s = has(c.sell) ? c.sell : 0, tot = b + ho + s;
     var vs = function (t) { return has(t) && price > 0 ? ' <small>' + signed(Math.round((t / price - 1) * 1000) / 10, 1) + ' against the price</small>' : ''; };
+    var amt = function (t) { return has(t) ? '<span' + tone(t, price) + '>' + sym(cur) + num(t) + '</span>' : '&ndash;'; };
+    // with no word for the consensus in the answer, the largest group names it (a tie reads as Hold)
+    var say = c.say || (tot ? (b > ho && b > s ? 'Buy' : s > ho && s > b ? 'Sell' : 'Hold') : '');
     h.push('<div class="rt-top"><div class="scard"><h3>Consensus</h3>' +
-      '<p class="rt-say ' + (/sell|under/i.test(c.say || '') ? 'dn' : /buy|out|over/i.test(c.say || '') ? 'up' : 'flat') + '">' + esc(c.say || '\u2013') + '</p>' +
+      '<p class="rt-say ' + (/sell|under/i.test(say) ? 'dn' : /buy|out|over/i.test(say) ? 'up' : 'flat') + '">' + esc(say || '\u2013') + '</p>' +
       (tot ? '<div class="rt-bar" role="img" aria-label="' + b + ' buy, ' + ho + ' hold, ' + s + ' sell">' + (b ? '<i class="b" style="flex:' + b + '"></i>' : '') + (ho ? '<i class="h" style="flex:' + ho + '"></i>' : '') + (s ? '<i class="s" style="flex:' + s + '"></i>' : '') + '</div>' +
         '<div class="rt-key"><span><i class="b"></i>Buy <b>' + b + '</b></span> <span><i class="h"></i>Hold <b>' + ho + '</b></span> <span><i class="s"></i>Sell <b>' + s + '</b></span></div>' : '') +
       '<p class="scard-sub" style="margin:12px 0 0">' + (has(c.n) ? c.n + ' analyst' + (c.n === 1 ? '' : 's') : tot ? tot + ' ratings' : '') + (c.d ? (has(c.n) || tot ? ' &middot; ' : '') + 'as of ' + dateLong(c.d) : '') + (c.own ? ' &middot; counted from each analyst\'s newest rating in the last twelve months' : '') + '</p></div>' +
       '<div class="scard"><h3>Price targets</h3>' +
-      '<div class="srow"><span>Average</span><b>' + (has(c.avg) ? sym(cur) + num(c.avg) : '&ndash;') + vs(c.avg) + '</b></div>' +
-      '<div class="srow"><span>Highest</span><b>' + (has(c.hi) ? sym(cur) + num(c.hi) : '&ndash;') + vs(c.hi) + '</b></div>' +
-      '<div class="srow"><span>Lowest</span><b>' + (has(c.lo) ? sym(cur) + num(c.lo) : '&ndash;') + vs(c.lo) + '</b></div>' +
-      (rt.moves ? '<div class="srow"><span>Last ' + rt.moves.days + ' days</span><b><span class="up">' + rt.moves.up + ' upgrade' + (rt.moves.up === 1 ? '' : 's') + '</span> &middot; <span class="dn">' + rt.moves.down + ' downgrade' + (rt.moves.down === 1 ? '' : 's') + '</span></b></div>' : '') +
+      '<div class="srow"><span>Average</span><b>' + amt(c.avg) + vs(c.avg) + '</b></div>' +
+      '<div class="srow"><span>Highest</span><b>' + amt(c.hi) + vs(c.hi) + '</b></div>' +
+      '<div class="srow"><span>Lowest</span><b>' + amt(c.lo) + vs(c.lo) + '</b></div>' +
+      (moves ? '<div class="srow"><span>Last ' + moves.days + ' days</span><b><span class="' + (moves.up ? 'up' : 'flat') + '">' + moves.up + ' upgrade' + (moves.up === 1 ? '' : 's') + '</span> &middot; <span class="' + (moves.down ? 'dn' : 'flat') + '">' + moves.down + ' downgrade' + (moves.down === 1 ? '' : 's') + '</span></b></div>' : '') +
       '</div></div>');
-    var list = rt.list || [], show = all ? list : list.slice(0, 8);
     if (list.length) {
       h.push('<div class="tcard"><table class="pt rt"><thead><tr><th>Date</th><th>Firm</th><th>Rating</th><th>Change</th><th class="num">Price target</th></tr></thead><tbody>' + show.map(function (x) {
-        var ch = CHANGE[x.ch] || CHANGE.same, pt = has(x.pt) ? sym(cur) + num(x.pt) + (has(x.pt0) ? ' <small class="' + (x.pt > x.pt0 ? 'up' : 'dn') + '">from ' + sym(cur) + num(x.pt0) + '</small>' : '') : '&ndash;';
+        var ch = CHANGE[x.ch] || CHANGE.first, pt = has(x.pt) ? '<span' + tone(x.pt, price) + '>' + sym(cur) + num(x.pt) + '</span>' + (has(x.pt0) ? ' <small class="' + (x.pt > x.pt0 ? 'up' : 'dn') + '">from ' + sym(cur) + num(x.pt0) + '</small>' : '') : '&ndash;';
         return '<tr><td class="inv" data-label="Date">' + dateLong(x.d) + '</td><td data-label="Firm"><span class="rt-v">' + esc(x.firm || x.who) + (x.firm && x.who ? ' <small class="rt-who">' + esc(x.who) + '</small>' : '') + '</span></td>' +
           '<td data-label="Rating"><span class="rt-v"><span class="rt-pill ' + esc(x.r) + '">' + esc(SIDE[x.r] || '') + '</span>' + (x.say && x.say.toLowerCase() !== x.r ? ' <small>' + esc(x.say) + '</small>' : '') + '</span></td>' +
           '<td data-label="Change"><span class="' + ch[1] + '">' + ch[0] + '</span></td><td class="num" data-label="Price target"><span class="rt-v">' + pt + '</span></td></tr>';
       }).join('') + '</tbody></table></div>' +
         (list.length > show.length ? '<p class="rt-more"><button type="button" class="x-btn" data-rt-all="1">Show all ' + list.length + ' ratings</button></p>' : ''));
     }
-    h.push('<p class="x-note">Analyst ratings and price targets are other firms\' opinions, supplied by Marketstack. They are not Honest Screens\' view, they are often wrong, and they are not a recommendation. An upgrade or downgrade here means the same analyst rated the stock differently before.' +
+    h.push('<p class="x-note">Analyst ratings and price targets are other firms\' opinions, supplied by Marketstack. They are not Honest Screens\' view, they are often wrong, and they are not a recommendation. Price targets above the share price are green and those below it are red.' +
       (rt.at ? ' Fetched ' + dateLong(String(rt.at).slice(0, 10)) + (rt.old ? ' (a newer copy could not be fetched just now)' : '') + '.' : '') + '</p>');
     return h.join('');
   }
@@ -186,7 +201,7 @@
     '.rt-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}.rt-say{font-size:1.9rem;font-weight:800;line-height:1.1;margin:2px 0 14px}' +
     '.rt-bar{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden}.rt-bar i,.rt-key i{display:block}.rt-bar .b,.rt-key .b{background:var(--green)}.rt-bar .h,.rt-key .h{background:var(--gold)}.rt-bar .s,.rt-key .s{background:var(--red)}' +
     '.rt-key{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:.86rem;color:var(--muted)}.rt-key span{display:inline-flex;align-items:center;gap:6px}.rt-key i{width:10px;height:10px;border-radius:3px}.rt-key b{color:var(--text)}' +
-    '.srow b small{font-weight:600;font-size:.8rem;margin-left:6px}.pt.rt th:nth-child(1){width:16%}.pt.rt th:nth-child(2){width:32%}.pt.rt th:nth-child(3){width:20%}.pt.rt th:nth-child(4){width:14%}.pt.rt th:nth-child(5){width:18%}' +
+    '.rt-top .srow b .up,.pt.rt td .up{color:var(--green)}.rt-top .srow b .dn,.pt.rt td .dn{color:var(--red)}.rt-top .srow b .flat{color:var(--muted)}.srow b small{font-weight:600;font-size:.8rem;margin-left:6px}.pt.rt th:nth-child(1){width:16%}.pt.rt th:nth-child(2){width:32%}.pt.rt th:nth-child(3){width:20%}.pt.rt th:nth-child(4){width:14%}.pt.rt th:nth-child(5){width:18%}' +
     '.pt.rt td small{color:var(--muted);font-size:.8rem}.pt.rt td small.up{color:var(--green)}.pt.rt td small.dn{color:var(--red)}.rt-who{display:block}.rt-pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:.78rem;font-weight:800;border:1px solid var(--line)}' +
     '.rt-pill.buy{color:var(--green);border-color:currentColor}.rt-pill.hold{color:var(--gold);border-color:currentColor}.rt-pill.sell{color:var(--red);border-color:currentColor}.rt-more{margin:14px 0 0}' +
     '.cm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.cm-grid.n1{grid-template-columns:minmax(0,340px)}.cm-grid.n2{grid-template-columns:repeat(2,minmax(0,1fr))}.cm-grid.n3{grid-template-columns:repeat(3,minmax(0,1fr))}' +

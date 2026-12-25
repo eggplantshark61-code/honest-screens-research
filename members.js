@@ -342,7 +342,7 @@
     getJSON: getJSON,
     search: search,
     bars: bars,
-    holdings: function () { return portfolio().then(function (p) { return p.open.filter(isStock).map(function (r) { return { t: r.ticker, name: r.name }; }); }); },
+    holdings: function () { return portfolio().then(function (p) { return p.open.filter(isStock).map(function (r) { return { t: r.ticker, name: r.name, opened: r.opened_on || null }; }); }); },
     clear: function () { cache.portfolio = null; }
   };
   try { document.dispatchEvent(new CustomEvent('hs-data-ready')); } catch (e) {}
