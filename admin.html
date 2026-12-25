@@ -179,6 +179,8 @@
   .rb-ctl:hover{background:#eaeef5}
   .rb-body{padding:10px;display:grid;gap:8px}
   .rb-body textarea.inp{min-height:0;line-height:1.5;resize:vertical}
+  .act.src th:nth-child(3),.act.src td:nth-child(3){display:table-cell}
+  .src-note{padding:12px 0 18px}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -369,7 +371,7 @@
   function busyBtn(b,on,label){b.disabled=on;if(label)b.textContent=label;}
 
   var PLAN={'6mo':'6 months','1yr':'1 year'};
-  var rows=[], signins=[];
+  var rows=[], signins=[], sources=null;   // sources: where visitors and sign-ups came from (step 31), or null until it is read
   function pad(n){return ('0'+n).slice(-2);}
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
   // add whole months to a YYYY-MM-DD date, without time zones getting involved
@@ -482,8 +484,29 @@
       if(state(a).key==='active') return a.expires_on<b.expires_on?-1:1;
       return a.created_at<b.created_at?1:-1; }).forEach(function(r){ box.appendChild(memberCard(r)); });
   }
+  // Where visitors and sign-ups came from, for the last 30 days. Shown only once step 31 has been run.
+  function drawSources(box){
+    if(!sources||typeof sources!=='object') return;
+    var visits=sources.visits||[], pages=sources.pages||[], ups=sources.signups||[], by={}, names={};
+    rows.forEach(function(r){ names[r.id]=r.full_name||r.email||''; });
+    ups.forEach(function(u){ var k=u.source||'not recorded'; by[k]=(by[k]||0)+1; });
+    var keys=visits.map(function(v){ return v.source; }); Object.keys(by).forEach(function(k){ if(keys.indexOf(k)<0) keys.push(k); });
+    var total=visits.reduce(function(a,v){ return a+(+v.n||0); },0);
+    var head=el('div','group-head'); head.appendChild(el('h3','','Where visitors come from')); head.appendChild(el('span','','Last '+(+sources.days||30)+' days: '+total.toLocaleString('en-US')+' visit'+(total===1?'':'s')+', '+ups.length+' sign-up'+(ups.length===1?'':'s'))); box.appendChild(head);
+    if(!keys.length){ box.appendChild(el('p','empty','No visits have been counted yet. Counting starts once the new menu.js is live. Links can name their source, for example honestscreens.com/screens.html?from=youtube')); return; }
+    var wrap=el('div','tcard'), t=el('table','act src'), h=el('tr'); ['Source','Visits','Sign-ups'].forEach(function(x){ h.appendChild(el('th','',x)); }); t.appendChild(h);
+    keys.forEach(function(k){ var v=visits.filter(function(x){ return x.source===k; })[0], tr=el('tr'); tr.appendChild(el('td','',k)); tr.appendChild(el('td','',v?(+v.n).toLocaleString('en-US'):'0')); tr.appendChild(el('td','',String(by[k]||0))); t.appendChild(tr); });
+    wrap.appendChild(t); box.appendChild(wrap);
+    if(pages.length){ box.appendChild(el('p','empty src-note','Most common landing pages: '+pages.slice(0,6).map(function(p){ return p.page+' ('+(+p.n).toLocaleString('en-US')+')'; }).join(', ')+'.')); }
+    if(ups.length){ var w2=el('div','tcard'), t2=el('table','act src'), h2=el('tr'); ['New sign-up','Source','Landing page'].forEach(function(x){ h2.appendChild(el('th','',x)); }); t2.appendChild(h2);
+      ups.slice(0,25).forEach(function(u){ var tr=el('tr'); tr.appendChild(el('td','',(names[u.id]||'Account')+' \u00b7 '+String(u.at||'').slice(0,10))); tr.appendChild(el('td','',u.source||'not recorded')); tr.appendChild(el('td','',u.landing||'\u2013')); t2.appendChild(tr); });
+      w2.appendChild(t2); box.appendChild(w2); }
+    box.appendChild(el('p','empty src-note','Visits are counted once per visit for people who are not signed in. A link can name its source by ending in ?from= and a short word, such as ?from=reddit.'));
+    var gap=el('div','group-head'); gap.style.marginTop='26px'; gap.appendChild(el('h3','','Members on the site')); box.appendChild(gap);
+  }
   function drawActivity(){
     var box=$('activity'); box.textContent='';
+    drawSources(box);
     var count={}, last={};
     signins.forEach(function(s){ count[s.user_id]=(count[s.user_id]||0)+1; if(!last[s.user_id]) last[s.user_id]=s.at; });
     var wrap=el('div','tcard'), t=el('table','act'), head=el('tr');
@@ -508,6 +531,7 @@
       drawTiles(); drawMembers(); drawActivity(); $('adm').hidden=false;
       if(!editing) resetForm();
       HS.client.rpc('discord_status').then(function(r){ channels=(r&&!r.error&&r.data)||[]; drawChannels(); },function(){ drawChannels(); });
+      HS.client.rpc('admin_sources',{p_days:30}).then(function(r){ sources=(r&&!r.error&&r.data)||null; drawActivity(); },function(){ sources=null; });
       loadUpdates(); loadPortfolio();
       if(location.hash==='#updates') tab('updates'); else if(location.hash==='#activity') tab('activity'); else if(location.hash==='#portfolio') tab('portfolio'); else if(location.hash==='#research') tab('research'); else if(location.hash==='#markets') tab('markets');
     }).catch(function(err){ show($('msg'),'err','The member list could not be loaded. '+HS.explain(err)); });

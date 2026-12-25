@@ -266,8 +266,9 @@
     else if(cap.needed&&!cap.token()) bad='Please complete the "verify you are human" check first.';
     if(bad){ show($('msg'),'err',bad); return; }
     busy=true; busyBtn($('go'),true,'Creating your account\u2026'); hide($('msg'));
+    var src=(window.HSSource&&window.HSSource.first)||{};   // where this visitor first came from (menu.js), kept with the account
     HS.client.auth.signUp({email:email,password:pw,options:{
-      data:{full_name:name,requested_plan:plan,request_note:note},
+      data:{full_name:name,requested_plan:plan,request_note:note,source:src.s||'',source_ref:src.r||'',landing:src.p||''},
       captchaToken:cap.token(), emailRedirectTo:location.origin+'/account.html'
     }}).then(function(res){
       if(res.error) throw res.error;

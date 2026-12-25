@@ -5,6 +5,53 @@
    The Portfolio group lists every current holding and links to its summary page. That list is
    read from data/stocks/index.json (the file the daily job writes), and only once the visitor
    has unlocked the members' sections on this browser. */
+/* Where a visitor came from.
+   A link such as honestscreens.com/screens.html?from=youtube names its source; without one, the site the visitor
+   arrived from is used (google, reddit, youtube and so on), or "direct". The first source a browser arrives with is
+   remembered on that browser and saved with the account if the visitor later signs up (signup.html reads
+   window.HSSource). Each visit by someone who is not signed in also adds one to a plain daily count per source and
+   landing page (the log_visit function, step 31). Nothing about the visitor is sent: only the source and the page. */
+(function () {
+  'use strict';
+  try {
+    var KEY = 'hs.src', SEEN = 'hs.src.seen';
+    var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    if (page.indexOf('.') < 0) page = 'index.html';
+    var clean = function (v) { return String(v || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').replace(/^[._-]+/, '').slice(0, 24); };
+    var m = /[?&](?:from|utm_source)=([^&#]*)/i.exec(location.search), tag = '';
+    if (m) { try { tag = clean(decodeURIComponent(m[1])); } catch (e) { tag = clean(m[1]); } }
+    var host = '';
+    try { if (document.referrer) { host = new URL(document.referrer).hostname.toLowerCase().replace(/^www\./, ''); if (host === location.hostname.toLowerCase().replace(/^www\./, '')) host = ''; } } catch (e) { host = ''; }
+    var KNOWN = [[/(^|\.)google\.[a-z.]+$/, 'google'], [/(^|\.)bing\.com$/, 'bing'], [/(^|\.)duckduckgo\.com$/, 'duckduckgo'], [/(^|\.)yahoo\.com$/, 'yahoo'],
+      [/(^|\.)youtube\.com$|^youtu\.be$/, 'youtube'], [/(^|\.)reddit\.com$/, 'reddit'], [/^t\.co$|(^|\.)x\.com$|(^|\.)twitter\.com$/, 'x'], [/(^|\.)stocktwits\.com$/, 'stocktwits'],
+      [/(^|\.)discord(app)?\.com$|^discord\.gg$/, 'discord'], [/(^|\.)facebook\.com$|^fb\.com$/, 'facebook'], [/(^|\.)instagram\.com$/, 'instagram'], [/(^|\.)linkedin\.com$|^lnkd\.in$/, 'linkedin'],
+      [/(^|\.)tiktok\.com$/, 'tiktok'], [/(^|\.)substack\.com$/, 'substack'], [/(^|\.)medium\.com$/, 'medium'], [/(^|\.)seekingalpha\.com$/, 'seekingalpha']];
+    var fromHost = '';
+    if (host) { for (var i = 0; i < KNOWN.length; i++) if (KNOWN[i][0].test(host)) { fromHost = KNOWN[i][1]; break; } if (!fromHost) fromHost = clean(host); }
+    var source = tag || fromHost || 'direct';
+    var first = null;
+    try { first = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { first = null; }
+    // the first source wins; a browser first seen as "direct" takes a named source if one turns up later
+    if (!first || typeof first !== 'object' || !first.s || (first.s === 'direct' && source !== 'direct')) {
+      first = { s: source, r: host.slice(0, 60), p: page.slice(0, 44), d: new Date().toISOString().slice(0, 10) };
+      try { localStorage.setItem(KEY, JSON.stringify(first)); } catch (e) {}
+    }
+    window.HSSource = { first: first, now: source, page: page };
+    var member = false, seen = false;
+    try { for (var k = 0; k < localStorage.length; k++) { var name = localStorage.key(k) || ''; if (/^sb-.*-auth-token/.test(name)) { member = true; break; } } } catch (e) {}
+    try { seen = sessionStorage.getItem(SEEN) === '1'; } catch (e) {}
+    if (!member && !seen && /^[a-z0-9][a-z0-9-]{0,39}\.html$/.test(page)) {
+      try { sessionStorage.setItem(SEEN, '1'); } catch (e) {}
+      var send = function () {
+        var cfg = window.HS_AUTH;
+        if (!cfg || !cfg.url || !cfg.key || typeof fetch !== 'function') return;
+        try { fetch(String(cfg.url).replace(/\/$/, '') + '/rest/v1/rpc/log_visit', { method: 'POST', keepalive: true, headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_source: source, p_page: page }) }).catch(function () {}); } catch (e) {}
+      };
+      if (document.readyState === 'complete') send(); else window.addEventListener('load', send);
+    }
+  } catch (e) {}
+})();
+
 (function () {
   'use strict';
   if (document.getElementById('hsSide')) return;
