@@ -64,11 +64,11 @@
     if (a.role === 'admin') return { key: 'admin', text: 'Admin account.' };
     if (a.device_blocked) return { key: 'device', text: 'This account is already in use on ' + (a.device_max || 3) + ' devices, so this one cannot open the members\' pages yet. Remove a device on My account and this one takes its place.' };
     if (a.status === 'removed') return { key: 'removed', text: 'This account no longer has access.' };
-    if (a.status === 'pending') return { key: 'pending', text: 'Your account is waiting for approval. I will switch it on once your membership is confirmed.' };
+    if (a.status === 'pending') return { key: 'pending', text: 'Your account is not active yet. Pay for a membership on My account and your access starts right away.' };
     if (!a.starts_on || !a.expires_on) return { key: 'pending', text: 'Your account is approved, but its dates are not set yet.' };
     var t = today();
     if (t < a.starts_on) return { key: 'early', text: 'Your membership starts on ' + fmtDate(a.starts_on) + '.' };
-    if (t > a.expires_on) return { key: 'expired', text: 'Your membership ended on ' + fmtDate(a.expires_on) + '. Get in touch to renew.' };
+    if (t > a.expires_on) return { key: 'expired', text: 'Your membership ended on ' + fmtDate(a.expires_on) + '. Renew on My account and your access starts right away.' };
     return { key: 'active', text: 'Your membership is active until ' + fmtDate(a.expires_on) + '.' };
   };
 
@@ -162,7 +162,7 @@
       function link(text, href, primary) { var a = el('a', 'btn ' + (primary ? 'btn-p' : 'btn-s'), text); a.href = href; btns.appendChild(a); }
       if (!HS.session) {
         gate.appendChild(el('h4', '', 'Members only'));
-        gate.appendChild(el('p', '', 'Sign in to see this section. New here? Sign up and I will follow up personally.'));
+        gate.appendChild(el('p', '', 'Sign in to see this section. New here? Sign up, pay by card, and your access starts right away.'));
         link('Sign in', 'login.html?next=' + next, true);
         link('Sign up now', 'signup.html', false);
       } else {

@@ -172,6 +172,13 @@
   .devs span{display:block;font-size:.8rem;color:var(--muted);margin-top:2px}
   .devs em{font-style:normal;font-size:.74rem;font-weight:700;color:var(--green);background:#e4f5ee;padding:3px 10px;border-radius:999px;white-space:nowrap}
   .devs .dev-rm{font-size:.86rem;white-space:nowrap}
+  .pay-box{margin-top:22px;padding:20px 20px 16px;border:1px solid var(--line);border-radius:14px;background:var(--soft,transparent)}
+  .pay-box h3{font-size:1.1rem;font-weight:800;margin-bottom:6px}
+  .pay-note{color:var(--muted);font-size:.95rem;margin-bottom:14px}
+  .pay-box .radio-row{margin-bottom:16px}
+  .pay-box .btn{padding:12px 24px;font-size:1rem}
+  .pay-small{color:var(--muted);font-size:.82rem;margin-top:12px}
+  #payMore{display:block;margin-top:16px}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -215,6 +222,18 @@
             <dt>Ends</dt><dd id="aEnd"></dd>
           </dl>
           <div class="hs-gate-btns" style="justify-content:flex-start;margin-top:18px" id="aBtns"></div>
+          <div class="pay-box" id="payBox" hidden>
+            <h3 id="payHead">Start your membership</h3>
+            <p class="pay-note" id="payNote">Pay by card and your access starts right away.</p>
+            <div class="msg" id="msgPay" role="alert"></div>
+            <div class="radio-row" id="payPlans">
+              <label class="radio"><input type="radio" name="payplan" value="6mo"> <span><b>6 months</b> &mdash; $250 USD</span></label>
+              <label class="radio"><input type="radio" name="payplan" value="1yr"> <span><b>1 year</b> &mdash; $500 USD</span></label>
+            </div>
+            <button class="btn btn-p" type="button" id="payGo">Pay with card</button>
+            <p class="pay-small">Payment is taken on Stripe's secure page, so Honest Screens never sees your card number. This is a one-time payment. It does not renew by itself.</p>
+          </div>
+          <button class="linkish" type="button" id="payMore" hidden>Extend your membership</button>
           <div id="devBox" hidden>
             <hr class="auth-sep">
             <h3 style="font-size:1.05rem;margin-bottom:6px">Your devices</h3>
@@ -276,7 +295,69 @@
     if(d.key==='expired'||d.key==='removed') link('Get in touch','index.html#contact',true);
     $('acct').hidden=false;
     loadDevices();
+    setupPay(a,d);
   });
+  // ---- paying for a membership by card (the "checkout" function and Stripe's own page; step 32)
+  function checkout(body){
+    var cfg=window.HS_AUTH||{};
+    return HS.client.auth.getSession().then(function(r){
+      var token=r&&r.data&&r.data.session?r.data.session.access_token:(HS.session&&HS.session.access_token);
+      if(!token) throw {code:'signin',message:'Sign in again to continue.'};
+      return fetch(String(cfg.url).replace(/\/$/,'')+'/functions/v1/checkout',{method:'POST',headers:{apikey:cfg.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    }).then(function(r){
+      return r.json().catch(function(){ return null; }).then(function(j){
+        if(r.ok&&j&&j.ok) return j;
+        // a 404 with no answer of its own means the function has not been set up yet
+        throw {code:j&&j.ok===false&&j.code?j.code:(r.status===404?'off':'failed'),message:j&&j.ok===false&&j.message?String(j.message).slice(0,200):''};
+      });
+    },function(e){ throw (e&&e.code)?e:{code:'network',message:''}; });
+  }
+  function setupPay(a,d){
+    if(!a||a.role==='admin'||d.key==='removed'||d.key==='device'||d.key==='none') return;
+    var q=location.search, paid=(/[?&]paid=(cs_[A-Za-z0-9_]{8,250})(?:&|$)/.exec(q)||[])[1]||'', cancelled=/[?&]pay=cancelled(?:&|$)/.test(q), welcome=/[?&]welcome=1(?:&|$)/.test(q);
+    if(paid||cancelled||welcome){ try{ history.replaceState(null,'','account.html'); }catch(e){} }   // keep Stripe's checkout id out of the address bar and the history
+    var box=$('payBox'), more=$('payMore'), inactive=d.key==='pending'||d.key==='expired', busy=false;
+    var want=a.requested_plan||a.plan||'6mo', radio=document.querySelector('input[name=payplan][value="'+want+'"]'); if(radio) radio.checked=true;
+    function open(){
+      if(inactive){
+        $('payHead').textContent=d.key==='expired'?'Renew your membership':'Start your membership';
+        $('statusLine').textContent=d.key==='expired'&&a.expires_on?'Your membership ended on '+HS.fmtDate(a.expires_on)+'. Renew below and your access starts right away.':'Your account is ready. Pay below and your access starts right away.';
+        if(d.key==='pending') $('aBadge').textContent='Not active yet';
+      } else {
+        $('payHead').textContent='Extend your membership';
+        $('payNote').textContent='The time you buy is added to the end of your current membership'+(a.expires_on?', which runs until '+HS.fmtDate(a.expires_on):'')+'.';
+      }
+      box.hidden=false; more.hidden=true;
+    }
+    function done(){ return HS.refresh().then(function(){},function(){}).then(function(){ location.replace('account.html?welcome=1'); }); }
+    if(welcome&&a.is_active){ show($('msg'),'ok','Thank you. Your payment went through and your membership is active'+(a.expires_on?' until '+HS.fmtDate(a.expires_on):'')+'.'); }
+    if(cancelled) show($('msgPay'),'info','The payment was cancelled. Nothing was charged.');
+    if(paid){
+      show($('msg'),'info','Checking your payment\u2026');
+      checkout({action:'confirm',session:paid}).then(function(r){
+        if(r.paid){ return done(); }
+        show($('msg'),'info',r.message||'Your payment has not come through yet. Reload this page in a minute and it will be checked again.'); if(inactive) open(); else more.hidden=false;
+      },function(e){ show($('msg'),'err','Your payment could not be checked just now. '+(e.message||'Reload this page in a minute.')); if(inactive) open(); else more.hidden=false; });
+    } else if(inactive){
+      // a payment made earlier still counts if the member closed the tab before coming back; and this tells whether card payment is switched on
+      checkout({action:'confirm'}).then(function(r){ if(r.paid){ return done(); } if(r.message) show($('msgPay'),'info',r.message); open(); },
+        function(e){ if(e.code==='off'||e.code==='setup') return; open(); });
+    } else { more.hidden=false; }
+    more.addEventListener('click',open);
+    $('payGo').addEventListener('click',function(){
+      if(busy) return;
+      var pick=document.querySelector('input[name=payplan]:checked');
+      if(!pick){ show($('msgPay'),'err','Choose the 6-month or the 1-year plan first.'); return; }
+      busy=true; busyBtn($('payGo'),true,'Opening the payment page\u2026'); hide($('msgPay'));
+      checkout({action:'start',plan:pick.value}).then(function(r){
+        if(!/^https:\/\/[a-z0-9.-]*stripe\.com\//i.test(String(r.url||''))) throw {code:'failed',message:''};
+        location.href=r.url;
+      }).catch(function(e){
+        busy=false; busyBtn($('payGo'),false,'Pay with card');
+        show($('msgPay'),'err',e.code==='off'||e.code==='setup'?'Card payments are not switched on yet. Get in touch and I will set your membership up.':(e.message||'The payment page could not be opened. Try again in a minute.'));
+      });
+    });
+  }
   // ---- the devices this account is used on (the database keeps the list and the limit)
   function when(iso){
     var d=new Date(iso); if(isNaN(d)) return '';
