@@ -166,6 +166,13 @@
   .crumbs a{color:#9fdcff;text-decoration:underline;text-decoration-color:rgba(34,211,238,.45);text-underline-offset:3px;margin-right:4px}
   .crumbs a:hover{color:#fff}
   .crumbs b{color:var(--text);margin-right:4px}
+  .step-nav{display:flex;gap:10px;flex-wrap:wrap;margin:-12px 0 24px}
+  .step-nav[hidden]{display:none}
+  .step{display:inline-flex;align-items:center;gap:7px;padding:8px 15px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--text);font-size:.88rem;font-weight:700;text-decoration:none}
+  .step:hover{border-color:var(--blue,#7c5cff)}
+  .step:focus-visible{outline:2px solid var(--blue,#22d3ee);outline-offset:2px}
+  .step b{color:var(--blue,#9fdcff)}
+  .step.next{margin-left:auto}
   .state{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:34px 30px;color:var(--muted)}
   .state h3{color:var(--text);font-size:1.25rem;margin-bottom:10px}
   .state p{margin-top:10px;line-height:2.4}
@@ -478,6 +485,7 @@
 
     <div id="stockContent" style="display:none">
       <div class="crumbs"><a href="portfolio.html" id="backLink">&larr; Back to the portfolio</a><span id="otherHoldings"></span></div>
+      <div class="step-nav" id="stepNav" hidden></div>
       <div id="stockBody"><p class="state">Loading&hellip;</p></div>
     </div>
 
@@ -1039,6 +1047,30 @@
   // The figures are no longer in data files. members.js reads them from the database for a signed-in member.
   function getJSON(url){return new Promise(function(res,rej){function go(){window.HSData.getJSON(url).then(res,rej)} if(window.HSData)go(); else document.addEventListener('hs-data-ready',go,{once:true});})}
 
+  // ---- Previous and Next, under the back link.
+  // Previous goes to the stock that was on screen just before this one (its ticker is on the button); used again it
+  // keeps walking back through the stocks looked at in this tab. Next is for a holding only: the next one down the
+  // portfolio, in the portfolio's own order.
+  var TRAIL='hs.trail',goingBack=false;
+  function trailGet(){try{var a=JSON.parse(sessionStorage.getItem(TRAIL)||'[]');return Array.isArray(a)?a.filter(function(x){return typeof x==='string'&&/^[A-Z][A-Z.\-]{0,7}$/.test(x)}):[]}catch(e){return []}}
+  function trailVisit(t){
+    var a=trailGet(),n=a.length;
+    if(a[n-1]!==t){if(goingBack&&a[n-2]===t)a.pop();else a.push(t)}
+    goingBack=false;a=a.slice(-40);try{sessionStorage.setItem(TRAIL,JSON.stringify(a))}catch(e){}
+    return a;
+  }
+  function stepNav(t,list){
+    var box=document.getElementById('stepNav');if(!box)return;
+    if(!/^[A-Z][A-Z.\-]{0,7}$/.test(t)){box.hidden=true;box.innerHTML='';return}
+    var a=trailVisit(t),prev=a.length>=2?a[a.length-2]:null,i=-1,h='';
+    for(var k=0;k<list.length;k++)if(list[k].t===t){i=k;break}
+    var next=i>=0&&i<list.length-1?list[i+1]:null,nameOf=function(x){for(var k=0;k<list.length;k++)if(list[k].t===x)return list[k].name||'';return ''};
+    if(prev)h+='<a class="step prev" data-step="prev" href="#'+esc(prev)+'" title="'+esc((nameOf(prev)?nameOf(prev)+': ':'')+'the stock you were on before this one')+'"><span aria-hidden="true">&larr;</span> Previous <b>'+esc(prev)+'</b></a>';
+    if(next)h+='<a class="step next" data-step="next" href="#'+esc(next.t)+'" title="'+esc((next.name?next.name+': ':'')+'the next holding down the portfolio')+'">Next <b>'+esc(next.t)+'</b> <span aria-hidden="true">&rarr;</span></a>';
+    box.innerHTML=h;box.hidden=!h;
+  }
+  document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('[data-step="prev"]'):null;if(b)goingBack=true});
+
   function load(){
     var t=(location.hash||'').replace(/^#/,'').toUpperCase();
     getJSON('data/stocks/index.json').catch(function(){return null}).then(function(idx){
@@ -1046,6 +1078,7 @@
       if(idx&&idx.checked){var c=new Date(idx.checked);document.getElementById('lastChecked').textContent=MONTHS[c.getMonth()]+' '+c.getDate()+', '+c.getFullYear()}
       else document.getElementById('lastChecked').textContent='not yet';
       document.getElementById('otherHoldings').innerHTML=list.length?' &middot; '+list.map(function(s){return s.t===t?'<b>'+esc(s.t)+'</b>':'<a href="stock.html#'+esc(s.t)+'">'+esc(s.t)+'</a>'}).join(' '):'';
+      stepNav(t,list);
       if(!/^[A-Z][A-Z.\-]{0,7}$/.test(t)){
         document.title='Holding summaries — Honest Screens';
         message(list.length?'<h3>Search for any stock in the bar at the top, or choose a holding</h3><p>'+list.map(function(s){return '<a class="pill" href="stock.html#'+esc(s.t)+'">'+esc(s.name||s.t)+' ('+esc(s.t)+')</a>'}).join(' ')+'</p>':'<h3>No holding selected</h3><p>Open this page from a stock name on the <a href="portfolio.html">portfolio</a>.</p>');

@@ -5,8 +5,11 @@
    The Portfolio group lists the newest positions (not the whole portfolio, which is on the Overview page) and links
    each to its summary page. The list comes from the database, for a signed-in member.
 
-   Folded down to a strip of icons, pointing at an icon opens a small panel to its right with that item's name and,
-   for a group, its links. The panel goes when the pointer leaves it. */
+   On a wide screen the menu starts folded down to a strip of icons, and stays as the visitor last left it once they
+   have opened or folded it. Folded, pointing at an icon opens a small panel to its right with that item's name and,
+   for a group, its links. The panel goes when the pointer leaves it.
+
+   Home is a single link. The sections of the home page are listed only in its panel, when the menu is folded. */
 /* Where a visitor came from.
    A link such as honestscreens.com/screens.html?from=youtube names its source; without one, the site the visitor
    arrived from is used (google, reddit, youtube and so on), or "direct". The first source a browser arrives with is
@@ -100,7 +103,7 @@
 
   // id: section on the home page that the link points to (used to mark where the reader is)
   var MENU = [
-    { label: 'Home', icon: 'home', key: 'home', sub: [
+    { label: 'Home', icon: 'home', key: 'home', flyOnly: true, sub: [
       { label: 'Overview', href: onHome ? '#top' : 'index.html', id: 'top' },
       // in the order the sections come down the home page
       { label: 'See it in use', id: 'features' },
@@ -141,7 +144,6 @@
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
   if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html' || page === 'screener.html' || page === 'neural.html' || page === 'recent.html') openGroups.research = true;
-  if (onHome || page === 'method.html') openGroups.home = true;
   if (page === 'screens.html' || page.indexOf('screen-') === 0) openGroups.free = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
   var SECTION_GROUP = { updates: 'research', method: 'home' };
@@ -152,7 +154,16 @@
     h += '<button type="button" class="hs-fold" id="hsFold" aria-controls="hsSide" aria-expanded="true" aria-label="Collapse the menu" title="Collapse the menu">' + svg('fold') + '</button>';
     h += '<div class="hs-list" role="navigation" aria-label="Main menu">';
     MENU.forEach(function (m) {
-      if (m.sub) {
+      if (m.sub && m.flyOnly) {
+        // one link in the menu; its sections are kept out of sight and shown only in the folded menu's panel
+        h += '<a class="hs-item" href="' + (onHome ? '#top' : 'index.html') + '" data-fly="' + m.key + '">' + svg(m.icon) + '<span>' + m.label + '</span></a>';
+        h += '<div class="hs-sub hs-flyonly" id="hsSub-' + m.key + '" hidden>';
+        m.sub.forEach(function (s) {
+          var href = s.href || home(s.id);
+          h += '<a href="' + href + '"' + (s.id ? ' data-sec="' + s.id + '"' : '') + (s.page ? ' data-page="' + s.page + '"' : '') + '>' + s.label + '</a>';
+        });
+        h += '</div>';
+      } else if (m.sub) {
         h += '<button type="button" class="hs-item" data-group="' + m.key + '" aria-expanded="' + (openGroups[m.key] ? 'true' : 'false') + '" aria-controls="hsSub-' + m.key + '">' +
           svg(m.icon) + '<span>' + m.label + '</span>' +
           (m.key === 'portfolio' ? '<span class="hs-badge" id="hsCount" hidden></span>' : '') + svg('chev', 'hs-chev') + '</button>';
@@ -259,11 +270,12 @@
     fold.setAttribute('aria-label', mini ? 'Expand the menu' : 'Collapse the menu');
     fold.setAttribute('title', mini ? 'Expand the menu' : 'Collapse the menu');
     nameIcons(); if (typeof flyHide === 'function') flyHide();
-    if (keep !== false) { try { if (mini) localStorage.setItem(MINI_KEY, '1'); else localStorage.removeItem(MINI_KEY); } catch (e) {} }
+    if (keep !== false) { try { localStorage.setItem(MINI_KEY, mini ? '1' : '0'); } catch (e) {} }
     // charts and tables measure the page's width, so let them measure again once the menu has moved
     setTimeout(function () { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }, 220);
   }
-  try { if (localStorage.getItem(MINI_KEY) === '1') setMini(true, false); } catch (e) {}
+  // folded to begin with; open only if the visitor opened it ('0' is kept when they do)
+  { var openBefore = false; try { openBefore = localStorage.getItem(MINI_KEY) === '0'; } catch (e) {} if (!openBefore) setMini(true, false); }
   fold.addEventListener('click', function () { setMini(!root.classList.contains('hs-mini')); });
 
   // ---- folded menu: pointing at an icon opens a panel to its right with its name and, for a group, its links.
@@ -276,7 +288,7 @@
       '.hs-fly a{display:block;padding:8px 10px;border-radius:7px;font-size:.88rem;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:none}' +
       '.hs-fly a:hover,.hs-fly a:focus-visible{background:var(--soft);color:var(--text)}.hs-fly a.on{color:var(--blue)}.hs-fly a b{color:var(--text);margin-right:6px}.hs-fly a.on b{color:var(--blue)}' +
       '.hs-fly p{padding:6px 10px;font-size:.8rem;color:var(--meta,var(--muted));line-height:1.45}.hs-fly .hs-new,.hs-sub .hs-new{font-size:.7rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding:8px 12px 2px}' +
-      '.hs-fly .hs-new{padding:8px 10px 2px}html.hs-mini .hs-item.fly{background:var(--soft);color:var(--text)}';
+      '.hs-fly .hs-new{padding:8px 10px 2px}html.hs-mini .hs-item.fly{background:var(--soft);color:var(--text)}.hs-sub.hs-flyonly{display:none!important}';
     document.head.appendChild(fcss); }
   function flyHide() { if (!fly) return; clearTimeout(flyTimer); if (flyFor) flyFor.classList.remove('fly'); flyFor = null; if (!fly.hidden) { fly.hidden = true; fly.innerHTML = ''; } }
   function flyShow(el) {
@@ -284,7 +296,7 @@
     if (!root.classList.contains('hs-mini') || !wide()) { flyHide(); return; }
     if (flyFor === el) return;
     if (flyFor) flyFor.classList.remove('fly');
-    var label = el.querySelector('span:not(.hs-badge)'), name = label ? label.textContent : (el.getAttribute('aria-label') || ''), group = el.getAttribute('data-group'), h = '';
+    var label = el.querySelector('span:not(.hs-badge)'), name = label ? label.textContent : (el.getAttribute('aria-label') || ''), group = el.getAttribute('data-group') || el.getAttribute('data-fly'), h = '';
     if (group) { var sub = document.getElementById('hsSub-' + group); h = '<p class="hs-fly-h">' + esc(name) + '</p>' + (sub ? sub.innerHTML.replace(/ id="[^"]*"/g, '') : ''); }   // the group's own links, as they stand
     else if (el.tagName === 'A' && el.getAttribute('href')) h = '<a href="' + esc(el.getAttribute('href')) + '"' + (el.classList.contains('on') ? ' class="on"' : '') + '>' + esc(name) + '</a>';
     else h = '<p class="hs-fly-h">' + esc(name) + '</p>';
@@ -345,6 +357,10 @@
     if (onHome && SECTION_GROUP[sec]) groupsOn[SECTION_GROUP[sec]] = true;
     Array.prototype.forEach.call(side.querySelectorAll('button[data-group]'), function (b) {
       b.classList.toggle('on', !!groupsOn[b.getAttribute('data-group')]);
+    });
+    Array.prototype.forEach.call(side.querySelectorAll('a[data-fly]'), function (a) {
+      var on = !!groupsOn[a.getAttribute('data-fly')] || (onHome && a.getAttribute('data-fly') === 'home');
+      a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
   }
   function spy() {
