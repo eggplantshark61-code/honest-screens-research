@@ -63,10 +63,12 @@ import { dailyBars, shortVolume, readModel } from './neural-data.mjs';
 const Ranks = createRequire(import.meta.url)('../ranks.js');   // the scorecard, Graham number and fair value range, as on the stock page
 const Chart = createRequire(import.meta.url)('../chart.js');
 const Neural = createRequire(import.meta.url)('../neural.js'); // the neural reading's inputs and networks, as on the stock page   // the chart reading and the Elliott wave count, as on the stock page
+const PublicScreens = createRequire(import.meta.url)('../screens-public.js'); // the few leaders of each public screen, for the pages anyone can read
 export const UNIVERSE = 9000, KEEP = 1000, WARM = 200;
 export const HIST_DAYS = 1480;   // how far back the one call per company reaches: about four years, which is the 1,000 bars a call may return
 export const SCAN_BUDGET = 12000; // the most Marketstack requests one scan may make
 export const SKIP_DAYS = 28;      // how long a ticker with no prices or no figures is left alone before it is tried again
+export const PUBLIC_KEEP = 5;   // how many leaders of each public screen a visitor who is not signed in can see
 export const CHART_DAYS = 183;   // the stock page's chart opens on six months of daily bars; the reading is of that view
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const short = (iso) => { const p = String(iso).slice(0, 10).split('-'); return MON[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; };
@@ -351,6 +353,16 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
     await db.call('POST', 'screener?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, cols: SCREEN_COLS, rows: wide, skip }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
     screened = screen.length; log('Screener figures saved for ' + screened + ' companies.');
   } catch (e) { log('The Screener figures were not saved (' + String(e.message || e).slice(0, 120) + '). If the Screener has not been set up yet, run supabase-step17-screener.sql.'); }
+  // The public screen pages: how many companies pass each public screen and its first few, without share prices.
+  let publicSaved = 0;
+  if (screened) {
+    try {
+      const wide = screen.map((obj) => SCREEN_COLS.map((k) => (obj[k] === undefined ? null : obj[k])));
+      const t = PublicScreens.teasersOf(SCREEN_COLS, wide, PUBLIC_KEEP);
+      await db.call('POST', 'public_screens?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, scanned: t.scanned, screens: t.screens }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+      publicSaved = Object.keys(t.screens).length; log('Public screen pages updated: ' + Object.keys(t.screens).map((k) => k + ' ' + t.screens[k].total).join(', ') + '.');
+    } catch (e) { log('The public screen pages were not updated (' + String(e.message || e).slice(0, 120) + '). Run supabase-step30-public-screens.sql.'); }
+  }
   // The neural reading's leftovers, for the stock page: the score table, and each company's filing days.
   let neuralSaved = 0;
   if (star) {
@@ -386,7 +398,7 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
     await Promise.all([lane(), lane()]);
     log(stop ? 'The stock pages were not built ahead: the "stock-lookup" function did not accept the request (deploy its latest version).' : 'Stock pages built ahead: ' + ready + ' new, ' + already + ' already up to date' + (missed ? ', ' + missed + ' could not be built' : '') + '.');
   }
-  return { considered: list.length, asked: used.n, left: Object.keys(skip).length, priced, built, scored: rows.length, kept: top.length, screened, read, ready, already, missed, neural: neuralSaved, recorded, measured };
+  return { considered: list.length, asked: used.n, left: Object.keys(skip).length, priced, built, scored: rows.length, kept: top.length, screened, read, ready, already, missed, neural: neuralSaved, recorded, measured, public: publicSaved };
 }
 
 async function main() {
