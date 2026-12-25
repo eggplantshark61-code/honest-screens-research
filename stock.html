@@ -761,7 +761,8 @@
       if(document.getElementById('hcBox')!==box)return;   // the reader has moved on to another stock
       if(!window.HSChart){none('The chart could not be loaded. Refresh the page to try again.');return}
       if(!rows||rows.length<30){none(d.searched?'No price history was available for this stock, so there is no chart.':'The chart appears after the next evening price update, once the daily price history for '+esc(t)+' has been saved.');return}
-      try{window.hsChart=HSChart.mount(box,rows)}catch(e){none('The chart could not be drawn.')}
+      // the 1D and 5D time frames ask for one-minute and five-minute bars as they are chosen
+      try{window.hsChart=HSChart.mount(box,rows,{intraday:window.HSData&&HSData.intraday?function(kind){return HSData.intraday(t,kind)}:null})}catch(e){none('The chart could not be drawn.')}
       liveStart(d,rows);
     };
     if(d.bars&&d.bars.length){show(d.bars);return}

@@ -1,4 +1,6 @@
 /* Honest Screens price chart: candlesticks with zoom, scroll and time frames, plus chart reading done by plain rules.
+   Bars are a day, a week or a month long; where the page can supply them, the 1D and 5D time frames show one-minute and
+   five-minute candles, with the time of day along the bottom.
 
    HSChart.mount(element, bars)   draws the chart. bars = [[date 'YYYY-MM-DD', open, high, low, close, volume], ...], oldest first.
                                   open, high and low may be missing (null); the chart then draws a line of closing prices.
@@ -26,6 +28,18 @@
     });
     out.sort(function (a, b) { return a.t - b.t; });
     return { bars: out, candles: out.length > 0 && candles >= out.length * 0.9 };
+  }
+  // bars within the day: rows of [ 'YYYY-MM-DDTHH:MM' (New York time), open, high, low, close, volume ] -> the same bar
+  // shape as above, each with its time of day (tm). Bars come out oldest first, one per minute stamp.
+  function prepareIntra(rows) {
+    var by = {}, full = 0;
+    (rows || []).forEach(function (r) {
+      var m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})/.exec(String(r[0] || '')), c = +r[4]; if (!m || !(c > 0)) return;
+      var o = num(r[1]) && r[1] > 0 ? r[1] : null, h = num(r[2]) && r[2] > 0 ? r[2] : null, l = num(r[3]) && r[3] > 0 ? r[3] : null, ok = o !== null && h !== null && l !== null;
+      by[m[1] + m[2] + m[3]] = { d: m[1], tm: m[2] + ':' + m[3], t: T(m[1]) + (+m[2] * 60 + +m[3]) * 60000, o: ok ? o : c, h: ok ? Math.max(h, o, c) : c, l: ok ? Math.min(l, o, c) : c, c: c, v: num(r[5]) && r[5] > 0 ? r[5] : 0, full: ok };
+    });
+    var out = Object.keys(by).sort().map(function (k) { var b = by[k]; if (b.full) full++; delete b.full; return b; });
+    return { bars: out, candles: out.length > 0 && full >= out.length * 0.9 };
   }
   // daily bars -> weekly ('W') or monthly ('M') bars
   function aggregate(bars, unit) {
@@ -393,6 +407,11 @@
   function vol(v) { return v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : String(Math.round(v)); }
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function day(d) { var p = d.split('-'); return MON[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; }
+  function clock(tm) { var h = +tm.slice(0, 2), m = tm.slice(3, 5); return (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM'); }   // '14:05' -> '2:05 PM'
+  // a bar's date, with its time of day when the bar is shorter than a day
+  function stamp(b) { return day(b.d) + (b.tm ? ', ' + clock(b.tm) : ''); }
+  var WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var INTRA = { '1D': ['1m', 'one-minute'], '5D': ['5m', 'five-minute'] };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   // ------------------------------------------------------------------ the chart on the page
@@ -406,28 +425,53 @@
   //   height   the height of the plot in pixels        unit, range   what to show first ('D', 'W', 'M'; '6M', '1Y', ...)
   //   show     { lines, patterns, ma, waves } to begin with, instead of the reader's saved choice for the Elliott wave
   //   compact  true for short labels in the line of figures above the chart
+  //   intraday a function (kind) that returns a promise of rows for bars within the day: '1D' asks for one-minute bars of
+  //            the latest trading day, '5D' for five-minute bars of the last five. With it the chart offers 1D and 5D.
   function mount(el, rows, opts) {
     opts = opts || {};
     var data = prepare(rows), daily = data.bars;
     if (daily.length < 30) { el.innerHTML = '<p class="hc-none">Not enough price history yet to draw a chart.</p>'; return null; }
-    var st = { unit: 'D', range: '6M', bars: daily, ma: [], S: null, v0: 0, v1: 0, show: { lines: true, patterns: true, ma: true, waves: false }, hover: null, read: null, readKey: '', ew: null };
+    var st = { unit: 'D', range: '6M', bars: daily, ma: [], S: null, v0: 0, v1: 0, show: { lines: true, patterns: true, ma: true, waves: false }, hover: null, read: null, readKey: '', ew: null, intra: null, candles: data.candles };
+    var loader = typeof opts.intraday === 'function' ? opts.intraday : null, dayUnit = 'D', dayRange = '6M', asked = 0, intraAt = 0, again2 = null;
     var own = !opts.show;   // the page's own chart remembers the Elliott wave choice; a chart set from outside does not
     if (own) { try { st.show.waves = root.localStorage.getItem(EW_KEY) === '1'; } catch (e) { /* not remembered */ } }
     else ['lines', 'patterns', 'ma', 'waves'].forEach(function (k) { if (k in opts.show) st.show[k] = !!opts.show[k]; });
     if (opts.range && RANGES.some(function (r) { return r[0] === opts.range; })) st.range = opts.range;
     el.innerHTML = '<div class="hc-bar"><div class="hc-group" role="group" aria-label="Bar length">' + UNITS.map(function (u) { return '<button type="button" data-unit="' + u[0] + '">' + u[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="hc-group" role="group" aria-label="Time frame">' + RANGES.map(function (r) { return '<button type="button" data-range="' + r[0] + '">' + r[0] + '</button>'; }).join('') + '</div>' +
+      '<div class="hc-group" role="group" aria-label="Time frame">' + (loader ? '<button type="button" data-range="1D" title="One-minute candles for the latest trading day">1D</button><button type="button" data-range="5D" title="Five-minute candles for the last five trading days">5D</button>' : '') + RANGES.map(function (r) { return '<button type="button" data-range="' + r[0] + '">' + r[0] + '</button>'; }).join('') + '</div>' +
       '<div class="hc-group" role="group" aria-label="Zoom"><button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button><button type="button" data-zoom="in" aria-label="Zoom in">+</button></div>' +
       '<div class="hc-group hc-toggles" role="group" aria-label="Show on the chart"><button type="button" data-show="lines" aria-pressed="true">Trendlines</button><button type="button" data-show="patterns" aria-pressed="true">Patterns</button><button type="button" data-show="ma" aria-pressed="true">Averages</button></div>' +
       '<div class="hc-group hc-ew"><button type="button" data-show="waves" aria-pressed="false" title="Show or hide an Elliott wave count on the bars in view: waves 1 to 5, then A, B, C"><svg viewBox="0 0 20 12" width="18" height="11" aria-hidden="true"><path d="M1 11 5 5l3 3 5-7 3 5 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Elliott wave</button></div></div>' +
       '<div class="hc-legend"></div><div class="hc-plot"><canvas tabindex="0" aria-label="Price chart. Drag or use the arrow keys to scroll, and the plus and minus keys to zoom."></canvas><div class="hc-tip" hidden></div></div>' +
-      '<p class="hc-hint">Drag to scroll. Pinch, hold Ctrl and turn the wheel, or use + and &minus; to zoom.' + (data.candles ? '' : ' Daily highs and lows are not saved for this stock yet, so it is drawn as a line of closing prices.') + '</p><div class="hc-read" aria-live="polite"></div>';
+      '<p class="hc-hint">Drag to scroll. Pinch, hold Ctrl and turn the wheel, or use + and &minus; to zoom.' + (data.candles ? '' : ' Daily highs and lows are not saved for this stock yet, so it is drawn as a line of closing prices.') + '</p><p class="hc-hint hc-msg" role="status" hidden></p><div class="hc-read" aria-live="polite"></div>';
+    var msgEl = el.querySelector('.hc-msg');
+    function say(text) { msgEl.textContent = text || ''; msgEl.hidden = !text; }
     var cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), tip = el.querySelector('.hc-tip'), legend = el.querySelector('.hc-legend'), readEl = el.querySelector('.hc-read'), plot = el.querySelector('.hc-plot');
     var css = getComputedStyle(el), ink = css.getPropertyValue('--text').trim() || '#212531', muted = css.getPropertyValue('--muted').trim() || '#4a5777', grid = css.getPropertyValue('--line').trim() || '#d5deee', card = css.getPropertyValue('--card').trim() || '#fff';
     var G = { w: 0, h: 0, L: 8, R: 62, T: 10, B: 24, volH: 0 };
 
-    function setUnit(u) { st.unit = u; st.bars = aggregate(daily, u); st.ma = MA.map(function (n) { return sma(st.bars, n); }); st.S = series(st.bars); setRange(st.range); }
+    function setUnit(u) { if (st.intra) { st.intra = null; st.range = dayRange; say(''); } asked++; dayUnit = u; st.unit = u; st.candles = data.candles; st.bars = aggregate(daily, u); st.ma = MA.map(function (n) { return sma(st.bars, n); }); st.S = series(st.bars); st.readKey = ''; setRange(st.range); }
+    // bars within the day: asked of the page, then shown whole (the latest day, or the last five)
+    function showIntra(kind, bars, candles, keep) {
+      var atEnd = st.v1 >= st.bars.length - 1, grew = bars.length - st.bars.length;
+      st.intra = kind; st.unit = INTRA[kind][0]; st.range = kind; st.candles = candles; st.bars = bars; st.ma = MA.map(function (n) { return sma(bars, n); }); st.S = series(bars); st.readKey = ''; st.hover = null;
+      if (keep) { if (atEnd && grew > 0) { st.v0 += grew; st.v1 += grew; } } else { st.v0 = 0; st.v1 = bars.length - 1; }
+      clamp(); sync(); draw();
+    }
+    function goIntra(kind, quiet) {
+      if (!loader) return; var mine = ++asked; intraAt = Date.now();
+      if (!quiet) { say('Loading ' + INTRA[kind][1] + ' prices\u2026'); Array.prototype.forEach.call(el.querySelectorAll('[data-range]'), function (b) { b.classList.toggle('on', b.getAttribute('data-range') === kind); }); }
+      var fail = function () { if (mine !== asked) return; if (!quiet) { say(INTRA[kind][1].charAt(0).toUpperCase() + INTRA[kind][1].slice(1) + ' prices are not available for this stock just now. The daily chart is shown.'); sync(); } };
+      var p; try { p = loader(kind); } catch (e) { p = null; }
+      if (!p || typeof p.then !== 'function') { fail(); return; }
+      p.then(function (rows2) { if (mine !== asked) return;   // the reader has moved on to another time frame
+        var d2 = prepareIntra(rows2); if (d2.bars.length < 12) { fail(); return; }
+        say(''); showIntra(kind, d2.bars, d2.candles, quiet && st.intra === kind); }, fail);
+    }
     function setRange(r) {
+      if (INTRA[r]) { goIntra(r); return; }
+      if (st.intra) { st.intra = null; st.unit = dayUnit; st.candles = data.candles; st.bars = aggregate(daily, dayUnit); st.ma = MA.map(function (n) { return sma(st.bars, n); }); st.S = series(st.bars); st.readKey = ''; st.hover = null; say(''); }
+      asked++; dayRange = r; say('');
       st.range = r; var n = st.bars.length, last = st.bars[n - 1], from = 0;
       var days = RANGES.filter(function (x) { return x[0] === r; })[0][1];
       if (days !== -1) { var t0 = r === 'YTD' ? Date.UTC(new Date(last.t).getUTCFullYear(), 0, 1) : last.t - days * DAY; for (from = 0; from < n - 1 && st.bars[from].t < t0; from++) { /* first bar inside the range */ } }
@@ -441,11 +485,11 @@
     }
     function zoom(f, cx) {   // f < 1 zooms in; cx: where on the plot (0 to 1) to hold still
       var span = st.v1 - st.v0, ns = Math.max(11, Math.min(st.bars.length - 1, span * f)), c = st.v0 + span * (cx == null ? 1 : cx);
-      st.v0 = c - ns * (cx == null ? 1 : cx); st.v1 = st.v0 + ns; st.range = ''; clamp(); sync(); draw();
+      st.v0 = c - ns * (cx == null ? 1 : cx); st.v1 = st.v0 + ns; if (!st.intra) st.range = ''; clamp(); sync(); draw();
     }
-    function pan(db) { var span = st.v1 - st.v0; st.v0 += db; st.v1 += db; if (st.v0 < 0) { st.v0 = 0; st.v1 = span; } if (st.v1 > st.bars.length - 1) { st.v1 = st.bars.length - 1; st.v0 = st.v1 - span; } st.range = ''; sync(); draw(); }
+    function pan(db) { var span = st.v1 - st.v0; st.v0 += db; st.v1 += db; if (st.v0 < 0) { st.v0 = 0; st.v1 = span; } if (st.v1 > st.bars.length - 1) { st.v1 = st.bars.length - 1; st.v0 = st.v1 - span; } if (!st.intra) st.range = ''; sync(); draw(); }
     function sync() {
-      Array.prototype.forEach.call(el.querySelectorAll('[data-unit]'), function (b) { b.classList.toggle('on', b.getAttribute('data-unit') === st.unit); });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-unit]'), function (b) { b.classList.toggle('on', !st.intra && b.getAttribute('data-unit') === st.unit); });
       Array.prototype.forEach.call(el.querySelectorAll('[data-range]'), function (b) { b.classList.toggle('on', b.getAttribute('data-range') === st.range); });
       Array.prototype.forEach.call(el.querySelectorAll('[data-show]'), function (b) { var on = st.show[b.getAttribute('data-show')]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     }
@@ -482,16 +526,24 @@
       var raw = (hi - lo) / 5, pw = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), nn = raw / pw, tick = (nn < 1.5 ? 1 : nn < 3 ? 2 : nn < 7 ? 5 : 10) * pw;
       ctx.font = '11px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
       for (var p = Math.ceil(lo / tick) * tick; p < hi; p += tick) { var y = Math.round(Y(p)) + 0.5; ctx.strokeStyle = grid; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(G.L, y); ctx.lineTo(G.w - G.R, y); ctx.stroke(); ctx.fillStyle = muted; ctx.fillText(p >= 1000 ? p.toFixed(0) : p >= 10 ? p.toFixed(tick < 1 ? 1 : 0) : p.toFixed(2), G.w - G.R + 8, y); }
+      // along the bottom, for bars within the day: each new day by name, and the hours when a day or two is in view
+      ctx.textAlign = 'center';
+      if (st.intra) { var lx = -99, daysIn = 1; for (i = a + 1; i <= b; i++) if (bars[i].d !== bars[i - 1].d) daysIn++;
+        var perBar = (G.w - G.L - G.R) / Math.max(1, (b - a + 1)), perHour = (st.intra === '1D' ? 60 : 12) * perBar, hourStep = daysIn > 2 ? 0 : perHour >= 46 ? 1 : perHour * 2 >= 46 ? 2 : 3;
+        for (i = a; i <= b; i++) { var q0 = bars[i], newDay = i === a || q0.d !== bars[i - 1].d, hr = +q0.tm.slice(0, 2), onHour = hourStep && q0.tm.slice(3) === '00' && hr % hourStep === 0; if (!newDay && !onHour) continue;
+          var xx = X(i); if (!newDay && xx - lx < 44) continue; if (newDay && i > a && xx - lx < 44) continue; lx = xx;
+          ctx.strokeStyle = grid; ctx.beginPath(); ctx.moveTo(Math.round(xx) + 0.5, pt); ctx.lineTo(Math.round(xx) + 0.5, G.h - G.B); ctx.stroke(); ctx.fillStyle = muted;
+          ctx.fillText(newDay && (daysIn > 1 || i === a) ? WEEKDAY[new Date(T(q0.d)).getUTCDay()] + ' ' + (+q0.d.slice(8, 10)) : (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM'), Math.max(G.L + 18, xx), G.h - G.B + 13); } }
       // dates along the bottom: months, or years when months would crowd
-      ctx.textAlign = 'center'; var lastX = -99, months = (bars[b].t - bars[a].t) / (30.4 * DAY), byYear = months * 44 > (G.w - G.L - G.R) * 1.6, stepM = byYear ? 12 : Math.max(1, Math.ceil(months * 44 / (G.w - G.L - G.R)));
-      for (i = a + 1; i <= b; i++) { var d0 = bars[i - 1].d, d1 = bars[i].d; if (d0.slice(0, 7) === d1.slice(0, 7)) continue; var mo = +d1.slice(5, 7), yr = d1.slice(0, 4);
+      var lastX = -99, months = (bars[b].t - bars[a].t) / (30.4 * DAY), byYear = months * 44 > (G.w - G.L - G.R) * 1.6, stepM = byYear ? 12 : Math.max(1, Math.ceil(months * 44 / (G.w - G.L - G.R)));
+      for (i = a + 1; i <= b && !st.intra; i++) { var d0 = bars[i - 1].d, d1 = bars[i].d; if (d0.slice(0, 7) === d1.slice(0, 7)) continue; var mo = +d1.slice(5, 7), yr = d1.slice(0, 4);
         if (byYear ? mo !== 1 && d0.slice(0, 4) === yr : (mo - 1) % stepM !== 0) continue; var x = X(i); if (x - lastX < 40) continue; lastX = x;
         ctx.strokeStyle = grid; ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, pt); ctx.lineTo(Math.round(x) + 0.5, G.h - G.B); ctx.stroke(); ctx.fillStyle = muted; ctx.fillText(byYear || mo === 1 ? yr : MON[mo - 1], x, G.h - G.B + 13); }
       ctx.save(); ctx.beginPath(); ctx.rect(G.L, 0, G.w - G.L - G.R, G.h - G.B); ctx.clip();
       // volume
       if (vmax) for (i = a; i <= b; i++) { var vh = bars[i].v / vmax * G.volH; ctx.fillStyle = bars[i].c >= bars[i].o ? 'rgba(15,127,82,.32)' : 'rgba(197,48,61,.32)'; ctx.fillRect(X(i) - Math.max(1, w * 0.36), G.h - G.B - vh, Math.max(1, w * 0.72), vh); }
       // price: candles, or a line of closes when highs and lows are not known or the bars are too thin to read
-      if (data.candles && w >= 1.1) {   // full candles when there is room for a body, else a thin high-to-low bar for each day
+      if (st.candles && w >= 1.1) {   // full candles when there is room for a body, else a thin high-to-low bar for each day
         for (i = a; i <= b; i++) { var q = bars[i], up = q.c >= q.o, cx = Math.round(X(i)) + 0.5, bodyW = Math.max(1, Math.floor(w * 0.68)), top = Y(Math.max(q.o, q.c)), bot = Y(Math.min(q.o, q.c));
           ctx.strokeStyle = ctx.fillStyle = up ? COL.up : COL.dn; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, Y(q.h)); ctx.lineTo(cx, Y(q.l)); ctx.stroke(); if (w >= 2.4) ctx.fillRect(cx - bodyW / 2, top, bodyW, Math.max(1, bot - top)); }
       } else {
@@ -568,9 +620,9 @@
     function header() {
       var i = st.hover !== null ? st.hover : B(), q = st.bars[i], prev = st.bars[i - 1], ch = prev ? (q.c / prev.c - 1) * 100 : null;
       var L = opts.compact ? ['O ', 'H ', 'L ', 'C ', 'Vol '] : ['Open ', 'High ', 'Low ', 'Close ', 'Volume '];   // short labels where many charts share a page
-      var h = '<b>' + day(q.d) + '</b>' + (data.candles ? '<span>' + L[0] + q.o.toFixed(2) + '</span><span>' + L[1] + q.h.toFixed(2) + '</span><span>' + L[2] + q.l.toFixed(2) + '</span>' : '') + '<span>' + L[3] + '<b>' + q.c.toFixed(2) + '</b></span>' +
+      var h = '<b>' + stamp(q) + '</b>' + (st.candles ? '<span>' + L[0] + q.o.toFixed(2) + '</span><span>' + L[1] + q.h.toFixed(2) + '</span><span>' + L[2] + q.l.toFixed(2) + '</span>' : '') + '<span>' + L[3] + '<b>' + q.c.toFixed(2) + '</b></span>' +
         (ch === null ? '' : '<span class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%</span>') + (q.v ? '<span>' + L[4] + vol(q.v) + '</span>' : '');
-      if (st.show.ma) h += MA.map(function (n, k) { var v = st.ma[k][i]; var unit = st.unit === 'D' ? 'day' : st.unit === 'W' ? 'week' : 'month';
+      if (st.show.ma) h += MA.map(function (n, k) { var v = st.ma[k][i]; var unit = st.unit === 'D' ? 'day' : st.unit === 'W' ? 'week' : st.unit === 'M' ? 'month' : 'bar';
         return v === null ? '' : '<span class="hc-ma"' + (opts.compact ? ' title="' + n + '-' + unit + ' average"' : '') + '><i style="background:' + COL.ma[k] + '"></i>' + n + (opts.compact ? ' ' : '-' + unit + ' average ') + v.toFixed(2) + '</span>'; }).join('');
       legend.innerHTML = h;
     }
@@ -581,9 +633,9 @@
       var tag = function (bias) { return '<span class="hc-tag ' + bias + '">' + (bias === 'bullish' ? '&#9650; Bullish' : bias === 'bearish' ? '&#9660; Bearish' : '&#9644; Neutral') + '</span>'; };
       var rows = [];
       if (R.shape) rows.push('<li><div><b>' + esc(R.shape.name) + '</b>' + tag(R.shape.bias) + '<em>from the two trendlines</em></div><p>' + esc(R.shape.note) + '</p></li>');
-      R.patterns.forEach(function (p) { rows.push('<li><div><b>' + esc(p.name) + '</b>' + tag(p.bias) + '<em>' + (p.state === 'confirmed' ? 'Confirmed' : 'Forming') + ' &middot; ' + day(st.bars[p.i0].d) + ' to ' + day(st.bars[Math.min(p.i1, b)].d) + '</em></div><p>' + esc(p.note) + '</p></li>'); });
+      R.patterns.forEach(function (p) { rows.push('<li><div><b>' + esc(p.name) + '</b>' + tag(p.bias) + '<em>' + (p.state === 'confirmed' ? 'Confirmed' : 'Forming') + ' &middot; ' + stamp(st.bars[p.i0]) + ' to ' + stamp(st.bars[Math.min(p.i1, b)]) + '</em></div><p>' + esc(p.note) + '</p></li>'); });
       R.lines.forEach(function (l) { rows.push('<li><div><b>' + (l.kind === 'resistance' ? 'Resistance' : 'Support') + ' line</b><i class="hc-sw" style="background:' + (l.kind === 'resistance' ? COL.res : COL.sup) + '"></i><em>' + l.dir + ', touched ' + l.touches + ' times, now near ' + money(l.p1) + '</em></div></li>'); });
-      h = '<h4>What the chart shows <span>' + day(st.bars[a].d) + ' to ' + day(st.bars[b].d) + '</span></h4>' + (rows.length ? '<ul>' + rows.join('') + '</ul>' : '<p class="hc-note">No trendline or pattern meets the rules in this stretch.</p>') +
+      h = '<h4>What the chart shows <span>' + stamp(st.bars[a]) + ' to ' + stamp(st.bars[b]) + (st.intra ? ' &middot; ' + INTRA[st.intra][1] + ' bars' : '') + '</span></h4>' + (rows.length ? '<ul>' + rows.join('') + '</ul>' : '<p class="hc-note">No trendline or pattern meets the rules in this stretch.</p>') +
         '<p class="hc-note">Found automatically by fixed rules on the bars in view, so it changes as you zoom or scroll. Chart patterns fail often. This is a description of the chart, not a signal or advice.</p>';
       readEl.innerHTML = h + waveReading(a, b);
     }
@@ -596,7 +648,7 @@
       var targets = W.levels.filter(function (l) { return l.kind !== 'invalid'; }), bad = W.levels.filter(function (l) { return l.kind === 'invalid'; })[0];
       var lv = targets.length ? 'Where this wave often ends: ' + targets.map(function (l) { return '<b>' + money(l.p) + '</b> (' + esc(l.text) + ')'; }).join(', ') + '. ' : '';
       if (bad) lv += 'This count fails if the price ' + (bad.p < lastC ? 'falls below' : 'rises above') + ' <b>' + money(bad.p) + '</b>, the ' + esc(bad.text) + '.';
-      return head + '<ul><li><div><b>' + esc(W.name) + '</b>' + tag + '<i class="hc-sw" style="background:' + COL.ew + '"></i><em>from ' + day(st.bars[W.points[0].i].d) + ' &middot; fits the usual proportions ' + (W.quality === 'close' ? 'closely' : W.quality === 'fair' ? 'fairly well' : 'loosely') + '</em></div>' +
+      return head + '<ul><li><div><b>' + esc(W.name) + '</b>' + tag + '<i class="hc-sw" style="background:' + COL.ew + '"></i><em>from ' + stamp(st.bars[W.points[0].i]) + ' &middot; fits the usual proportions ' + (W.quality === 'close' ? 'closely' : W.quality === 'fair' ? 'fairly well' : 'loosely') + '</em></div>' +
         '<p>' + esc(W.now) + ' ' + esc(W.facts) + '</p>' + (lv ? '<p>' + lv + '</p>' : '') + '</li></ul>' + foot;
     }
 
@@ -637,6 +689,10 @@
     // put it. A view that ended on the newest bar still ends on it.
     function update(rows2) {
       var d2 = prepare(rows2).bars; if (d2.length < 30) return false;
+      // with bars within the day on show, the daily bars are kept for later and the minute bars are asked for again (at most once a minute)
+      if (st.intra) { daily = d2; var due = 50000 - (Date.now() - intraAt);
+        if (due <= 0) goIntra(st.intra, true); else if (!again2) again2 = setTimeout(function () { again2 = null; if (st.intra) goIntra(st.intra, true); }, due);
+        return true; }
       var atEnd = st.v1 >= st.bars.length - 1, was = st.bars.length;
       daily = d2; st.bars = aggregate(daily, st.unit); st.ma = MA.map(function (n) { return sma(st.bars, n); }); st.S = series(st.bars);
       var grew = st.bars.length - was; if (atEnd && grew > 0) { st.v0 += grew; st.v1 += grew; }
@@ -647,6 +703,6 @@
       show: function (k, on) { if (k in st.show) { st.show[k] = !!on; sync(); draw(); } } };
   }
 
-  var api = { mount: mount, analyse: analyse, waves: waves, zigzag: zigzag, prepare: prepare, aggregate: aggregate, series: series, pivots: pivots, sma: sma };
+  var api = { mount: mount, analyse: analyse, waves: waves, zigzag: zigzag, prepare: prepare, prepareIntra: prepareIntra, aggregate: aggregate, series: series, pivots: pivots, sma: sma };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HSChart = api;
 })(typeof window !== 'undefined' ? window : this);

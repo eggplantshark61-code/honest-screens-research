@@ -76,11 +76,39 @@
   // Prices of the holdings are refreshed when a member looks at them: at most every 15 minutes, and only while the
   // US market is open (New York time, Monday to Friday, 9:30 AM to 4:05 PM).
   var LIVE_MINUTES = 15;
+  // ---- the US stock market's calendar: which days it trades, and when it closes early.
+  // The holidays are worked out for any year by the exchanges' own rules, so nothing here needs updating each January:
+  // New Year's Day, Martin Luther King Jr. Day, Presidents' Day, Good Friday, Memorial Day, Juneteenth, Independence
+  // Day, Labor Day, Thanksgiving and Christmas. A holiday on a Saturday is kept on the Friday before and one on a Sunday
+  // on the Monday after (New Year's Day on a Saturday is not kept at all). The market closes at 1:00 PM New York time on
+  // the day after Thanksgiving, on Christmas Eve and on July 3 when those are trading days. A one-off closure (a day of
+  // mourning, a storm) is not known here; on such a day the prices simply do not change.
+  function tradingDay(ymd) {
+    var y = +ymd.slice(0, 4), m = +ymd.slice(5, 7), d = +ymd.slice(8, 10), wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    if (wd === 0 || wd === 6) return { open: false, why: 'weekend' };
+    var nth = function (mon, dow, n) { var first = new Date(Date.UTC(y, mon - 1, 1)).getUTCDay(); return 1 + ((dow - first + 7) % 7) + (n - 1) * 7; };   // the n-th such weekday of a month
+    var lastMon = function (mon) { var last = new Date(Date.UTC(y, mon, 0)), ld = last.getUTCDate(); return ld - ((last.getUTCDay() + 6) % 7); };
+    var kept = function (mon, day, yr) { var w = new Date(Date.UTC(yr, mon - 1, day)).getUTCDay(), t = Date.UTC(yr, mon - 1, day) + (w === 6 ? -86400000 : w === 0 ? 86400000 : 0); return new Date(t).toISOString().slice(0, 10); };   // a fixed date, moved off a weekend
+    // Easter Sunday (the usual calendar rule), for Good Friday two days before it
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, i = c - Math.floor(c / 4) * 4, k = Math.floor(c / 4),
+      l = (32 + 2 * (b % 4) + 2 * k - h - i) % 7, mm = Math.floor((a + 11 * h + 22 * l) / 451), em = Math.floor((h + l - 7 * mm + 114) / 31), ed = ((h + l - 7 * mm + 114) % 31) + 1;
+    var goodFriday = new Date(Date.UTC(y, em - 1, ed) - 2 * 86400000).toISOString().slice(0, 10);
+    var md = function (mon, day) { return y + '-' + (mon < 10 ? '0' : '') + mon + '-' + (day < 10 ? '0' : '') + day; };
+    var newYear = new Date(Date.UTC(y, 0, 1)).getUTCDay() === 6 ? null : kept(1, 1, y), thanks = nth(11, 4, 4);
+    var names = {}; if (newYear) names[newYear] = "New Year's Day";
+    names[md(1, nth(1, 1, 3))] = 'Martin Luther King Jr. Day'; names[md(2, nth(2, 1, 3))] = "Presidents' Day"; names[goodFriday] = 'Good Friday'; names[md(5, lastMon(5))] = 'Memorial Day';
+    names[kept(6, 19, y)] = 'Juneteenth'; names[kept(7, 4, y)] = 'Independence Day'; names[md(9, nth(9, 1, 1))] = 'Labor Day'; names[md(11, thanks)] = 'Thanksgiving'; names[kept(12, 25, y)] = 'Christmas';
+    if (names[ymd]) return { open: false, why: 'holiday', name: names[ymd] };
+    var early = ymd === md(11, thanks + 1) || ymd === md(12, 24) || ymd === md(7, 3);
+    return early ? { open: true, early: true } : { open: true };
+  }
+  // Open on a trading day from 9:30 AM to 4:05 PM New York time (1:05 PM on a day the market closes early). On a
+  // weekend or a market holiday the pages ask for no prices at all.
   function marketOpen(now) {
     try {
-      var p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).forEach(function (x) { p[x.type] = x.value; });
-      var mins = (+p.hour) * 60 + (+p.minute);
-      return p.weekday !== 'Sat' && p.weekday !== 'Sun' && mins >= 570 && mins <= 965;
+      var p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).forEach(function (x) { p[x.type] = x.value; });
+      var mins = (+p.hour) * 60 + (+p.minute), day = tradingDay(now.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }));
+      return day.open && mins >= 570 && mins <= (day.early ? 785 : 965);
     } catch (e) { return false; }
   }
   // The day's change of a holding: its recent price against the last close before it. The close is saved once a day by
@@ -327,9 +355,11 @@
     recent: { list: recentList, add: recentAdd, clear: function () { recentSave([]); }, remove: function (t) { recentSave(recentList().filter(function (x) { return x.t !== t; })); } },
     insiders: insiders, screener: screener, priceOf: priceOf, worth: worth, ccText: ccText,
     // for a stock's page while it is open: any stock's saved lookup, its newest price (asked for at most once a minute), and whether the market is open
-    lookup: lookup, quote: function (t) { return ask({ action: 'quote', t: t }); }, marketOpen: marketOpen,
+    lookup: lookup, quote: function (t) { return ask({ action: 'quote', t: t }); }, marketOpen: marketOpen, tradingDay: tradingDay,
     // once a stock is on screen: its analyst ratings, and the prices of the commodities its business depends on (both kept and shared by the function)
     ratings: function (t) { return ask({ action: 'ratings', t: t }); }, commodities: function (names) { return ask({ action: 'commodities', names: names }); },
+    // bars within the day for the chart: '1D' gives one-minute bars of the latest trading day, '5D' five-minute bars of the last five
+    intraday: function (t, kind) { return ask({ action: 'intraday', t: t, kind: kind }).then(function (r) { return (r && r.bars) || []; }); },
     // the saved charts of stocks already looked up, for the Recent page (nothing is fetched from the price service)
     // the daily Markets notes that have been published, newest first
     marketNotes: function (limit) { if (!active()) return Promise.reject(new Error('signin')); return auth().client.from('market_notes').select('id,day,title,body,words,facts,published_at').eq('status', 'published').order('day', { ascending: false }).limit(limit || 30).then(function (res) { if (res.error) throw res.error; return res.data || []; }); },
