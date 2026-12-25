@@ -1,7 +1,7 @@
 /* Honest Screens: the public screen pages.
    One file, used in two places:
      - the Friday scan (scripts/build-top-stocks.mjs) calls teasersOf() to work out, from the Screener's saved figures,
-       how many companies pass each public screen and which few lead it. That small summary is all a visitor who is not
+       how many companies pass each public screen and which are the largest few of them. That small summary is all a visitor who is not
        signed in can read; the full lists stay in the members' Screener.
      - the public pages (screens.html and screen-*.html) load it to draw that summary.
    The rules here are the same ones the Screener's ready-made buttons use (screener.html, PRESETS). If one changes,
@@ -43,7 +43,8 @@
     return true;
   }
 
-  // cols: the Screener's column names; rows: one array per company in that order. Returns { screens: { id: { total, top } } }.
+  // cols: the Screener's column names; rows: one array per company in that order. Returns { screens: { id: { total, top } } },
+  // where top holds the largest few companies that pass.
   // Companies whose figures "need a second look" (the Screener hides them unless asked) are left out, as there.
   function teasersOf(cols, rows, keep) {
     keep = keep || 5;
@@ -55,10 +56,9 @@
     var out = {};
     SCREENS.forEach(function (s) {
       var list = objs.filter(function (o) { return !o.q && passes(o, s.rules); });
-      list.sort(function (a, b) {
-        var va = a[s.sort], vb = b[s.sort];
-        return ((va < vb ? -1 : va > vb ? 1 : 0) * s.dir) || ((b.mc || 0) - (a.mc || 0)) || (a.t < b.t ? -1 : 1);
-      });
+      // the companies named in public are the largest that pass, by market value: better known, and less likely to be
+      // a tiny company with an odd figure than the most extreme reading would be. Members sort the full list any way they like.
+      list.sort(function (a, b) { return ((b.mc || 0) - (a.mc || 0)) || (a.t < b.t ? -1 : 1); });
       out[s.id] = {
         total: list.length,
         top: list.slice(0, keep).map(function (o) { var v = {}; s.show.forEach(function (k) { v[k] = has(o[k]) ? o[k] : null; }); return { t: o.t, n: String(o.n || o.t).slice(0, 80), sec: o.sec || '', v: v }; })
@@ -99,6 +99,7 @@
         s.show.map(function (k) { return '<td class="num" data-label="' + esc(FIGURES[k][0]) + '">' + fmt(r.v ? r.v[k] : null, FIGURES[k][1]) + '</td>'; }).join('') + '</tr>';
     });
     h += '</tbody></table></div>';
+    h += '<p class="ps-note" style="font-size:.85rem;margin-top:10px">' + (one.top.length < one.total ? 'Shown: the ' + one.top.length + ' largest companies that pass, by market value.' : 'Shown: every company that passes, largest first.') + '</p>';
     var more = one.total - one.top.length;
     h += '<div class="ps-lock">' + (more > 0 ? '<b>' + more.toLocaleString('en-US') + ' more ' + (more === 1 ? 'company passes' : 'companies pass') + ' this screen this week.</b> ' : '') +
       'Members see the full list, can sort it by any figure, add their own rules, and open each company\'s scorecard and charts.' +
