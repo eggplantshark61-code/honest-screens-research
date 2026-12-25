@@ -173,6 +173,8 @@
   .step:focus-visible{outline:2px solid var(--blue,#22d3ee);outline-offset:2px}
   .step b{color:var(--blue,#9fdcff)}
   .step.next{margin-left:auto}
+  .lv.off{color:var(--muted)}
+  .lv.off::before{background:var(--muted);animation:none}
   /* in the bar at the top of the page, under the recent stocks: Previous at the far left, Next at the far right */
   .hs-search .step-nav{margin:8px 0 0}
   .hs-search .step{padding:6px 13px;font-size:.84rem}
@@ -553,7 +555,8 @@
   function priceLine(d){
     if(!has(d.price))return;
     var a=document.getElementById('hAsOf');a.style.display='';
-    a.innerHTML='Price <b>$'+num(d.price)+'</b> '+(/ ET$/.test(d.priceDate||'')?'at <b>'+esc(d.priceDate)+'</b>':'at the <b>'+esc(d.priceDate||'')+'</b> close')+dayHtml(d)+(d._live&&LV&&LV.d===d&&LV.liveAt&&Date.now()-LV.liveAt<20000?'<span class="lv" title="This price updates by itself every few seconds while the market is open">Live</span>':'');
+    a.innerHTML='Price <b>$'+num(d.price)+'</b> '+(/ ET$/.test(d.priceDate||'')?'at <b>'+esc(d.priceDate)+'</b>':'at the <b>'+esc(d.priceDate||'')+'</b> close')+dayHtml(d)+(d._paused&&LV&&LV.d===d?'<span class="lv off" title="Live prices are paused because this page has not been used for a few minutes. Move the pointer, scroll or press a key to start them again.">Paused</span>'
+      :d._live&&LV&&LV.d===d&&LV.liveAt&&Date.now()-LV.liveAt<20000?'<span class="lv" title="This price updates by itself every few seconds while the market is open">Live</span>':'');
   }
   // prices of the holdings were refreshed in the background: update this holding's price line and return in place
   window.addEventListener('hs:prices',function(){
@@ -827,15 +830,34 @@
     nnDraw(d,nnRead(d,bars,spy,added),q);
   }
   function liveSoon(ms){if(!LV)return;clearTimeout(LV.timer);var me=LV;LV.timer=setTimeout(function(){if(LV===me)liveTick()},ms)}
+  // A page left open and untouched stops asking for prices after IDLE_MS, and starts again at the first sign of the
+  // reader: a pointer move, a scroll, a key or a touch. Nothing is asked for in between.
+  var IDLE_MS=5*60000,lastActive=Date.now();
+  var lastXY='';
+  function stirred(ev){
+    // a browser sends a "mouse moved" of its own when the page changes under a pointer that is standing still: that is not the reader
+    if(ev&&ev.type==='mousemove'){var xy=ev.screenX+','+ev.screenY;if(xy===lastXY)return;lastXY=xy}
+    var idle=Date.now()-lastActive>=IDLE_MS;lastActive=Date.now();if(idle&&LV&&LV.paused){LV.paused=false;liveSoon(200)}
+  }
+  // (a "scroll" is not on the list: the page scrolls itself a little when its contents change. Scrolling by hand always
+  // comes with a wheel, a touch, a key or a pointer on the scroll bar, and those are.)
+  ['mousemove','mousedown','keydown','wheel','touchstart','touchmove','pointerdown'].forEach(function(ev){window.addEventListener(ev,stirred,{passive:true,capture:true})});
   function liveTick(){
     var me=LV;if(!me||shown!==me.d)return;
     if(document.visibilityState&&document.visibilityState!=='visible'){liveSoon(60000);return}   // not on screen: nothing is asked for
     if(!window.HSData||!HSData.quote||!HSData.marketOpen||!HSData.marketOpen(new Date())){liveSoon(5*60000);return}
+    if(Date.now()-lastActive>=IDLE_MS){   // nobody has touched the page for a while: stop here until they do
+      if(!me.paused){me.paused=true;if(me.d._live){me.d._live=false;me.d._paused=true;priceLine(me.d)}}
+      return;
+    }
+    if(me.d._paused){me.d._paused=false}
     me.last=Date.now();
     HSData.quote(me.d.t).then(function(q){if(LV!==me)return;me.info=q;if(q&&q.live){me.liveAt=Date.now();q.own=true;liveApply(me.d,q)}liveSoon(q&&q.every>1?5*60000:(q&&q.secs>0?q.secs*1000:60000))},
       function(e){if(LV!==me)return;liveSoon(e&&e.code==='none'?30*60000:5*60000)});   // a holding nobody has searched has no quote: its price follows the portfolio's
   }
-  document.addEventListener('visibilitychange',function(){if(LV&&document.visibilityState==='visible'&&Date.now()-(LV.last||0)>=4000)liveSoon(300)});
+  // coming back to the tab or the window is a sign of the reader too
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')stirred();if(LV&&document.visibilityState==='visible'&&Date.now()-(LV.last||0)>=4000)liveSoon(300)});
+  window.addEventListener('focus',function(){stirred()});
   // called once a stock's chart has its bars
   function liveStart(d,rows){
     if(LV)clearTimeout(LV.timer);LV=null;
