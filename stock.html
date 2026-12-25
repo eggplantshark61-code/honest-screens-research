@@ -542,13 +542,14 @@
   function priceLine(d){
     if(!has(d.price))return;
     var a=document.getElementById('hAsOf');a.style.display='';
-    a.innerHTML='Price <b>$'+num(d.price)+'</b> '+(/ ET$/.test(d.priceDate||'')?'at <b>'+esc(d.priceDate)+'</b>':'at the <b>'+esc(d.priceDate||'')+'</b> close')+dayHtml(d);
+    a.innerHTML='Price <b>$'+num(d.price)+'</b> '+(/ ET$/.test(d.priceDate||'')?'at <b>'+esc(d.priceDate)+'</b>':'at the <b>'+esc(d.priceDate||'')+'</b> close')+dayHtml(d)+(d._live&&LV&&LV.d===d&&LV.liveAt&&Date.now()-LV.liveAt<20000?'<span class="lv" title="This price updates by itself every few seconds while the market is open">Live</span>':'');
   }
   // prices of the holdings were refreshed in the background: update this holding's price line and return in place
   window.addEventListener('hs:prices',function(){
     var d=shown;if(!d||!d.pos||!window.HSData||!HSData.priceOf)return;
     HSData.priceOf(d.t).then(function(x){
       if(!x||shown!==d||!has(x.price))return;
+      if(LV&&LV.d===d&&LV.liveAt&&Date.now()-LV.liveAt<60000)return;   // this page has a newer price of its own
       d.price=x.price;d.priceDate=x.priceDate;if(x.day)d.day=x.day;else delete d.day;d.pos.last=x.price;priceLine(d);
       if(/ ET$/.test(x.priceDate||'')&&LV&&LV.d===d)liveApply(d,{p:x.price,d:new Date().toLocaleDateString('en-CA',{timeZone:'America/New_York'}),label:x.priceDate,spy:null,every:15});
       var r=document.getElementById('tRet');if(r&&d.pos.open>0)r.innerHTML=signed(Math.round((posWorth(d.pos)/d.pos.open-1)*10000)/100,2);
@@ -570,6 +571,7 @@
     var tidy=function(n){n=String(n||'');return n&&n===n.toUpperCase()?n.toLowerCase().replace(/(^|[\s.\-&\/(])([a-z])/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(Lp|Llc|Plc|Adr|Nv|Sa|Ag|Se|Ii|Iii|Usa|Us)\b/g,function(m){return m.toUpperCase()}):n};
     document.getElementById('hName').innerHTML=esc(p&&p.n?p.n:tidy(d.name))+' <span class="grad-text">('+t+')</span>';
     document.getElementById('hSub').textContent=[tidy(d.name),d.exch,d.sic].filter(Boolean).join(' · ');
+    if(shown!==d)rtAll=false;
     shown=d;priceLine(d);
 
     // the position in the portfolio
@@ -595,11 +597,11 @@
 
     if(d.notes&&d.notes.length)h.push('<div class="notes">'+d.notes.map(function(n){return '<p>'+esc(n)+'</p>'}).join('')+'</div>');
 
-    var chartBox='<div class="group-head"><h3>Price chart</h3><span id="hcWhen">Daily prices, adjusted for share splits &middot; updated after each market close, and each minute while the market is open</span></div><div class="tcard pad hcbox" id="hcBox"><p class="hc-none">Loading the price history&hellip;</p></div>'+
+    var chartBox='<div class="group-head"><h3>Price chart</h3><span id="hcWhen">Daily prices, adjusted for share splits &middot; updated after each market close; the price above updates every few seconds while the market is open</span></div><div class="tcard pad hcbox" id="hcBox"><p class="hc-none">Loading the price history&hellip;</p></div>'+
       '<div id="nnWrap"><div class="group-head"><h3>Neural reading</h3><span id="nnWhen"></span></div><div class="tcard pad" id="nnBox"><p class="hc-none">Working out the reading&hellip;</p></div></div>';
     if(d.noData){
-      h.push(chartBox);h.push(filings(d));
-      document.getElementById('stockBody').innerHTML=h.join('');drawChart(d);return;
+      h.push(chartBox);h.push(ratingsWrap());h.push(commoditiesWrap(d));h.push(filings(d));
+      document.getElementById('stockBody').innerHTML=h.join('');drawChart(d);fillExtras(d);return;
     }
 
     var per=(d.basis==='TTM'?'Twelve months to ':'Fiscal year to ')+dateLong(d.periodEnd);
@@ -669,6 +671,7 @@
     if(window.HSRanks){try{h.push(HSRanks.sectionHtml(d));}catch(e){}}
 
     h.push(fvSection(d));
+    h.push(ratingsWrap());
 
     // checks
     if(d.checks&&d.checks.length){
@@ -685,12 +688,57 @@
         '</tbody></table></div>');
     }
 
+    if(window.HSExtras){try{h.push(HSExtras.statementsHtml(d,fsTab))}catch(e){}}
+    h.push(commoditiesWrap(d));
     h.push(filings(d));
 
     document.getElementById('stockBody').innerHTML=h.join('');
     drawChart(d);
     fillInsiders(d);
+    fillExtras(d);
   }
+  // ---- analyst ratings and related commodities (stock-extras.js draws them). Both are asked for once the stock is on
+  // screen and kept on it, so drawing the page again (when the insider filings arrive, say) does not ask twice.
+  // Marketstack allows one such request a minute for the whole site, so the answer may be "ask again shortly".
+  var fsTab='inc',rtAll=false;
+  function ratingsWrap(){return window.HSExtras&&window.HSData&&HSData.ratings?'<div id="rtWrap"><div class="group-head"><h3>Analyst ratings</h3><span>Other firms\u2019 opinions, not ours</span></div><div id="rtBox"><p class="hc-none">Loading the analyst ratings&hellip;</p></div></div>':''}
+  function commoditiesWrap(d){
+    var names=window.HSExtras&&window.HSData&&HSData.commodities?HSExtras.commoditiesFor(d.sicCode):[];if(!names.length)return '';
+    return '<div id="cmWrap"><div class="group-head"><h3>Related commodities</h3><span>What this kind of business sells, or pays for</span></div><div id="cmBox"><p class="hc-none">Loading commodity prices&hellip;</p></div></div>';
+  }
+  function drawRatings(d){var b=document.getElementById('rtBox');if(b&&shown===d&&d._rt)b.innerHTML=HSExtras.ratingsHtml(d._rt,d,rtAll)}
+  function drawCommodities(d){var b=document.getElementById('cmBox');if(b&&shown===d&&d._cm)b.innerHTML=HSExtras.commoditiesHtml(d._cm)}
+  function dropBox(id){var w=document.getElementById(id);if(w)w.parentNode.removeChild(w)}
+  function fillExtras(d){
+    if(!window.HSExtras||!window.HSData)return;
+    if(document.getElementById('rtBox')){
+      if(d._rtOff)dropBox('rtWrap');else if(d._rt)drawRatings(d);
+      if(!d._rtAsked){d._rtAsked=true;var tries=0;(function next(){
+        HSData.ratings(d.t).then(function(r){
+          if(r&&r.ready){d._rt=r;drawRatings(d);return}
+          if(r&&(r.why==='setup'||r.why==='plan')){d._rtOff=true;if(shown===d)dropBox('rtWrap');return}   // not switched on: the section is left out
+          d._rt=r||{ready:false};drawRatings(d);if(r&&r.retry>0&&++tries<8)setTimeout(function(){if(shown===d)next();else d._rtAsked=false},r.retry*1000);
+        },function(){d._rtOff=true;if(shown===d)dropBox('rtWrap')});
+      })()}
+    }
+    if(document.getElementById('cmBox')){
+      if(d._cmOff)dropBox('cmWrap');else if(d._cm)drawCommodities(d);
+      if(!d._cmAsked){d._cmAsked=true;var names=HSExtras.commoditiesFor(d.sicCode),n=0;(function again(){
+        HSData.commodities(names).then(function(r){
+          if(!r||!r.ready||!r.list||!r.list.length){d._cmOff=true;if(shown===d)dropBox('cmWrap');return}
+          d._cm=r;drawCommodities(d);if(r.pending>0&&r.retry>0&&++n<10)setTimeout(function(){if(shown===d)again();else d._cmAsked=false},r.retry*1000);
+        },function(){d._cmOff=true;if(shown===d)dropBox('cmWrap')});
+      })()}
+    }
+  }
+  // the statement tabs and "show all ratings": one listener for the whole page, since the sections are drawn again
+  document.addEventListener('click',function(ev){
+    var b=ev.target&&ev.target.closest?ev.target.closest('[data-fs-tab],[data-rt-all]'):null;if(!b||!shown||!window.HSExtras)return;
+    if(b.hasAttribute('data-rt-all')){rtAll=true;drawRatings(shown);return}
+    fsTab=b.getAttribute('data-fs-tab');var box=document.getElementById('fsBox');if(!box||!shown.stmt)return;
+    box.innerHTML=HSExtras.statementTable(shown.stmt,fsTab,shown.cur||'USD');
+    var tabs=b.parentNode.querySelectorAll('[data-fs-tab]');for(var i=0;i<tabs.length;i++){var on=tabs[i]===b;tabs[i].className='x-btn'+(on?' on':'');tabs[i].setAttribute('aria-selected',on?'true':'false')}
+  });
   // ---- the price chart (chart.js): bars come with a searched stock, or from the evening price job for a holding
   function drawChart(d){
     var box=document.getElementById('hcBox'),t=d.t;if(!box)return;
@@ -755,8 +803,13 @@
     if(shown!==d||!LV||LV.d!==d||!q||!(q.p>0))return;
     var s=LV.seen||(LV.seen={o:q.p,h:q.p,l:q.p});if(q.p>s.h)s.h=q.p;if(q.p<s.l)s.l=q.p;
     var bars=withToday(LV.bars,q.d,q.p,s),added=bars.length>LV.bars.length,n=bars.length;
-    if(d.searched){var prev=n>=2?bars[n-2][4]:null;d.price=Math.round(q.p*100)/100;d.priceDate=q.label;
-      if(prev>0)d.day={chg:Math.round((q.p-prev)*100)/100,pct:Math.round((q.p/prev-1)*10000)/100};priceLine(d)}
+    // the price line follows every new price (every few seconds); for a holding, so does its return
+    if(d.searched||(d.pos&&q.own)){var prev=n>=2?bars[n-2][4]:null;d.price=Math.round(q.p*100)/100;d.priceDate=q.label;d._live=!!q.own;
+      if(prev>0)d.day={chg:Math.round((q.p-prev)*100)/100,pct:Math.round((q.p/prev-1)*10000)/100};priceLine(d);
+      if(d.pos){d.pos.last=d.price;var tr=document.getElementById('tRet');if(tr&&d.pos.open>0)tr.innerHTML=signed(Math.round((posWorth(d.pos)/d.pos.open-1)*10000)/100,2)}}
+    // the chart and the neural reading are worked out again at most once a minute, as before
+    if(q.own&&LV.drawn&&Date.now()-LV.drawn<55000)return;
+    LV.drawn=Date.now();
     try{if(window.hsChart&&window.hsChart.update&&document.getElementById('hcBox')&&document.getElementById('hcBox').contains(document.querySelector('#hcBox canvas')))window.hsChart.update(bars)}catch(e){}
     var cs=document.getElementById('hcWhen');if(cs)cs.textContent='Daily prices, adjusted for share splits \u00b7 today\'s bar at '+q.label;
     var spy=NN.spy&&q.spy>0?withToday(NN.spy,q.d,q.spy,LV.spySeen||(LV.spySeen={o:q.spy,h:q.spy,l:q.spy})):NN.spy;
@@ -768,10 +821,10 @@
     if(document.visibilityState&&document.visibilityState!=='visible'){liveSoon(60000);return}   // not on screen: nothing is asked for
     if(!window.HSData||!HSData.quote||!HSData.marketOpen||!HSData.marketOpen(new Date())){liveSoon(5*60000);return}
     me.last=Date.now();
-    HSData.quote(me.d.t).then(function(q){if(LV!==me)return;me.info=q;if(q&&q.live)liveApply(me.d,q);liveSoon(q&&q.every>1?5*60000:60000)},
+    HSData.quote(me.d.t).then(function(q){if(LV!==me)return;me.info=q;if(q&&q.live){me.liveAt=Date.now();q.own=true;liveApply(me.d,q)}liveSoon(q&&q.every>1?5*60000:(q&&q.secs>0?q.secs*1000:60000))},
       function(e){if(LV!==me)return;liveSoon(e&&e.code==='none'?30*60000:5*60000)});   // a holding nobody has searched has no quote: its price follows the portfolio's
   }
-  document.addEventListener('visibilitychange',function(){if(LV&&document.visibilityState==='visible'&&Date.now()-(LV.last||0)>=55000)liveSoon(300)});
+  document.addEventListener('visibilitychange',function(){if(LV&&document.visibilityState==='visible'&&Date.now()-(LV.last||0)>=4000)liveSoon(300)});
   // called once a stock's chart has its bars
   function liveStart(d,rows){
     if(LV)clearTimeout(LV.timer);LV=null;
@@ -964,9 +1017,10 @@
 
   function grow(label,g,s){g=g||{};return '<div class="gtab"><span>'+dot(s)+label+'</span>'+['y1','y3','y5','y10'].map(function(k){return '<b>'+signed(g[k],has(g[k])&&Math.abs(g[k])>=100?0:1)+'</b>'}).join('')+'</div>'}
   function filings(d){
-    var facts=[['Industry',d.sic],['Listed on',d.exch],['Fiscal year ends',d.fye?MONTHS[+d.fye.split('-')[0]-1]+' '+(+d.fye.split('-')[1]):null],['Filer type',d.cat],['Incorporated in',d.state]].filter(function(x){return x[1]});
+    var facts=[['Industry',d.sic],['Listed on',d.exch],['Fiscal year ends',d.fye?MONTHS[+d.fye.split('-')[0]-1]+' '+(+d.fye.split('-')[1]):null],['Filer type',d.cat],['Incorporated in',d.state]].filter(function(x){return x[1]}).map(function(x){return [x[0],esc(x[1])]});
+    if(window.HSExtras){try{facts=facts.concat(HSExtras.companyFacts(d))}catch(e){}}   // more of the SEC record: already made safe to show
     var f=(d.filings||[]).map(function(x){return '<a class="frow" href="'+esc(x.url)+'" target="_blank" rel="noopener"><b>'+esc(x.form)+'</b><span>'+dateLong(x.date)+'</span><em>Open &#8599;</em></a>'}).join('');
-    return '<div class="group-head"><h3>Company and filings</h3><span>From the SEC</span></div><div class="two"><div class="scard">'+facts.map(function(x){return row(x[0],esc(x[1]))}).join('')+'</div><div class="scard"><p class="scard-sub" style="margin-top:0">Latest filings</p>'+(f||'<p class="scard-sub">None found.</p>')+'</div></div>';
+    return '<div class="group-head"><h3>Company and filings</h3><span>From the SEC</span></div><div class="two"><div class="scard">'+facts.map(function(x){return row(x[0],x[1])}).join('')+'</div><div class="scard"><p class="scard-sub" style="margin-top:0">Latest filings</p>'+(f||'<p class="scard-sub">None found.</p>')+'</div></div>';
   }
   function chart(hist,cur){
     var W=1000,Hh=220,pad=28,n=hist.length,mx=Math.max.apply(null,hist.map(function(y){return Math.max(y.rev||0,y.ni||0)}))||1,mn=Math.min.apply(null,hist.map(function(y){return Math.min(y.ni||0,0)}));
@@ -1055,6 +1109,7 @@
 <script src="auth.js"></script>
 <script src="members.js"></script>
 <script src="ranks.js"></script>
+<script src="stock-extras.js"></script>
 <script src="chart.js"></script>
 <script src="neural.js"></script>
 </body>
