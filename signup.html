@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Request access — Honest Screens</title>
+<title>Sign up — Honest Screens</title>
 <meta name="robots" content="noindex, nofollow" />
 <meta name="referrer" content="no-referrer" />
 <meta name="theme-color" content="#ffffff" />
@@ -162,6 +162,9 @@
   .page-head{margin-bottom:26px}
   .page-head h1{font-size:clamp(1.9rem,4vw,2.6rem);margin:8px 0 8px}
   .page-head p{color:var(--muted);max-width:640px}
+  .auth-gets{list-style:none;margin:0 0 18px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;text-align:left;font-size:.9rem;color:var(--muted);display:grid;gap:6px}
+  .auth-gets li{padding-left:20px;position:relative}
+  .auth-gets li::before{content:"\2713";position:absolute;left:0;color:var(--green);font-weight:700}
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
@@ -194,8 +197,14 @@
     <div class="auth-wrap">
       <div class="auth-card">
         <img class="auth-logo" src="apple-touch-icon.png" alt="" width="56" height="56">
-        <h2>Request access</h2>
-        <p class="auth-sub">Create your account here. It is switched on once your membership is confirmed, and I will follow up personally.</p>
+        <h2>Sign up</h2>
+        <p class="auth-sub">Create your account here. Membership is $250 for 6 months or $500 for 1 year. Your access is switched on once your membership is confirmed, and I will follow up personally.</p>
+        <ul class="auth-gets">
+          <li>The Screener across about 6,000 U.S. companies, with ready-made and bargain screens</li>
+          <li>The top ranked stocks list and each company's scorecard and charts</li>
+          <li>The research reports and the tracked portfolio</li>
+          <li>A practice portfolio of your own</li>
+        </ul>
         <div class="msg" id="msg" role="alert"></div>
         <form id="f" novalidate>
           <div class="fld"><label for="name">Your name</label><input class="inp" id="name" type="text" autocomplete="name" maxlength="120" required></div>

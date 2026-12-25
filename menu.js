@@ -76,6 +76,15 @@
       { label: 'Neural screens', href: 'neural.html', page: 'neural.html' },
       { label: 'Recent', href: 'recent.html', page: 'recent.html' }
     ] },
+    { label: 'Free screens', icon: 'search', key: 'free', sub: [
+      { label: 'All free screens', href: 'screens.html', page: 'screens.html' },
+      { label: 'High Piotroski', href: 'screen-piotroski.html', page: 'screen-piotroski.html' },
+      { label: 'Free cash flow cows', href: 'screen-free-cash-flow.html', page: 'screen-free-cash-flow.html' },
+      { label: 'Graham net-nets', href: 'screen-graham-net-nets.html', page: 'screen-graham-net-nets.html' },
+      { label: 'Graham deep value', href: 'screen-graham-deep-value.html', page: 'screen-graham-deep-value.html' },
+      { label: 'Walter Schloss', href: 'screen-walter-schloss.html', page: 'screen-walter-schloss.html' },
+      { label: 'Kirkpatrick bargain', href: 'screen-kirkpatrick.html', page: 'screen-kirkpatrick.html' }
+    ] },
     { label: 'Stats', icon: 'bars', href: home('stats-section'), id: 'stats-section' },
     { label: 'Sign up', icon: 'plus', href: home('signup'), id: 'signup' }
   ];
@@ -84,6 +93,7 @@
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
   if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html' || page === 'screener.html' || page === 'neural.html' || page === 'recent.html') openGroups.research = true;
   if (onHome || page === 'method.html') openGroups.home = true;
+  if (page === 'screens.html' || page.indexOf('screen-') === 0) openGroups.free = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
   var SECTION_GROUP = { updates: 'research', method: 'home' };
 
