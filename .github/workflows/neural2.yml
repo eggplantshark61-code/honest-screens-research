@@ -1,0 +1,33 @@
+name: Neural 2.0 ranking
+
+# Keeps the stock pages of the 3,000 largest US-listed companies ready and asks the site's lookup function for the
+# week's Neural 2.0 ranking. Runs on Saturday morning, when Friday's closing prices are out, and on demand from the
+# Actions tab. It takes about two hours, because pages are built one at a time so Marketstack is never asked too fast.
+# About 9,000 Marketstack requests a run.
+
+on:
+  schedule:
+    - cron: '17 11 * * 6'   # 11:17 UTC on Saturday
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: neural2
+  cancel-in-progress: false
+
+jobs:
+  neural2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Refresh the stock pages and rank them
+        env:
+          # A GitHub secret. It is never written to the log.
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: node scripts/refresh-universe.mjs
