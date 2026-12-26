@@ -126,7 +126,7 @@
       { label: 'Top ranked stocks', href: 'top.html', page: 'top.html' },
       { label: 'Screener', href: 'screener.html', page: 'screener.html' },
       { label: 'Neural 1.0', href: 'neural.html', page: 'neural.html' },
-      { label: 'Neural 2.0', href: 'neural2.html', page: 'neural2.html' },
+      { label: 'Neural 2.0 Beta', href: 'neural2.html', page: 'neural2.html' },
       { label: 'Recent', href: 'recent.html', page: 'recent.html' }
     ] },
     { label: 'Free screens', icon: 'search', key: 'free', sub: [
@@ -633,6 +633,14 @@
    2. On a narrow screen the pages' own styles turn each row into a stacked card. Here the table is kept whole
       instead and shrunk to the width of the screen (the design width below, scaled down), so every column shows
       at once; the reader pinches to zoom in. The styles for this are in theme.css. */
+// ---- the list pages get "Sort by" and a pinned first row (table-tools.js), loaded here so every such page has it
+(function () {
+  if (typeof document === 'undefined') return;
+  var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  if (!/^(top|screener|neural|neural2|screens|screen-[a-z0-9-]+)(\.html)?$/.test(page) || document.querySelector('script[src^="table-tools.js"]')) return;
+  var s = document.createElement('script'); s.src = 'table-tools.js'; s.defer = true; document.head.appendChild(s);
+})();
+
 (function () {
   if (typeof document === 'undefined' || window.HSFit) return;
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();

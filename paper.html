@@ -518,6 +518,13 @@
     });
   }
   applyUnlockState();
+
+  // arriving from a list's "+ My portfolio" button (paper.html?add=TICKER): the trade ticket is filled in and its price fetched,
+  // so the stock can be added with one more click. Nothing is bought until Buy is pressed.
+  (function(){var m=/[?&]add=([A-Za-z][A-Za-z.\-]{0,7})(&|$)/.exec(location.search);if(!m)return;var t=m[1].toUpperCase(),tries=0,iv=setInterval(function(){
+    var el=document.getElementById('ppT'),b=document.getElementById('ppQuote');
+    if(el&&b){clearInterval(iv);el.value=t;var n=document.getElementById('ppN');if(n&&!n.value)n.value='1';b.click();var box=document.querySelector('.pp-ticket');if(box&&box.scrollIntoView)box.scrollIntoView({block:'center'});try{history.replaceState(null,'',location.pathname)}catch(e){}}
+    else if(++tries>120)clearInterval(iv)},250)})();
 </script>
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
