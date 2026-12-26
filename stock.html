@@ -612,7 +612,7 @@
     if(d.notes&&d.notes.length)h.push('<div class="notes">'+d.notes.map(function(n){return '<p>'+esc(n)+'</p>'}).join('')+'</div>');
 
     var chartBox='<div class="group-head"><h3>Price chart</h3><span id="hcWhen">Daily prices, adjusted for share splits &middot; updated after each market close; the price above updates every few seconds while the market is open</span></div><div class="tcard pad hcbox" id="hcBox"><p class="hc-none">Loading the price history&hellip;</p></div>'+
-      '<div id="nnWrap"><div class="group-head"><h3>Neural reading</h3><span id="nnWhen"></span></div><div class="tcard pad" id="nnBox"><p class="hc-none">Working out the reading&hellip;</p></div></div>';
+      '<div id="nnWrap"><div class="group-head"><h3>Neural reading</h3><span id="nnWhen"></span></div><div class="tcard pad" id="nnBox"><p class="hc-none">Working out the reading&hellip;</p></div></div><div id="n2Wrap"></div>';
     if(d.noData){
       h.push(chartBox);h.push(ratingsWrap());h.push(commoditiesWrap(d));h.push(filings(d));
       document.getElementById('stockBody').innerHTML=h.join('');drawChart(d);fillExtras(d);return;
@@ -724,6 +724,8 @@
   function drawCommodities(d){var b=document.getElementById('cmBox');if(b&&shown===d&&d._cm)b.innerHTML=HSExtras.commoditiesHtml(d._cm)}
   function dropBox(id){var w=document.getElementById(id);if(w)w.parentNode.removeChild(w)}
   function fillExtras(d){
+    // Neural 2.0: this stock's standing in the week's ranking, and the network tried on a stretch of its past
+    try{var n2w=document.getElementById('n2Wrap');if(n2w&&window.HSNeural2&&d&&d.t&&n2w.getAttribute('data-t')!==d.t){n2w.setAttribute('data-t',d.t);HSNeural2.mountStock(n2w,d.t)}}catch(e){}
     if(!window.HSExtras||!window.HSData)return;
     if(document.getElementById('rtBox')){
       if(d._rtOff)dropBox('rtWrap');else if(d._rt)drawRatings(d);
@@ -1170,6 +1172,7 @@
 <script src="members.js"></script>
 <script src="ranks.js"></script>
 <script src="stock-extras.js"></script>
+<script src="neural2.js"></script>
 <script src="chart.js"></script>
 <script src="neural.js"></script>
 </body>

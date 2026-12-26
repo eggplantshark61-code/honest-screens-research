@@ -360,6 +360,8 @@
     ratings: function (t) { return ask({ action: 'ratings', t: t }); }, commodities: function (names) { return ask({ action: 'commodities', names: names }); },
     // bars within the day for the chart: '1D' gives one-minute bars of the latest trading day, '5D' five-minute bars of the last five
     intraday: function (t, kind) { return ask({ action: 'intraday', t: t, kind: kind }).then(function (r) { return (r && r.bars) || []; }); },
+    // Neural 2.0 tried on a stretch of one stock's past (the function scores each week as it would have been scored then)
+    neural2Replay: function (t, from, to) { return ask({ action: 'n2replay', t: t, from: from, to: to }); },
     // the saved charts of stocks already looked up, for the Recent page (nothing is fetched from the price service)
     // the daily Markets notes that have been published, newest first
     marketNotes: function (limit) { if (!active()) return Promise.reject(new Error('signin')); return auth().client.from('market_notes').select('id,day,title,body,words,facts,published_at').eq('status', 'published').order('day', { ascending: false }).limit(limit || 30).then(function (res) { if (res.error) throw res.error; return res.data || []; }); },
