@@ -145,6 +145,23 @@
   function decorateLocks() {
     var cards = document.querySelectorAll('.lock-card');
     Array.prototype.forEach.call(cards, function (card) {
+      // the padlock: a clean drawn icon in place of the emoji, the same on every page
+      var icon = card.querySelector('.lock-icon');
+      if (icon && !icon.querySelector('svg')) {
+        if (!document.getElementById('hsLockCss')) {
+          var css = document.createElement('style'); css.id = 'hsLockCss';
+          css.textContent = '.lock-card{box-shadow:0 14px 40px rgba(15,23,42,.08)}' +
+            '.lock-card .lock-icon{width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff;font-size:0;box-shadow:0 0 0 8px rgba(37,99,235,.10),0 10px 22px rgba(37,99,235,.28);margin-bottom:24px}' +
+            '.lock-card .lock-icon svg{width:26px;height:26px;display:block}' +
+            '.lock-card .hs-gate h4{font-size:1.2rem;letter-spacing:-.01em}' +
+            '.lock-card .hs-gate p{max-width:330px;margin-left:auto;margin-right:auto;line-height:1.6}';
+          document.head.appendChild(css);
+        }
+        var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), mk = function (tag, at) { var n = document.createElementNS(NS, tag); for (var k in at) n.setAttribute(k, at[k]); svg.appendChild(n); };
+        svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); svg.setAttribute('aria-hidden', 'true');
+        mk('rect', { x: '5', y: '11', width: '14', height: '10', rx: '2.5' }); mk('path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }); mk('circle', { cx: '12', cy: '16', r: '1.2', fill: 'currentColor', stroke: 'none' });
+        icon.textContent = ''; icon.appendChild(svg);
+      }
       var gate = card.querySelector('.hs-gate');
       if (!gate) {
         // keep the old password form, folded away, for the changeover
