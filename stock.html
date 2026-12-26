@@ -525,6 +525,7 @@
     if(/[?&]from=top(&|$)/.test(location.search)){b.setAttribute('href','top.html');b.innerHTML='&larr; Back to Top ranked stocks';}
     else if(/[?&]from=screen(&|$)/.test(location.search)){b.setAttribute('href','screener.html');b.innerHTML='&larr; Back to the screener';}
     else if(/[?&]from=neural(&|$)/.test(location.search)){b.setAttribute('href','neural.html');b.innerHTML='&larr; Back to Neural screens';}
+    else if(/[?&]from=neural2(&|$)/.test(location.search)){b.setAttribute('href','neural2.html');b.innerHTML='&larr; Back to Neural 2.0';}
     else if(/[?&]from=recent(&|$)/.test(location.search)){b.setAttribute('href','recent.html');b.innerHTML='&larr; Back to Recent';}}catch(e){}})();
   // the day's change, next to the price: "+$1.50 (+0.60%) on the day"
   function dayHtml(d){
@@ -764,7 +765,7 @@
       if(!window.HSChart){none('The chart could not be loaded. Refresh the page to try again.');return}
       if(!rows||rows.length<30){none(d.searched?'No price history was available for this stock, so there is no chart.':'The chart appears after the next evening price update, once the daily price history for '+esc(t)+' has been saved.');return}
       // the 1D and 5D time frames ask for one-minute and five-minute bars as they are chosen
-      try{window.hsChart=HSChart.mount(box,rows,{intraday:window.HSData&&HSData.intraday?function(kind){return HSData.intraday(t,kind)}:null})}catch(e){none('The chart could not be drawn.')}
+      try{window.hsChart=HSChart.mount(box,rows,{intraday:window.HSData&&HSData.intraday?function(kind){return HSData.intraday(t,kind)}:null,score:window.HSData&&HSData.neural2Score?function(day){return HSData.neural2Score(t,day)}:null})}catch(e){none('The chart could not be drawn.')}
       liveStart(d,rows);
     };
     if(d.bars&&d.bars.length){show(d.bars);return}
@@ -1089,13 +1090,17 @@
   }
   function stepNav(t,list){
     var box=document.getElementById('stepNav');if(!box)return;
-    // the buttons sit under the blue header, above the stock, at the far left and right
+    // the buttons live in the bar pinned at the top (menu.js builds it), on their own line under the recent tickers, so they stay in view while the page scrolls
+    var bar=document.querySelector('.hs-search');if(bar&&box.parentNode!==bar)bar.appendChild(box);
     if(!/^[A-Z][A-Z.\-]{0,7}$/.test(t)){box.hidden=true;box.innerHTML='';return}
     var a=trailVisit(t),prev=a.length>=2?a[a.length-2]:null,i=-1,h='';
     for(var k=0;k<list.length;k++)if(list[k].t===t){i=k;break}
     var next=i>=0&&i<list.length-1?list[i+1]:null,nameOf=function(x){for(var k=0;k<list.length;k++)if(list[k].t===x)return list[k].name||'';return ''};
-    if(prev)h+='<a class="step prev" data-step="prev" href="#'+esc(prev)+'" title="'+esc((nameOf(prev)?nameOf(prev)+': ':'')+'the stock you were on before this one')+'"><span aria-hidden="true">&larr;</span> Previous <b>'+esc(prev)+'</b></a>';
-    if(next)h+='<a class="step next" data-step="next" href="#'+esc(next.t)+'" title="'+esc((next.name?next.name+': ':'')+'the next holding down the portfolio')+'">Next <b>'+esc(next.t)+'</b> <span aria-hidden="true">&rarr;</span></a>';
+    // opened from a Neural list: Previous and Next walk that list, in the order it was showing
+    var sl=null,listed=false;try{if(/[?&]from=neural2?(&|$)/.test(location.search)){var so=JSON.parse(sessionStorage.getItem('hs.steps')||'null');if(so&&Array.isArray(so.list))sl=so.list.filter(function(x){return typeof x==='string'&&/^[A-Z][A-Z.\-]{0,7}$/.test(x)})}}catch(e){sl=null}
+    var si=sl?sl.indexOf(t):-1;if(si>=0){listed=true;prev=si>0?sl[si-1]:null;next=si<sl.length-1?{t:sl[si+1],name:''}:null}
+    if(prev)h+='<a class="step prev" data-step="prev" href="#'+esc(prev)+'" title="'+esc((nameOf(prev)?nameOf(prev)+': ':'')+(listed?'the stock before this one in the list':'the stock you were on before this one'))+'"><span aria-hidden="true">&larr;</span> Previous <b>'+esc(prev)+'</b></a>';
+    if(next)h+='<a class="step next" data-step="next" href="#'+esc(next.t)+'" title="'+esc((next.name?next.name+': ':'')+(listed?'the next stock in the list':'the next holding down the portfolio'))+'">Next <b>'+esc(next.t)+'</b> <span aria-hidden="true">&rarr;</span></a>';
     box.innerHTML=h;box.hidden=!h;
   }
   document.addEventListener('click',function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('[data-step="prev"]'):null;if(b)goingBack=true});

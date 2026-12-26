@@ -54,16 +54,21 @@
       var band = el.closest ? el.closest('#n2Band') : null;
       if (!d) { el.innerHTML = ''; if (band) band.hidden = true; return; }
       if (band) band.hidden = false;
-      var pick = function (p, i) { return '<tr><td>' + (i + 1) + '</td><td><a href="stock.html#' + encodeURIComponent(p[0]) + '">' + esc(p[0]) + '</a></td><td>' + esc(p[1]) + '</td><td class="r">' + money(p[2]) + '</td><td class="r">' + sc(p[3]) + '</td></tr>'; };
-      var rest = d.rows.slice(8, 100).map(function (r, i) { return '<tr><td>' + (i + 9) + '</td><td><a href="stock.html#' + encodeURIComponent(r[0]) + '">' + esc(r[0]) + '</a></td><td class="r">' + sc(r[1]) + '</td></tr>'; }).join('');
+      var pick = function (p, i) { return '<tr><td>' + (i + 1) + '</td><td><a href="stock.html?from=neural2#' + encodeURIComponent(p[0]) + '">' + esc(p[0]) + '</a></td><td>' + esc(p[1]) + '</td><td class="r">' + money(p[2]) + '</td><td class="r">' + sc(p[3]) + '</td></tr>'; };
+      var rest = d.rows.slice(8, 100).map(function (r, i) { return '<tr><td>' + (i + 9) + '</td><td><a href="stock.html?from=neural2#' + encodeURIComponent(r[0]) + '">' + esc(r[0]) + '</a></td><td class="r">' + sc(r[1]) + '</td></tr>'; }).join('');
       el.innerHTML = '<div class="n2"><div class="group-head"><h3>Neural 2.0 <span class="n2-new">New</span></h3><span>Ranking for the ' + esc(day(d.day)) + ' close &middot; ' + d.scored.toLocaleString('en-US') + ' stocks scored</span></div>' +
         '<p class="n2-lead">One small network that reads the whole checklist at once: financial strength, value, uptrend, pullback, bullishness, crowding, research spending and market fear. Each week it scores the largest US companies that trade enough to buy, and its eight highest scores are its picks. A pick counts as a win if it is higher three months later.</p>' + TILES +
         '<div class="n2-box"><table class="n2-tab"><thead><tr><th>#</th><th>Stock</th><th>Company</th><th class="r">Price then</th><th class="r">Score</th></tr></thead><tbody>' + d.picks.map(pick).join('') + '</tbody></table></div>' +
         (rest ? '<details class="n2-more"><summary>The next ' + Math.min(92, d.rows.length - 8) + ' by score</summary><div class="n2-box" style="margin-top:10px"><table class="n2-tab"><thead><tr><th>#</th><th>Stock</th><th class="r">Score</th></tr></thead><tbody>' + rest + '</tbody></table></div></details>' : '') +
+        '<p class="n2-note"><b style="color:var(--text)">Live record.</b> ' + (d.record && d.record.picks ? 'Since ' + esc(day(d.record.from)) + ', ' + d.record.picks + ' picks from ' + d.record.weeks + ' week' + (d.record.weeks === 1 ? '' : 's') + ' have reached three months: ' + d.record.win + '% ended higher, with an average change of ' + pctOf(d.record.avg) + (typeof d.record.spy === 'number' ? ' (the S&amp;P 500 fund averaged ' + pctOf(d.record.spy) + ' over the same stretches)' : '') + '. Each pick is counted from the next day\'s open to the close 63 trading days later.' : 'Every week\'s picks are saved with their prices. Each is counted once its three months are up, from the next day\'s open to the close 63 trading days later. The first week will be counted in late March 2027.') + '</p>' +
         CAVEAT + '<p class="n2-note">The score runs from 0 to 100. Scores sit close together, so the order matters more than the number. Open any stock to see its own standing and to try the network on a stretch of that stock\'s past.</p></div>';
     });
   }
 
+  // opening a stock from the list: remember the list in its order, so the stock page's Previous and Next can walk it
+  document.addEventListener('click', function (ev) { var a = ev.target && ev.target.closest ? ev.target.closest('#n2List a[href^="stock.html?from=neural2#"]') : null; if (!a) return;
+    try { var list = [].map.call(document.querySelectorAll('#n2List a[href^="stock.html?from=neural2#"]'), function (x) { return decodeURIComponent(x.getAttribute('href').split('#')[1] || ''); }).filter(function (t, i, arr) { return t && arr.indexOf(t) === i; });
+      sessionStorage.setItem('hs.steps', JSON.stringify({ src: 'neural2', list: list })); } catch (e) { /* the buttons fall back to the usual ones */ } });
   function stand(p) { return p >= 50 ? 'Top ' + Math.max(1, 100 - p) + '%' : 'Bottom ' + Math.max(1, p) + '%'; }
   function showReplay(out, o) {
     if (!o || !o.ok || !o.ready) { out.innerHTML = '<p class="n2-note">' + (o && o.why === 'setup' ? 'This tool is not set up yet.' : o && o.why === 'dates' ? 'Choose a From date that is on or before the To date.' : 'The results could not be worked out just now. Try again in a minute.') + '</p>'; return; }
@@ -88,7 +93,7 @@
         : '<p class="n2-line">Not scored this week. Neural 2.0 scores the 3,000 largest companies that have a year of price history, trade at $2 or more and turn over about $1 million a day.</p>';
       var years = ''; for (var y = 2020; y <= Number(today.slice(0, 4)); y++) years += '<button type="button" data-y="' + y + '">' + y + '</button>';
       el.innerHTML = '<div class="n2"><div class="group-head"><h3>Neural 2.0 <span class="n2-new">New</span></h3><span>Ranking for the ' + esc(day(d.day)) + ' close</span></div><div class="tcard pad">' + line +
-        '<p class="n2-note" style="margin-top:0">In tests its picks ended higher three months later about 60% of the time, against about 53% for all stocks. <a href="neural.html">How it was tested</a></p>' +
+        '<p class="n2-note" style="margin-top:0">In tests its picks ended higher three months later about 60% of the time, against about 53% for all stocks. <a href="neural2.html">How it was tested</a></p>' +
         '<div class="n2-try"><h4>Try it on a past period</h4><p class="n2-note" style="margin-top:0">Pick a stretch of this stock\'s history. Each week in it is scored the way Neural 2.0 would have scored it then, and you see what the stock went on to do.</p>' +
         '<div class="n2-form"><label>From<input type="date" id="n2From" min="' + first + '" max="' + today + '" value="' + (back < first ? first : back) + '"></label><label>To<input type="date" id="n2To" min="' + first + '" max="' + today + '" value="' + today + '"></label><button type="button" id="n2Run">Show the results</button></div>' +
         '<div class="n2-quick">' + years + '<button type="button" data-y="all">All</button></div><div id="n2Out" style="margin-top:14px"></div></div></div></div>';

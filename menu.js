@@ -125,7 +125,8 @@
       { label: 'Updates', href: 'updates.html', page: 'updates.html' },
       { label: 'Top ranked stocks', href: 'top.html', page: 'top.html' },
       { label: 'Screener', href: 'screener.html', page: 'screener.html' },
-      { label: 'Neural screens', href: 'neural.html', page: 'neural.html' },
+      { label: 'Neural 1.0', href: 'neural.html', page: 'neural.html' },
+      { label: 'Neural 2.0', href: 'neural2.html', page: 'neural2.html' },
       { label: 'Recent', href: 'recent.html', page: 'recent.html' }
     ] },
     { label: 'Free screens', icon: 'search', key: 'free', sub: [
@@ -143,7 +144,7 @@
 
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
-  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html' || page === 'screener.html' || page === 'neural.html' || page === 'recent.html') openGroups.research = true;
+  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html' || page === 'screener.html' || page === 'neural.html' || page === 'neural2.html' || page === 'recent.html') openGroups.research = true;
   if (page === 'screens.html' || page.indexOf('screen-') === 0) openGroups.free = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
   var SECTION_GROUP = { updates: 'research', method: 'home' };

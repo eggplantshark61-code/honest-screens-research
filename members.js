@@ -362,6 +362,8 @@
     intraday: function (t, kind) { return ask({ action: 'intraday', t: t, kind: kind }).then(function (r) { return (r && r.bars) || []; }); },
     // Neural 2.0 tried on a stretch of one stock's past (the function scores each week as it would have been scored then)
     neural2Replay: function (t, from, to) { return ask({ action: 'n2replay', t: t, from: from, to: to }); },
+    // Neural 2.0's buy-or-sell reading for one day of a stock's history (the chart's button)
+    neural2Score: function (t, day) { return ask({ action: 'n2score', t: t, at: day }); },
     // the saved charts of stocks already looked up, for the Recent page (nothing is fetched from the price service)
     // the daily Markets notes that have been published, newest first
     marketNotes: function (limit) { if (!active()) return Promise.reject(new Error('signin')); return auth().client.from('market_notes').select('id,day,title,body,words,facts,published_at').eq('status', 'published').order('day', { ascending: false }).limit(limit || 30).then(function (res) { if (res.error) throw res.error; return res.data || []; }); },

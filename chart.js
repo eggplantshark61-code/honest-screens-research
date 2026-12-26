@@ -442,10 +442,58 @@
       '<div class="hc-group" role="group" aria-label="Zoom"><button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button><button type="button" data-zoom="in" aria-label="Zoom in">+</button></div>' +
       '<div class="hc-group hc-toggles" role="group" aria-label="Show on the chart"><button type="button" data-show="lines" aria-pressed="true">Trendlines</button><button type="button" data-show="patterns" aria-pressed="true">Patterns</button><button type="button" data-show="ma" aria-pressed="true">Averages</button></div>' +
       '<div class="hc-group hc-ew"><button type="button" data-show="waves" aria-pressed="false" title="Show or hide an Elliott wave count on the bars in view: waves 1 to 5, then A, B, C"><svg viewBox="0 0 20 12" width="18" height="11" aria-hidden="true"><path d="M1 11 5 5l3 3 5-7 3 5 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Elliott wave</button></div></div>' +
-      '<div class="hc-legend"></div><div class="hc-plot"><canvas tabindex="0" aria-label="Price chart. Drag or use the arrow keys to scroll, and the plus and minus keys to zoom."></canvas><div class="hc-tip" hidden></div></div>' +
+      (typeof opts.score === 'function' ? '<div class="hc-n2row"><button type="button" class="hc-n2btn" title="Neural 2.0 reads the stock as it stood on the last day in view">Calculate buy or sell score</button><div class="hc-n2out" role="status" aria-live="polite"></div></div>' : '') + '<div class="hc-legend"></div><div class="hc-plot"><canvas tabindex="0" aria-label="Price chart. Drag or use the arrow keys to scroll, and the plus and minus keys to zoom."></canvas><div class="hc-tip" hidden></div></div>' +
       '<p class="hc-hint">Drag to scroll. Pinch, hold Ctrl and turn the wheel, or use + and &minus; to zoom.' + (data.candles ? '' : ' Daily highs and lows are not saved for this stock yet, so it is drawn as a line of closing prices.') + '</p><p class="hc-hint hc-msg" role="status" hidden></p><div class="hc-read" aria-live="polite"></div>';
     var msgEl = el.querySelector('.hc-msg');
     function say(text) { msgEl.textContent = text || ''; msgEl.hidden = !text; }
+    // ---- "Calculate buy or sell score": Neural 2.0's reading for the last day in view (the page hands over opts.score,
+    // which asks the lookup function). The day read is marked on the chart, and so is the day three months on with what
+    // the stock had done by then, so scrolling forward shows what happened.
+    var scorer = typeof opts.score === 'function' ? opts.score : null, n2btn = el.querySelector('.hc-n2btn'), n2out = el.querySelector('.hc-n2out'), n2busy = false; st.marks = [];
+    if (scorer && !document.getElementById('hcN2Css')) { var n2css = document.createElement('style'); n2css.id = 'hcN2Css';
+      n2css.textContent = '.hc-n2row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 14px;margin:10px 0 2px}.hc-n2btn{font:inherit;font-size:.86rem;font-weight:800;padding:8px 14px;border-radius:10px;border:0;background:var(--blue,#2563eb);color:#fff;cursor:pointer;white-space:nowrap}.hc-n2btn[disabled]{opacity:.6;cursor:default}' +
+        '.hc-n2out{flex:1 1 320px;min-width:0;font-size:.86rem;line-height:1.55;color:var(--muted,#4a5777)}.hc-n2out:empty{display:none}.hc-n2out b{color:var(--text,#212531)}' +
+        '.hc-n2tag{display:inline-block;font-weight:800;font-size:.74rem;letter-spacing:.06em;border-radius:999px;padding:2px 9px;margin-right:6px;color:#fff;background:#5c6e99}.hc-n2tag.buy{background:#0f7f52}.hc-n2tag.sell{background:#c5303d}' +
+        '.hc-n2up{color:#0f7f52;font-weight:800}.hc-n2dn{color:#c5303d;font-weight:800}.hc-n2show{font:inherit;color:var(--blue,#2563eb);font-weight:700;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}';
+      document.head.appendChild(n2css); }
+    var N2MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function n2day(d) { var p = String(d).slice(0, 10).split('-'); return N2MON[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0]; }
+    function n2pct(x) { return (x > 0 ? '+' : x < 0 ? '\u2212' : '') + Math.abs(x).toFixed(1) + '%'; }
+    // the last calendar day shown: for week and month bars, the last trading day inside the last bar in view
+    function viewDate() { var last = daily[daily.length - 1].d; if (st.intra) return last; var b = B(), nx = st.bars[b + 1]; if (st.unit === 'D') return st.bars[b].d; if (!nx) return last; for (var k = daily.length - 1; k >= 0; k--) if (daily[k].d < nx.d) return daily[k].d; return st.bars[b].d; }
+    // the bar on show that holds a given day (-1 with minute bars on show)
+    function barOf(d) { if (st.intra) return -1; var bars = st.bars, lo = 0, hi = bars.length - 1, at = -1; while (lo <= hi) { var m = (lo + hi) >> 1; if (String(bars[m].d).slice(0, 10) <= d) { at = m; lo = m + 1; } else hi = m - 1; } return at; }
+    function n2text() {
+      if (!n2out) return; var m = st.marks[st.marks.length - 1]; if (!m) { n2out.innerHTML = ''; return; }
+      var where = m.pct >= 50 ? 'top ' + Math.max(1, 100 - m.pct) + '%' : 'bottom ' + Math.max(1, m.pct) + '%', tag = m.say === 'buy' ? 'BUY' : m.say === 'sell' ? 'SELL' : 'NEUTRAL', band = m.say === 'buy' ? 'the top fifth' : m.say === 'sell' ? 'the bottom fifth' : 'the middle';
+      var h = '<span class="hc-n2tag ' + m.say + '">' + tag + '</span>Neural 2.0 reading for <b>' + n2day(m.d) + '</b> at $' + m.p.toFixed(2) + ': it ranked the stock in the <b>' + where + '</b> of all stocks that week (score ' + (m.s * 100).toFixed(1) + ')' + (m.picked ? ', one of its eight picks' : '') + '. ' +
+        'In tests, stocks ranked in ' + band + ' ended higher three months later ' + m.odds.win + '% of the time, against ' + m.odds.all + '% for all stocks' + (m.say === 'sell' ? ', though a few big winners made their average gain larger' : '') + '. ';
+      if (!m.known) h += 'The three months are not up yet' + (m.left > 0 ? ' (about ' + m.left + ' trading day' + (m.left === 1 ? '' : 's') + ' to go)' : '') + '. ';
+      else if (m.seen) h += 'Three months later, on ' + n2day(m.exit) + ', the stock was <span class="' + (m.ret > 0 ? 'hc-n2up' : 'hc-n2dn') + '">' + n2pct(m.ret) + '</span>. ';
+      else h += 'What happened next is marked on the chart at ' + n2day(m.exit) + '. Scroll forward to see it, or <button type="button" class="hc-n2show">show it now</button>. ';
+      n2out.innerHTML = h + 'This is a weak signal from a model, not advice.';
+    }
+    function n2calc() {
+      if (!scorer || n2busy) return; var d = String(viewDate()).slice(0, 10); n2busy = true; n2btn.disabled = true; n2out.textContent = 'Working out the reading for ' + n2day(d) + '\u2026';
+      var done = function (r) { n2busy = false; n2btn.disabled = false;
+        if (!r || !r.ok || !r.ready || typeof r.s !== 'number') { var w = r && r.why;
+          n2out.textContent = w === 'early' ? 'No reading for ' + n2day(d) + '. Neural 2.0 needs a year of this stock\u2019s prices first, and its readings begin in January 2020.' : w === 'late' ? 'No reading yet for that week. The market\u2019s figures for it are added with the weekly ranking.' : w === 'thin' ? 'No reading for ' + n2day(d) + ': the stock traded under $2 or too thinly to be scored then.' : w === 'setup' ? 'This tool is not set up yet.' : 'The reading could not be worked out just now. Try again in a minute.'; return; }
+        st.marks = st.marks.filter(function (m) { return m.d !== r.d; }); st.marks.push({ d: r.d, p: r.p, s: r.s, pct: r.pct, picked: !!r.picked, say: r.say === 'buy' || r.say === 'sell' ? r.say : 'hold', odds: r.odds || { win: 0, all: 0 }, known: !!r.known && typeof r.ret === 'number', ret: r.ret, exit: r.exit, left: r.left || 0, seen: false });
+        if (st.marks.length > 6) st.marks.shift(); n2text(); draw(); };
+      var pr; try { pr = scorer(d); } catch (e) { pr = null; }
+      if (pr && typeof pr.then === 'function') pr.then(done, function () { done(null); }); else done(null);
+    }
+    if (n2btn) { n2btn.addEventListener('click', n2calc); n2out.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('.hc-n2show') : null; if (!t) return; var m = st.marks[st.marks.length - 1]; if (m) { m.seen = true; n2text(); } }); }
+    // the marks on the plot: the day that was read, and three months on with what the stock had done
+    function drawMarks(a, b, pt, pb) {
+      if (!st.marks.length || st.intra) return; var changed = false;
+      var flag = function (i, text, c, row) { var x = Math.round(X(i)) + 0.5; ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(x, pt); ctx.lineTo(x, pb); ctx.stroke(); ctx.setLineDash([]);
+        ctx.font = 'bold 11px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'; var tw = ctx.measureText(text).width + 14, x0 = Math.min(Math.max(G.L + 2, x - tw / 2), G.w - G.R - tw - 2), y0 = pt + 4 + row * 22; ctx.fillStyle = c; rr(x0, y0, tw, 18, 9); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, x0 + 7, y0 + 9.5); ctx.restore(); };
+      st.marks.forEach(function (m) { var i = barOf(m.d), c = m.say === 'buy' ? COL.up : m.say === 'sell' ? COL.dn : '#5c6e99';
+        if (i >= a && i <= b) flag(i, (m.say === 'buy' ? 'BUY ' : m.say === 'sell' ? 'SELL ' : 'NEUTRAL ') + (m.s * 100).toFixed(1), c, 0);
+        if (m.known && m.exit) { var j = barOf(m.exit); if (j > i && j >= a && j <= b) { flag(j, n2pct(m.ret) + ' after 3 months', m.ret > 0 ? COL.up : COL.dn, 1); if (!m.seen) { m.seen = true; changed = true; } } } });
+      if (changed) n2text();
+    }
     var cv = el.querySelector('canvas'), ctx = cv.getContext('2d'), tip = el.querySelector('.hc-tip'), legend = el.querySelector('.hc-legend'), readEl = el.querySelector('.hc-read'), plot = el.querySelector('.hc-plot');
     var css = getComputedStyle(el), ink = css.getPropertyValue('--text').trim() || '#212531', muted = css.getPropertyValue('--muted').trim() || '#4a5777', grid = css.getPropertyValue('--line').trim() || '#d5deee', card = css.getPropertyValue('--card').trim() || '#fff';
     var G = { w: 0, h: 0, L: 8, R: 62, T: 10, B: 24, volH: 0 };
@@ -578,6 +626,7 @@
         ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t.text, x0 + 19, y0 + 10.5); });
       // last price marker on the right
       var lastBar = bars[b], ly = Y(lastBar.c), lc = lastBar.c >= lastBar.o ? COL.up : COL.dn; ctx.fillStyle = lc; rr(G.w - G.R + 3, ly - 9, G.R - 6, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(lastBar.c.toFixed(2), G.w - G.R + 8, ly + 0.5);
+      drawMarks(a, b, pt, pb);
       // crosshair
       if (st.hover !== null && st.hover >= a && st.hover <= b) { var hx = Math.round(X(st.hover)) + 0.5; ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(hx, pt); ctx.lineTo(hx, G.h - G.B); ctx.stroke(); ctx.setLineDash([]); }
       header();

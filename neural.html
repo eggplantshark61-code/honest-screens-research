@@ -48,8 +48,6 @@
   header.dna h1,header.dna .lead{color:#1b2233}header.dna .lead{color:#3d475c}
   header.dna .asof{background:rgba(255,255,255,.8)}
   @media(max-width:760px){header.dna{background-image:linear-gradient(rgba(244,247,253,.86),rgba(244,247,253,.86)),url('Neural-Screens-DNA.webp');background-position:70% center}}
-  /* Neural 2.0 sits above it, in its own band, once a member is signed in */
-  #n2Band{padding:34px 0 6px}#n2Band[hidden]{display:none}
   .kicker{color:var(--cyan);font-weight:700;letter-spacing:2px;text-transform:uppercase;font-size:.78rem}
   h1{font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.05;font-weight:800;margin:12px 0 14px;letter-spacing:-1.2px}
   .lead{font-size:clamp(1rem,1.8vw,1.15rem);color:var(--muted);max-width:660px}
@@ -276,16 +274,13 @@
 </nav>
 <script src="menu.js"></script>
 
-<section id="n2Band" hidden>
-  <div class="wrap"><div id="n2List"></div></div>
-</section>
-
 <header class="dna">
   <div class="wrap">
     <div class="kicker">Research</div>
     <h1>Neural <span class="grad-text">1.0</span></h1>
     <p class="lead">Two small neural networks read each stock's recent price and volume, the market's, and how lately the company filed news with the SEC, and score how closely today's picture matches past ones that came before a rise, or a fall, of 8% or more within 21 trading days. Scores are worked out in the Friday scan. How the networks did on a year they had not seen is shown below, as measured.</p>
     <div class="asof" id="trAsOf" style="display:none"></div>
+    <p style="margin-top:14px;font-size:.92rem"><a href="neural2.html" style="color:var(--blue,#2563eb);font-weight:700">See the newer network, Neural 2.0 &rarr;</a></p>
   </div>
 </header>
 
@@ -500,11 +495,14 @@
       }
     });
   }
+  // opening a stock from the list: remember the list as it is showing, so the stock page's Previous and Next can walk it
+  document.addEventListener('click',function(ev){var a=ev.target&&ev.target.closest?ev.target.closest('#trBody a[href^="stock.html?from=neural#"]'):null;if(!a)return;
+    try{var list=[].map.call(document.querySelectorAll('#trBody a[href^="stock.html?from=neural#"]'),function(x){return decodeURIComponent(x.getAttribute('href').split('#')[1]||'')}).filter(function(t,i,arr){return t&&arr.indexOf(t)===i});
+      sessionStorage.setItem('hs.steps',JSON.stringify({src:'neural',list:list.slice(0,600)}))}catch(e){}});
   applyUnlockState();
 </script>
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <script src="members.js"></script>
-<script src="neural2.js"></script>
 </body>
 </html>
