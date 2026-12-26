@@ -181,6 +181,17 @@
   #payMore{display:block;margin-top:16px}
 </style>
 <link rel="stylesheet" href="theme.css">
+<script>
+/* The Atelier Web Studio client price: a visitor who arrives by the Atelier link (?offer=atelier) keeps it on this device. */
+(function(){
+  var offer='';
+  try{ if(/[?&]offer=atelier(&|$)/.test(location.search)) localStorage.setItem('hs.offer','atelier'); offer=localStorage.getItem('hs.offer')||''; }catch(e){ if(/[?&]offer=atelier(&|$)/.test(location.search)) offer='atelier'; }
+  window.HS_OFFER=offer==='atelier'?'atelier':'';
+  if(!window.HS_OFFER) return;
+  var show=function(){ var a=document.querySelectorAll('.pr-now[data-at]'); for(var i=0;i<a.length;i++) a[i].textContent=a[i].getAttribute('data-at'); var n=document.querySelectorAll('.pr-note'); for(var j=0;j<n.length;j++) n[j].hidden=false; };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',show); else show();
+})();
+</script>
 </head>
 <body>
 
@@ -227,8 +238,9 @@
             <p class="pay-note" id="payNote">Pay by card and your access starts right away.</p>
             <div class="msg" id="msgPay" role="alert"></div>
             <div class="radio-row" id="payPlans">
-              <label class="radio"><input type="radio" name="payplan" value="6mo"> <span><b>6 months</b> &mdash; $250 USD</span></label>
-              <label class="radio"><input type="radio" name="payplan" value="1yr"> <span><b>1 year</b> &mdash; $500 USD</span></label>
+              <label class="radio"><input type="radio" name="payplan" value="6mo"> <span><b>6 months</b> &mdash; <span class="pr" style="display:inline-block;background:#fff;border-radius:999px;padding:1px 10px;white-space:nowrap;line-height:1.5"><s style="color:#111;text-decoration-color:#dc2626;text-decoration-thickness:2px">$250</s> <b class="pr-now" data-at="$90" style="color:#15803d">$100</b></span> USD</span></label>
+              <label class="radio"><input type="radio" name="payplan" value="1yr"> <span><b>1 year</b> &mdash; <span class="pr" style="display:inline-block;background:#fff;border-radius:999px;padding:1px 10px;white-space:nowrap;line-height:1.5"><s style="color:#111;text-decoration-color:#dc2626;text-decoration-thickness:2px">$500</s> <b class="pr-now" data-at="$130" style="color:#15803d">$150</b></span> USD</span></label>
+              <p class="pr-note" hidden style="margin:8px 0 0;font-weight:700;color:#15803d;font-size:.88rem">Atelier Web Studio client price.</p>
             </div>
             <button class="btn btn-p" type="button" id="payGo">Pay with card</button>
             <p class="pay-small">Payment is taken on Stripe's secure page, so Honest Screens never sees your card number. This is a one-time payment. It does not renew by itself.</p>
@@ -349,7 +361,7 @@
       var pick=document.querySelector('input[name=payplan]:checked');
       if(!pick){ show($('msgPay'),'err','Choose the 6-month or the 1-year plan first.'); return; }
       busy=true; busyBtn($('payGo'),true,'Opening the payment page\u2026'); hide($('msgPay'));
-      checkout({action:'start',plan:pick.value}).then(function(r){
+      checkout(window.HS_OFFER?{action:'start',plan:pick.value,offer:window.HS_OFFER}:{action:'start',plan:pick.value}).then(function(r){
         if(!/^https:\/\/[a-z0-9.-]*stripe\.com\//i.test(String(r.url||''))) throw {code:'failed',message:''};
         location.href=r.url;
       }).catch(function(e){

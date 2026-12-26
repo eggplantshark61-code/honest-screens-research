@@ -221,6 +221,14 @@
   /* CONTACT */
   .contact{text-align:center;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:60px 30px}
   .contact h2{margin-bottom:14px}
+  /* a looping video behind a block: the block turns dark and its words turn white */
+  .has-vid{position:relative;overflow:hidden;background:#050d24!important;color:#fff}
+  .sec-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none}
+  .has-vid::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,8,26,.5),rgba(3,8,26,.34));z-index:1;pointer-events:none}
+  .has-vid .vid-in{position:relative;z-index:2}
+  .has-vid h2,.has-vid p,.has-vid .sec-sub{color:#fff!important}
+  .has-vid .kicker{color:#a9d2ff}
+  .has-vid .btn-s{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.6)}
 
   footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:.85rem;text-align:center}.last-updated{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.02)}.lu-dot{width:7px;height:7px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 0 rgba(61,220,132,.6);animation:lu-pulse 2s infinite}@keyframes lu-pulse{0%{box-shadow:0 0 0 0 rgba(61,220,132,.55)}70%{box-shadow:0 0 0 8px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
 
@@ -672,7 +680,9 @@
 <!-- CONTACT -->
 <section id="contact" style="background:var(--bg2)">
   <div class="wrap reveal">
-    <div class="contact">
+    <div class="contact has-vid">
+      <video class="sec-vid" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"><source src="honest-contact.mp4" type="video/mp4"></video>
+      <div class="vid-in">
       <div class="kicker">Contact</div>
       <h2>Get in touch</h2>
       <p style="color:var(--muted);max-width:520px;margin:0 auto 28px">Questions about the research or the methodology? Reach out — happy to talk process, not tips.</p>
@@ -681,6 +691,7 @@
         <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=eggplantshark61@gmail.com" target="_blank" rel="noopener noreferrer" class="btn btn-s">Open in Gmail</a>
       </div>
       <p style="color:var(--muted);font-size:.85rem;margin-top:18px">eggplantshark61@gmail.com</p>
+      </div>
     </div>
   </div>
 </section>
@@ -780,11 +791,12 @@
 </section>
 
 <!-- SIGN UP -->
-<section id="signup">
-  <div class="wrap">
+<section id="signup" class="has-vid">
+  <video class="sec-vid" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"><source src="honest-signup.mp4" type="video/mp4"></video>
+  <div class="wrap vid-in">
     <div class="kicker">Sign Up</div>
     <h2>Become a member</h2>
-    <p class="sec-sub">Create your account to open the tracked portfolio, the research reports, the stock screener and the charts. Membership is $250 for 6 months or $500 for 1 year. Pay by card and your access starts right away.</p>
+    <p class="sec-sub">Create your account to open the tracked portfolio, the research reports, the stock screener and the charts. Membership is <span class="pr" style="display:inline-block;background:#fff;border-radius:999px;padding:1px 10px;white-space:nowrap;line-height:1.5"><s style="color:#111;text-decoration-color:#dc2626;text-decoration-thickness:2px">$250</s> <b class="pr-now" style="color:#15803d">$100</b></span> for 6 months or <span class="pr" style="display:inline-block;background:#fff;border-radius:999px;padding:1px 10px;white-space:nowrap;line-height:1.5"><s style="color:#111;text-decoration-color:#dc2626;text-decoration-thickness:2px">$500</s> <b class="pr-now" style="color:#15803d">$150</b></span> for 1 year. Pay by card and your access starts right away.</p>
     <a href="signup.html" class="btn btn-p">Sign up now</a>
     <a href="screens.html" class="btn btn-s">Try the free screens first</a>
   </div>
@@ -1137,5 +1149,10 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <script src="members.js"></script>
+<script>
+/* background videos: muted loops; they stay still for visitors who ask for less motion */
+(function(){ var v=document.querySelectorAll('video.sec-vid'), calm=false; try{calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
+  for(var i=0;i<v.length;i++){ v[i].muted=true; v[i].loop=true; if(calm){ v[i].removeAttribute('autoplay'); try{v[i].pause()}catch(e){} } else { var p=v[i].play&&v[i].play(); if(p&&p.catch)p.catch(function(){}); } } })();
+</script>
 </body>
 </html>
