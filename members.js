@@ -266,6 +266,7 @@
     }, function () { return null; });
   }
   // the insider trades of a searched stock are read after its page is on screen (the function keeps what it reads)
+  function catalysts(t) { return ask({ action: 'catalysts', t: t }).then(function (j) { if (!j || !Array.isArray(j.cat)) throw new Error('failed'); return { cat: j.cat, checked: j.checked || '' }; }); }
   function insiders(t) { return ask({ action: 'insiders', t: t }).then(function (j) { if (!j.ins || typeof j.ins !== 'object') throw new Error('failed'); return j.ins; }); }
   // the figures of every company from the weekly run, for the Screener page: one saved row, read once per page
   var screenerData = null;
@@ -361,6 +362,7 @@
     // bars within the day for the chart: '1D' gives one-minute bars of the latest trading day, '5D' five-minute bars of the last five
     intraday: function (t, kind) { return ask({ action: 'intraday', t: t, kind: kind }).then(function (r) { return (r && r.bars) || []; }); },
     // Neural 2.0 tried on a stretch of one stock's past (the function scores each week as it would have been scored then)
+    catalysts: catalysts,
     neural2Replay: function (t, from, to) { return ask({ action: 'n2replay', t: t, from: from, to: to }); },
     // Neural 2.0's buy-or-sell reading for one day of a stock's history (the chart's button)
     neural2Score: function (t, day) { return ask({ action: 'n2score', t: t, at: day }); },

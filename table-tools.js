@@ -1,12 +1,11 @@
-/* Honest Screens: "Sort by" and a pinned first row for the list tables.
+/* Honest Screens: "Sort by" for the list tables, and the "+ My portfolio" button on each row.
    menu.js loads this on the list pages (Top ranked stocks, Screener, Neural 1.0, Neural 2.0 and the free screens). It adds
-   a small bar above each list: choose what to sort by and which way, and name one stock to keep as the first row. The
-   pinned stock is remembered in this browser, for each page by itself. Where a page already sorts its own table (by its
+   a small bar above each list: choose what to sort by and which way. Where a page already sorts its own table (by its
    column headers), the bar drives that same sorting, so the two never disagree. */
 (function () {
   if (typeof document === 'undefined' || window.HSTableTools) return;
   var PAGE = (location.pathname.split('/').pop() || 'index.html').toLowerCase().replace(/\.html$/, '');
-  var TABLES = 'table.pt.tr:not(.nnl), table.pt.sc, table.n2-tab, table.ps-table', HOSTS = '#trBody, #scBody, #n2List, #psResults';
+  var TABLES = 'table.pt.tr:not(.nnl), table.pt.sc, table.n2-tab:not(.n2-plain), table.ps-table', HOSTS = '#trBody, #scBody, #n2List, #psResults';
   var TICK = /^[A-Z][A-Z.\-]{0,7}$/, KEY = 'hs.pin:' + PAGE, state = {};   // state[table key] = { col, dir } for tables this file sorts itself
   var CSS = '.tt-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;margin:0 0 10px;font-size:.82rem;color:var(--muted,#5b6478)}' +
     '.tt-bar label{display:flex;flex-direction:column;gap:3px;font-weight:700}.tt-bar select,.tt-bar input{font:inherit;font-weight:500;padding:7px 9px;border:1px solid var(--line,#dfe5ef);border-radius:9px;background:var(--card,#fff);color:var(--text,#1b2233);min-width:0}' +
@@ -14,7 +13,9 @@
     '.tt-bar button:hover{border-color:var(--blue,#2563eb)}.tt-bar .tt-say{align-self:center;font-weight:500}' +
     '.tt-add{display:inline-block;margin-left:6px;font:inherit;font-size:.7rem;font-weight:800;color:var(--blue,#2563eb);background:transparent;border:1px solid var(--line,#dfe5ef);border-radius:999px;padding:1px 8px;cursor:pointer;white-space:nowrap;vertical-align:middle}.tt-add:hover{border-color:var(--blue,#2563eb);background:rgba(37,99,235,.06)}tr.tt-pinned>td{background:rgba(37,99,235,.07)!important;box-shadow:inset 0 -2px 0 var(--blue,#2563eb)}.tt-chip{display:inline-block;margin-left:8px;font-size:.66rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--blue,#2563eb);border-radius:999px;padding:2px 7px;vertical-align:middle}';
   function css() { if (document.getElementById('hsTtCss')) return; var s = document.createElement('style'); s.id = 'hsTtCss'; s.textContent = CSS; document.head.appendChild(s); }
-  function pinned() { try { var v = localStorage.getItem(KEY) || ''; return TICK.test(v) ? v : ''; } catch (e) { return state._pin || ''; } }
+  // The pinned first row was taken out. A stock pinned earlier is forgotten, so no row stays out of order.
+  try { localStorage.removeItem(KEY); } catch (e) { /* nothing was kept */ }
+  function pinned() { return ''; }
   function setPinned(t) { state._pin = t; try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) { /* kept for this visit only */ } }
   // the stock a row is about: from its link to the stock page, or a ticker in brackets, or a first cell that is a ticker
   function tickerOf(tr) {
@@ -71,11 +72,7 @@
             sel.addEventListener('change', function () { if (own.length) { var b = head.querySelector('button[data-sort="' + sel.value + '"]'); if (b) b.click(); } else { st.col = +sel.value; st.dir = -1; later(); } });
             dir.addEventListener('click', function () { if (own.length) { var b = head.querySelector('th[aria-sort="ascending"] button[data-sort], th[aria-sort="descending"] button[data-sort]'); if (b) b.click(); } else { st.dir = -st.dir; later(); } });
           }
-          var pl = add('label', '', 'Pinned first row'), inp = add('input', 'tt-pin'); inp.type = 'text'; inp.maxLength = 8; inp.placeholder = 'Ticker'; inp.value = pin; inp.setAttribute('aria-label', 'Ticker to keep as the first row'); inp.autocomplete = 'off'; pl.appendChild(inp); bar.appendChild(pl);
-          var go = add('button', 'tt-set', 'Pin'); go.type = 'button'; bar.appendChild(go); var set = function () { var t = inp.value.trim().toUpperCase(); if (!t) { setPinned(''); later(); return; } if (!TICK.test(t)) { inp.focus(); return; } setPinned(t); later(); };
-          go.addEventListener('click', set); inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); set(); } });
-          if (pin) { var un = add('button', 'tt-clear', 'Unpin'); un.type = 'button'; un.addEventListener('click', function () { setPinned(''); later(); }); bar.appendChild(un); }
-          bar.appendChild(add('span', 'tt-say', pin ? (found ? pin + ' is kept as the first row.' : pin + ' is not among the rows showing here.') : 'Type a ticker to keep that stock as the first row.'));
+          bar.style.display = bar.childNodes.length ? '' : 'none';   // a page with its own sort box needs no bar
         }
       });
     } finally { working = false; }
@@ -83,8 +80,6 @@
   var timer = null; function later() { if (timer) return; timer = setTimeout(function () { timer = null; apply(); }, 60); }
   // the "+ My portfolio" button on a row: on to the practice portfolio, with that stock in its trade ticket
   document.addEventListener('click', function (e) { var b = e.target && e.target.closest ? e.target.closest('button.tt-add') : null; if (!b) return; var t = b.getAttribute('data-add') || ''; if (TICK.test(t)) { e.preventDefault(); e.stopPropagation(); location.href = 'paper.html?add=' + encodeURIComponent(t); } }, true);
-  // a row can also be pinned by its own name: hold Alt and click the row
-  document.addEventListener('click', function (e) { if (!e.altKey) return; var tr = e.target && e.target.closest ? e.target.closest('tr') : null; if (!tr || !tr.closest(TABLES)) return; var t = tickerOf(tr); if (t) { e.preventDefault(); setPinned(pinned() === t ? '' : t); later(); } }, true);
   function start() {
     apply(); if (!window.MutationObserver) return;
     var mo = new MutationObserver(function () { if (!working) later(); });
