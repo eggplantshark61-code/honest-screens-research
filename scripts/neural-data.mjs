@@ -30,9 +30,17 @@ export async function dailyBars({ tickers, from, to, rows = 1000, key, fetchFn =
   const days = {}; let at = 0, failed = 0, stopped = false, slot = 0; const gap = rate > 0 && isFinite(rate) ? 1000 / rate : 0;
   // with several lanes, no more than `rate` requests a second leave here
   const turn = async () => { if (!gap) return; const t = Date.now(), w = Math.max(t, slot); slot = w + gap; if (w > t) await new Promise((res) => setTimeout(res, w - t)); };
-  const one = async (t) => { for (let tries = 0; ; tries++) {
-    try { return await msGet('/eod', { symbols: msSymbol(t), date_from: from, date_to: to, sort: 'DESC', limit: Math.min(1000, rows) }, key, fetchFn); }
+  // one page of at most 1,000 rows, newest first; tried once more after a rate or server hiccup
+  const page = async (t, offset, limit) => { for (let tries = 0; ; tries++) {
+    try { return await msGet('/eod', offset ? { symbols: msSymbol(t), date_from: from, date_to: to, sort: 'DESC', limit, offset } : { symbols: msSymbol(t), date_from: from, date_to: to, sort: 'DESC', limit }, key, fetchFn); }
     catch (e) { if (tries >= 1 || !/429|rate|too many|could not be reached|answered 5/i.test(e.message)) throw e; await new Promise((res) => setTimeout(res, 2500)); } } };
+  // a history longer than 1,000 rows is read a page at a time. Each page after the first is one more Marketstack request,
+  // counted like any other, and is not asked for once the run's limit is reached or a page comes back short.
+  const one = async (t) => { const need = Math.max(1, Math.floor(rows)), data = [];
+    for (let offset = 0; offset < need; offset += 1000) { const limit = Math.min(1000, need - offset);
+      if (offset) { if (used.n >= budget) break; used.n++; await turn(); }
+      const got = (await page(t, offset, limit)).data || []; for (const r of got) data.push(r); if (got.length < limit) break; }
+    return { data }; };
   const lane = async () => { for (;;) {
     if (used.n >= budget) { stopped = true; return; }
     const t = tickers[at++]; if (t === undefined) return;

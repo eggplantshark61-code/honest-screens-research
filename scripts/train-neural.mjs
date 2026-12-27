@@ -2,9 +2,11 @@
 //
 // Run by .github/workflows/neural.yml (once a month, and by hand from the Actions tab). It:
 //
-//   1. takes the 2,000 largest US-listed companies on the SEC's list and reads about four years of their daily prices
-//      and volume from Marketstack, with the S&P 500 fund SPY for the market. That is ONE Marketstack request per
-//      company, about 2,000 in all, and the job stops itself if it would ever use more than BUDGET;
+//   1. takes the 2,000 largest US-listed companies on the SEC's list and reads about ten years of their daily prices
+//      and volume from Marketstack, with the S&P 500 fund SPY for the market. Ten years is about 2,500 rows, read a
+//      thousand at a time, so that is up to THREE Marketstack requests per company, about 6,000 in all, and the job
+//      stops itself if it would ever use more than BUDGET. (Until December 2026 it read four years. Tested side by side
+//      on the same year, the networks trained on ten years picked out rises and falls a little better.)
 //   2. reads each company's recent SEC filings (when it filed news on Form 8-K, results, and insiders' Form 4s);
 //   3. cuts that history into examples: what a stock's picture looked like on a given day (the inputs in neural.js),
 //      and whether the stock went on to rise 8% or more, or fall 8% or more, over the next 21 trading days;
@@ -32,8 +34,8 @@ import { universeOf } from './build-top-stocks.mjs';
 import { dailyBars, shortVolume, back } from './neural-data.mjs';
 
 const N = createRequire(import.meta.url)('../neural.js');
-export const BUDGET = 2600;   // the most Marketstack requests one training run may make
-export const STOCKS = 2000, YEARS = 4, STEP = 5, FOLDS = 3, FOLD_DAYS = 122, EMBARGO_DAYS = 31, MIN_PRICE = 2, MIN_DOLLARS = 1e6;
+export const BUDGET = 7500;   // the most Marketstack requests one training run may make (about three for each company)
+export const STOCKS = 2000, YEARS = 10, STEP = 5, FOLDS = 3, FOLD_DAYS = 122, EMBARGO_DAYS = 31, MIN_PRICE = 2, MIN_DOLLARS = 1e6;
 
 // a repeatable source of random numbers, so the same history trains the same network
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -157,11 +159,12 @@ export async function run({ db, get, getText = null, key, fetchFn = fetch, log =
   const list = universeOf(await get('https://www.sec.gov/files/company_tickers.json'), stocks);
   if (!list.length) throw new Error('The SEC list of companies could not be read.');
   const today = now.toISOString().slice(0, 10), from = back(today, Math.round(years * 365.25) + 10);
+  const rows = Math.round(years * 253) + 30;   // trading days in that many years, and a little over
   // the market first: without SPY there is nothing to measure a stock against
   const used = { n: 0 };   // Marketstack requests made, counted the way Marketstack counts them
-  let M = null; await dailyBars({ tickers: ['SPY'], from, to: today, key, fetchFn, lanes: 1, pause, log, budget, used, each: (t, rows) => { if (rows) M = N.prepare(rows); } });
+  let M = null; await dailyBars({ tickers: ['SPY'], from, to: today, rows, key, fetchFn, lanes: 1, pause, log, budget, used, each: (t, rows) => { if (rows) M = N.prepare(rows); } });
   if (!M || M.n < N.YEAR * 2) throw new Error('The market history (SPY) could not be read, so the model was left as it is.');
-  const byT = {}; const got = await dailyBars({ tickers: list.map((x) => x.t).filter((t) => t !== 'SPY'), from, to: today, key, fetchFn, lanes, pause, log, budget, used, each: (t, rows) => { if (!rows) return; const P = N.prepare(rows); if (P.n >= N.YEAR + N.HORIZON + 2) byT[t] = P; } });
+  const byT = {}; const got = await dailyBars({ tickers: list.map((x) => x.t).filter((t) => t !== 'SPY'), from, to: today, rows, key, fetchFn, lanes, pause, log, budget, used, each: (t, rows) => { if (!rows) return; const P = N.prepare(rows); if (P.n >= N.YEAR + N.HORIZON + 2) byT[t] = P; } });
   const have = list.filter((x) => byT[x.t]);
   log('Companies considered: ' + list.length + ', with enough price history: ' + have.length + '. Marketstack requests used: ' + used.n + '.');
   if (got.stopped) throw new Error('The run reached its limit of ' + budget + ' Marketstack requests, so the model was left as it is.');
