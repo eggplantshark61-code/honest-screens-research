@@ -245,7 +245,7 @@
   function busyBtn(b,on,label){b.disabled=on;if(label)b.textContent=label;}
 
   var cap=null, cap2=null, busy=false;
-  function after(){ location.replace(HS.account&&HS.account.is_active ? HS.nextTarget('portfolio.html') : 'account.html'); }
+  function after(){ location.replace(HS.account&&HS.account.is_active ? HS.nextTarget('dashboard.html') : 'account.html'); }
   HS.ready.then(function(){
     if(!HS.configured){
       show($('msg'),'info','Sign-in is not switched on yet. Members can still use the shared password on the Portfolio page.');

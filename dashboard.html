@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Research dashboard — Honest Screens</title>
+<meta name="description" content="The Honest Screens research dashboard: markets, top ranked stocks, research reports and the research portfolio in one view. Educational research, not investment advice." />
+<meta name="robots" content="noindex, nofollow" />
+<link rel="icon" href="favicon.ico" sizes="any" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" />
+<style>
+  :root{--navy:#0a1c4e;--blue:#1554d1;--blue2:#1d5fe0;--bg:#f3f5fa;--card:#fff;--line:#dfe5f0;--grid:#e8ecf3;--text:#111a2e;--muted:#55607a;--soft:#eef2f8;--tint:#dfeafc;
+    --up:#12996a;--down:#d6333f;--uptext:#0b7a4f;--downtext:#c5303d;--sma50:#1d5fe0;--sma200:#8a4fd3;
+    --serif:'Source Serif 4',Georgia,'Times New Roman',serif;--sans:Inter,'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:var(--sans);font-size:14px;line-height:1.45;color:var(--text);background:var(--bg)}
+  a{color:var(--blue);text-decoration:none}
+  a:hover{color:var(--navy)}
+  button,input,select{font:inherit}
+  :focus-visible{outline:2px solid var(--blue2);outline-offset:2px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  .app{display:flex;min-height:100vh}
+  .side{flex:none;width:214px;background:var(--navy);padding:22px 12px 26px;display:flex;flex-direction:column;gap:22px}
+  .brand{display:block;padding:0 10px;color:#fff;font-family:var(--serif);font-size:23px;line-height:.98;font-weight:700;letter-spacing:.5px}
+  .brand:hover{color:#fff}
+  .nav{display:flex;flex-direction:column;gap:4px}
+  .nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:6px;color:#d5def3;font-size:14px;font-weight:500;white-space:nowrap}
+  .nav a:hover{color:#fff;background:rgba(255,255,255,.07)}
+  .nav a.on{background:var(--blue2);color:#fff}
+  .nav svg,.ic{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .nav hr{width:100%;border:0;border-top:1px solid rgba(255,255,255,.14);margin:8px 0}
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:12px 22px;background:#fff;border-bottom:1px solid var(--line)}
+  .search{flex:1 1 300px;max-width:560px;display:flex;align-items:center;gap:10px;height:40px;padding:0 6px 0 12px;border:1px solid #b8c2d6;border-radius:6px;color:var(--muted);background:#fff}
+  .search:focus-within{border-color:var(--blue2)}
+  .search input{flex:1 1 0;width:0;min-width:0;border:0;outline:0;background:transparent;font-size:13.5px;color:var(--text)}
+  .search button{height:30px;padding:0 12px;border:0;border-radius:5px;background:var(--blue2);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer}
+  .topr{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;font-size:13px}
+  .topr .sep{width:1px;height:16px;background:#b8c2d6}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid #b8c2d6;border-radius:6px;background:#fff;color:var(--text);font-size:13px;font-weight:600;cursor:pointer}
+  .btn:hover{border-color:var(--blue2);color:var(--blue)}
+  .btn.pri{background:var(--blue2);border-color:var(--blue2);color:#fff}
+  .btn.pri:hover{background:var(--blue);color:#fff}
+  .avatar{width:36px;height:36px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center}
+  .avatar:hover{color:#fff}
+
+  .content{display:flex;flex-direction:column;gap:14px;padding:18px 22px 26px}
+  .kick{font-size:11.5px;font-weight:700;letter-spacing:.6px;color:var(--blue);text-transform:uppercase}
+  h1{margin:2px 0;font-family:var(--serif);font-size:32px;line-height:1.15;font-weight:700}
+  .lead{margin:0;font-size:14.5px;color:#33405c}
+  .row{display:grid;gap:14px}
+  .r-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .r-21{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+  .r-54{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+  .r-11{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;min-width:0}
+  .card h2{margin:0;font-family:var(--serif);font-size:21px;line-height:1.2;font-weight:700}
+  .card .sub{margin:3px 0 12px;font-size:13px;color:var(--muted)}
+  .chead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+  .more{font-size:12.5px;font-weight:600;white-space:nowrap}
+  .up{color:var(--uptext);font-weight:600}.dn{color:var(--downtext);font-weight:600}.mut{color:var(--muted)}
+  .note{margin:0;padding:14px 0;font-size:13.5px;color:var(--muted)}
+
+  .tile{padding:12px 16px}
+  .tile .nm{font-size:13px;font-weight:600}
+  .tile .big{font-family:var(--serif);font-size:24px;line-height:1.25;font-weight:700}
+  .tile .big small{font-family:var(--sans);font-size:12px;font-weight:500;color:var(--muted)}
+  .tile .t5{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:2px;font-size:12.5px;color:var(--muted)}
+
+  .ctop{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px 26px}
+  .ctop .px{font-family:var(--serif);font-size:21px;line-height:1.2;font-weight:700}
+  .ctop .ex{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .pick{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+  .pick select{height:34px;padding:0 8px;border:1px solid #b8c2d6;border-radius:6px;background:#fff;color:var(--text);font-size:13px;font-weight:600;max-width:190px}
+  .cbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:12px 0 6px}
+  .rng{display:flex;flex-wrap:wrap;gap:2px}
+  .rng button{min-width:38px;height:30px;padding:0 8px;border:0;border-radius:5px;background:transparent;color:var(--text);font-size:12px;font-weight:600;cursor:pointer}
+  .rng button:hover{background:var(--soft)}
+  .rng button[aria-pressed="true"]{background:var(--blue2);color:#fff}
+  .leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}
+  .leg span{display:inline-flex;align-items:center;gap:6px}
+  .leg i{width:16px;height:3px;border-radius:2px}
+  .chartbox{position:relative}
+  .chartbox svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+  .tip{position:absolute;pointer-events:none;z-index:3;display:none;min-width:150px;padding:8px 10px;border:1px solid #b8c2d6;border-radius:6px;background:#fff;box-shadow:0 6px 18px rgba(10,28,78,.16);font-size:12px;line-height:1.5}
+  .tip b{display:block;margin-bottom:2px}
+  .tip div{display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}
+
+  .overall{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin:14px 0 16px;background:var(--soft);border-radius:6px}
+  .overall span:first-child{font-size:14px;font-weight:700}
+  .overall .n{font-family:var(--serif);color:var(--blue);font-size:17px;font-weight:600}
+  .overall .n b{font-size:32px;line-height:1;font-weight:700}
+  .bars{display:flex;flex-direction:column;gap:14px}
+  .bar{display:flex;align-items:center;gap:12px}
+  .bar .l{flex:0 0 96px;font-size:13px;font-weight:600}
+  .bar .t{flex:1;height:8px;border-radius:4px;background:var(--grid);overflow:hidden}
+  .bar .t i{display:block;height:100%;background:var(--blue)}
+  .bar .v{flex:0 0 46px;text-align:right;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+  .facts{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--grid);display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13px}
+  .facts dt{color:var(--muted)}.facts dd{margin:0;font-weight:600;text-align:right}
+
+  .scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+  th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--grid)}
+  thead th{padding:8px 10px;font-size:12px;font-weight:600;background:var(--soft);border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child,td.l,th.l{text-align:left}
+  tbody tr:last-child td{border-bottom:0}
+  td.tk{font-weight:700}
+  tfoot td{font-weight:700;background:var(--tint);border-bottom:0}
+  td .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:9px}
+
+  .rep{display:flex;gap:14px;align-items:center;padding:10px 0;color:var(--text)}
+  .rep+.rep{border-top:1px solid var(--grid)}
+  .rep .th{flex:none;width:88px;height:58px;border-radius:4px;background:var(--navy);overflow:hidden;display:flex;align-items:center;justify-content:center;color:#7fb0ff}
+  .rep .th img{width:100%;height:100%;object-fit:cover;display:block}
+  .rep b{display:block;font-family:var(--serif);font-size:14.5px;line-height:1.3;font-weight:700}
+  .rep small{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
+  .rep:hover b{color:var(--blue)}
+
+  .minis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .mini{display:block;border:1px solid var(--line);border-radius:6px;padding:10px 12px 4px;color:var(--text)}
+  .mini:hover{border-color:#9bbcf5;color:var(--text)}
+  .mini .mh{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-bottom:4px}
+  .mini .mh b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini .mh span{flex:none;white-space:nowrap}
+  .mini svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+  .sect{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px}
+  .sect .dn-wrap{flex:0 0 150px;margin:0 auto}
+  .sect .scroll{flex:1 1 230px;min-width:0}
+  .sect th,.sect td{padding:8px 6px}
+
+  .meth{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 -18px}
+  .meth div{padding:2px 18px}
+  .meth div+div{border-left:1px solid var(--line)}
+  .meth svg{width:28px;height:28px;fill:none;stroke:var(--blue);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .meth h3{margin:8px 0 4px;font-family:var(--serif);font-size:16px;font-weight:700}
+  .meth p{margin:0;font-size:13px;line-height:1.5;color:var(--muted)}
+
+  .lock{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border:1px dashed #b8c2d6;border-radius:6px;background:#f8fafd;font-size:13.5px;color:#33405c}
+  .lock svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--blue);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .lock p{flex:1 1 220px;margin:0}
+  .lock.big{flex-direction:column;justify-content:center;text-align:center;padding:44px 20px;gap:10px}
+  .lock.big svg{width:34px;height:34px}
+  .lock.big h3{margin:0;font-family:var(--serif);font-size:19px}
+  .lock.big p{flex:none;max-width:380px}
+  .lockbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+
+  .about{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}
+  .about .photo{position:relative;margin-bottom:38px}
+  .about .photo img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;object-position:30% 20%;border-radius:8px;background:var(--grid)}
+  .about .nj{position:absolute;left:18px;bottom:-30px;width:68px;height:68px;border-radius:14px;background:var(--blue2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:26px;box-shadow:0 0 0 4px #fff}
+  .about .photo.none{margin-bottom:16px}
+  .about .photo.none img{display:none}
+  .about .photo.none .nj{position:static;box-shadow:none}
+  .about h2{font-size:26px}
+  .about h3{margin:0 0 8px;font-family:var(--serif);font-size:19px}
+  .about p{margin:10px 0 0;font-size:15px;line-height:1.6;color:#33405c}
+  .about p.fine{font-size:13.5px;color:var(--muted)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .chips span{padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--soft);font-size:12.5px;font-weight:600}
+
+  .foot{display:flex;flex-wrap:wrap;align-items:center;gap:14px 40px;padding:22px 28px;background:var(--navy);color:#d5def3}
+  .foot .fb{color:#fff;font-family:var(--serif);font-size:19px;font-weight:700;letter-spacing:.5px}
+  .foot nav{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:13px}
+  .foot a{color:#d5def3}.foot a:hover{color:#fff}
+  .foot p{margin:0 0 0 auto;max-width:400px;font-size:12px;line-height:1.45}
+
+  @media(max-width:1180px){.r-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.r-21,.r-54,.r-11{grid-template-columns:minmax(0,1fr)}}
+  @media(max-width:860px){
+    .app{display:block}
+    .side{width:auto;padding:16px 12px;gap:12px}
+    .brand{font-size:20px}.brand br{display:none}
+    .nav{flex-direction:row;flex-wrap:wrap}
+    .nav a{flex:1 1 150px}
+    .nav hr{display:none}
+    .meth{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}
+    .meth div:nth-child(odd){border-left:0}
+    .about{grid-template-columns:minmax(0,1fr)}
+    .foot p{margin-left:0}
+  }
+  @media(max-width:560px){
+    .top,.content{padding-left:14px;padding-right:14px}
+    h1{font-size:27px}
+    .r-tiles,.minis{grid-template-columns:minmax(0,1fr)}
+    .pick{margin-left:0}
+    .topr .date,.topr .sep{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="index.html" aria-label="Honest Screens home">HONEST<br> SCREENS</a>
+    <nav class="nav" aria-label="Dashboard">
+      <a href="#overview" data-view="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg><span>Overview</span></a>
+      <a href="screener.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span>Stock Screener</span></a>
+      <a href="top.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span>Top Ranked Stocks</span></a>
+      <a href="research.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/></svg><span>Research Reports</span></a>
+      <a href="markets.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span>Markets</span></a>
+      <a href="paper.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1L3.2 9.4l6.1-.8z"/></svg><span>Watchlist</span></a>
+      <a href="portfolio.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg><span>Model Portfolio</span></a>
+      <a href="neural2.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span>Neural 2.0 Beta</span></a>
+      <hr />
+      <a href="#about" data-view="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>About Me</span></a>
+      <a href="account.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>My Account</span></a>
+      <a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Main Site</span></a>
+    </nav>
+  </aside>
+
+  <div class="main">
+    <div class="top">
+      <form class="search" id="dSearch" role="search">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <label class="sr" for="dQ">Search for a ticker</label>
+        <input id="dQ" type="search" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="Search for a ticker (e.g., AAPL, MSFT, NVDA)" />
+        <button type="submit">Search</button>
+      </form>
+      <div class="topr">
+        <span class="date" id="dDate"></span><span class="sep"></span>
+        <span id="dWho"></span>
+        <a class="btn pri" id="dSignIn" href="login.html?next=dashboard.html">Sign in</a>
+        <button class="btn" id="dSignOut" type="button" hidden>Sign out</button>
+        <a class="avatar" href="account.html" aria-label="My account"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></a>
+      </div>
+    </div>
+
+    <main>
+    <section class="content" id="viewOverview">
+      <div>
+        <div class="kick">Research dashboard</div>
+        <h1>Research Overview</h1>
+        <p class="lead">Markets, stocks, screens and research in a unified view for informed, independent analysis.</p>
+      </div>
+
+      <div id="dMarkets"></div>
+
+      <div class="row r-21">
+        <div class="card" id="dChartCard"></div>
+        <div class="card" id="dScore"><h2>Stock Scorecard</h2><div id="dScoreBody"></div></div>
+      </div>
+
+      <div class="row r-54">
+        <div class="card">
+          <div class="chead"><h2>Top Ranked Stocks – This Week's List</h2><a class="more" href="top.html">Go to Top Ranked Stocks &rarr;</a></div>
+          <p class="sub" id="dScreenSub">The five highest ranked stocks from our weekly scan.</p>
+          <div id="dScreen"></div>
+        </div>
+        <div class="card">
+          <div class="chead"><h2>Recent Research Reports</h2><a class="more" href="research.html">View All Reports &rarr;</a></div>
+          <div id="dReports" style="margin-top:6px"></div>
+        </div>
+      </div>
+
+      <div class="row r-54">
+        <div class="card">
+          <h2>Stock Comparison – Recent Price Charts</h2>
+          <p class="sub">Six months of price for the four largest holdings in the research portfolio.</p>
+          <div id="dCompare"></div>
+        </div>
+        <div class="card">
+          <h2>Sector Overview</h2>
+          <p class="sub" id="dSectSub">How our ranked list splits by sector, and how each sector moved.</p>
+          <div id="dSectors"></div>
+        </div>
+      </div>
+
+      <div class="row r-11">
+        <div class="card">
+          <div class="chead"><h2>Watchlist</h2><a class="more" href="paper.html">Manage Watchlist &rarr;</a></div>
+          <p class="sub">The stocks in your own practice portfolio.</p>
+          <div id="dWatch"></div>
+        </div>
+        <div class="card">
+          <div class="chead"><h2>Model Portfolio</h2><a class="more" href="portfolio.html">View Details &rarr;</a></div>
+          <p class="sub" id="dModelSub">The research portfolio, for analysis and learning.</p>
+          <div id="dModel"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="chead"><h2>Research Methodology</h2><a class="more" href="method.html">Read the Method &rarr;</a></div>
+        <p class="sub" style="max-width:640px">A structured, multi-factor approach to stock research, combining fundamentals, technical analysis, Elliott Wave analysis and relative strength for a more complete view.</p>
+        <div class="meth">
+          <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5"/></svg><h3>Fundamentals</h3><p>Business quality, financials, valuation and key drivers.</p></div>
+          <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><h3>Technical Analysis</h3><p>Price trends, chart patterns, indicators and market structure.</p></div>
+          <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 14c3-8 5-8 8 0s5 8 8 0 3-4 4-4"/></svg><h3>Elliott Wave Analysis</h3><p>Wave structure, market cycles and probable scenarios.</p></div>
+          <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><circle cx="4" cy="18" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="13" cy="15" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg><h3>Relative Strength</h3><p>Performance vs. broader market and sector peers.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="content" id="viewAbout" hidden>
+      <div>
+        <div class="kick">About</div>
+        <h1>About Me</h1>
+        <p class="lead">The researcher behind Honest Screens.</p>
+      </div>
+      <div class="about">
+        <div class="card">
+          <h2>Research first, hype never.</h2>
+          <p>I'm an independent markets researcher focused on turning raw data into clear, honest analysis. My work starts with a repeatable screen, layers in technical structure and analyst expectations, and always ends with the caveats — because good research shows its work.</p>
+          <p class="fine">Everything here is for information and education. I'm not a registered investment adviser, and nothing on this site is a recommendation or a promise of returns.</p>
+          <div class="chips"><span>Equity Screening</span><span>Technical Analysis</span><span>Elliott Wave</span><span>Fundamental Review</span><span>Report Writing</span></div>
+        </div>
+        <div class="card">
+          <div class="photo"><img src="about-nate.jpg" alt="Portrait of Nathan Jimenez, the researcher behind Honest Screens" width="778" height="632" loading="lazy" decoding="async" onerror="this.parentNode.className='photo none'" /><div class="nj" aria-hidden="true">NJ</div></div>
+          <h3>How I approach a name</h3>
+          <p style="margin-top:0">Start with the screen. Confirm the numbers across independent sources. Read the chart. Write the risks down first. If the story only works when you ignore the downside, it isn't a story worth publishing.</p>
+          <div class="chips"><span>Finviz</span><span>StockAnalysis</span><span>TipRanks</span><span>S&amp;P Global</span></div>
+        </div>
+      </div>
+    </section>
+    </main>
+  </div>
+</div>
+
+<footer class="foot">
+  <div class="fb">HONEST SCREENS</div>
+  <nav aria-label="Footer"><a href="dashboard.html">Research Dashboard</a><a href="markets.html">Markets</a><a href="method.html">Methodology</a><a href="#about">About</a></nav>
+  <p>For educational and research purposes only. Not investment advice, not a recommendation to buy or sell any security. Honest Screens is not a registered investment adviser.</p>
+</footer>
+
+<script src="auth-config.js"></script>
+<script src="auth.js"></script>
+<script src="members.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>

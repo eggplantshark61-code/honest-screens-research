@@ -115,6 +115,7 @@
       { label: 'Community', id: 'community' },
       { label: 'Questions', id: 'faq' }
     ] },
+    { label: 'Dashboard', icon: 'bars', href: 'dashboard.html', page: 'dashboard.html' },
     { label: 'Portfolio', icon: 'layers', key: 'portfolio', sub: [
       { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' }
     ] },
