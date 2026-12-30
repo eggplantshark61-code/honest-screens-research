@@ -124,13 +124,15 @@
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', href: 'research.html', page: 'research.html' },
       { label: 'Updates', href: 'updates.html', page: 'updates.html' },
-      { label: 'Top ranked stocks', href: 'top.html', page: 'top.html' },
-      { label: 'Screener', href: 'screener.html', page: 'screener.html' },
       { label: 'Neural 1.0', href: 'neural.html', page: 'neural.html' },
       { label: 'Neural 2.0 Beta', href: 'neural2.html', page: 'neural2.html' },
       { label: 'Recent', href: 'recent.html', page: 'recent.html' }
     ] },
-    { label: 'Free screens', icon: 'search', key: 'free', sub: [
+    // every screen in one place: the members' Screener and Top ranked list first, then the free screens under their own "Free" mark
+    { label: 'Screener', icon: 'search', key: 'screener', sub: [
+      { label: 'Screener', href: 'screener.html', page: 'screener.html' },
+      { label: 'Top ranked stocks', href: 'top.html', page: 'top.html' },
+      { free: true },
       { label: 'All free screens', href: 'screens.html', page: 'screens.html' },
       { label: 'High Piotroski', href: 'screen-piotroski.html', page: 'screen-piotroski.html' },
       { label: 'Free cash flow cows', href: 'screen-free-cash-flow.html', page: 'screen-free-cash-flow.html' },
@@ -145,11 +147,15 @@
 
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
-  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'top.html' || page === 'screener.html' || page === 'neural.html' || page === 'neural2.html' || page === 'recent.html') openGroups.research = true;
-  if (page === 'screens.html' || page.indexOf('screen-') === 0) openGroups.free = true;
+  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'neural.html' || page === 'neural2.html' || page === 'recent.html') openGroups.research = true;
+  if (page === 'top.html' || page === 'screener.html' || page === 'screens.html' || page.indexOf('screen-') === 0) openGroups.screener = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
   var SECTION_GROUP = { updates: 'research', method: 'home' };
 
+  // the mark that sits above the free screens inside the Screener group: a small tag and the word "Free"
+  var FREE_MARK = '<p class="hs-new" style="display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--meta,var(--muted))">' +
+    '<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 7px;border-radius:999px;background:#e4f5ee;color:#0b7a55;letter-spacing:.5px">' +
+    '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.5V4.5h8l9 9-8 8-9-9Z"/><circle cx="8" cy="9" r="1.3"/></svg>Free</span>screens</p>';
   function build() {
     var h = '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + svg('mark') + '</span>Honest Screens</a>';
     // on a wide screen the menu can be folded down to a strip of icons
@@ -171,6 +177,7 @@
           (m.key === 'portfolio' ? '<span class="hs-badge" id="hsCount" hidden></span>' : '') + svg('chev', 'hs-chev') + '</button>';
         h += '<div class="hs-sub' + (openGroups[m.key] ? ' open' : '') + '" id="hsSub-' + m.key + '">';
         m.sub.forEach(function (s) {
+          if (s.free) { h += FREE_MARK; return; }
           var href = s.href || home(s.id);
           h += '<a href="' + href + '"' + (s.id ? ' data-sec="' + s.id + '"' : '') + (s.page ? ' data-page="' + s.page + '"' : '') + '>' + s.label + '</a>';
         });
