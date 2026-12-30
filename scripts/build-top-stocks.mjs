@@ -92,6 +92,17 @@ export function scoreOne(d, sic) {
   };
 }
 
+// ---- the dashboard's heat map: the HEAT largest companies scanned, by market value. That is close to the S&P 500 but not
+// its exact membership (the index is chosen by a committee, and leaves out some large companies). Each row is
+// [ticker, name, sector, market value in $ millions, 1 day %, 3 months %, 6 months %, 1 year %], saved with the ranked list.
+export const HEAT = 500;
+export function heatRows(screen, n = HEAT) {
+  const f = (v) => (typeof v === 'number' && isFinite(v) ? Math.round(v * 10) / 10 : null);
+  return (screen || []).filter((o) => o && typeof o.t === 'string' && typeof o.mc === 'number' && o.mc > 0 && o.sec)
+    .slice().sort((a, b) => b.mc - a.mc || (a.t < b.t ? -1 : 1)).slice(0, n)
+    .map((o) => [o.t, String(o.n || '').slice(0, 60), String(o.sec), Math.round(o.mc), f(o.d1), f(o.m3), f(o.m6), f(o.y1)]);
+}
+
 // ---- the Screener: one row of figures per company, as an array in the order of SCREEN_COLS (smaller than objects)
 export const SCREEN_COLS = ['t', 'n', 'ind', 'sec', 'ex', 'p', 'mc', 'rev', 'ni',
   'pe', 'pb', 'ps', 'pfcf', 'evEbitda', 'yld', 'payout',
@@ -344,7 +355,9 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
   const top = rows.slice(0, keep).map((row, i) => ({ r: i + 1, ...row }));
   log('Figures worked out for ' + built + ' companies (' + failed + ' could not be read), ' + rows.length + ' met the conditions, top ' + top.length + ' kept.');
   if (rows.length < Math.min(keep, 20)) throw new Error('Too few companies could be scored, so the list was left as it is.');
-  await db.call('POST', 'top_stocks?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, considered: list.length, priced: built, scored: rows.length, rows: top }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
+  // the dashboard's heat map: the largest companies by market value, whether or not they made the ranked list
+  let heat = []; try { heat = heatRows(screen); } catch (e) { heat = []; }
+  await db.call('POST', 'top_stocks?on_conflict=id', [{ id: true, data: { built: now.toISOString(), priceDate: asOf, considered: list.length, priced: built, scored: rows.length, rows: top, heat }, updated_at: now.toISOString() }], { Prefer: 'resolution=merge-duplicates,return=minimal' });
   log('Top ranked stocks saved. First: ' + top.slice(0, 5).map((x) => x.t + ' ' + x.s).join(', '));
   if (charts) log('Chart readings worked out for ' + read + ' companies.');
   // The Screener's figures: every company worked out above, largest first.
