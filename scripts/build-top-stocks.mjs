@@ -95,10 +95,32 @@ export function scoreOne(d, sic) {
 // ---- the dashboard's heat map: the HEAT largest companies scanned, by market value. That is close to the S&P 500 but not
 // its exact membership (the index is chosen by a committee, and leaves out some large companies). Each row is
 // [ticker, name, sector, market value in $ millions, 1 day %, 3 months %, 6 months %, 1 year %], saved with the ranked list.
-export const HEAT = 500;
+//
+// A market value is the share price times the share count, and now and then one of the two is wrong (a share count
+// filed in the wrong units, a price not adjusted for a reverse split), which would put a tiny company at the head of
+// the map. So a company is left out unless its value is believable (heatOk): it is listed on an exchange, it has
+// sales, its value is not out of all proportion to them, and on a usual day it trades at least 0.01% of its value
+// (every real large company trades far more).
+export const HEAT = 500, HEAT_TURNOVER = 0.0001;
+// the usual day's trading in dollars: the middle value of price times volume over the last n bars ([date, o, h, l, c, v])
+export function dollarVolume(bars, n = 20) {
+  const v = (bars || []).filter((b) => Array.isArray(b)).slice().sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(-n).map((b) => (b[4] > 0 && b[5] > 0 ? b[4] * b[5] : 0)).sort((a, b) => a - b);
+  return v.length >= 5 ? v[Math.floor(v.length / 2)] : null;
+}
+export function heatOk(obj, dv) {
+  if (!obj || !(obj.mc > 0)) return false;
+  if (/OTC/i.test(String(obj.ex || ''))) return false;              // not listed on an exchange
+  if (!(obj.rev > 0)) return false;                                  // a fund or trust, or a company with no sales
+  // worth more than 100 times its sales without the profits to go with it: either a share count in another unit than
+  // the listed share (a foreign company whose listed share stands for several ordinary ones), or a company with almost
+  // no sales yet. (A bank's sales figure can be understated in the filings, so ordinary earnings clear it.)
+  if (obj.mc / obj.rev > 100 && !(obj.pe > 0 && obj.pe <= 60)) return false;
+  if (typeof dv === 'number' && isFinite(dv)) return dv >= obj.mc * 1e6 * HEAT_TURNOVER;
+  return true;
+}
 export function heatRows(screen, n = HEAT) {
   const f = (v) => (typeof v === 'number' && isFinite(v) ? Math.round(v * 10) / 10 : null);
-  return (screen || []).filter((o) => o && typeof o.t === 'string' && typeof o.mc === 'number' && o.mc > 0 && o.sec)
+  return (screen || []).filter((o) => o && typeof o.t === 'string' && typeof o.mc === 'number' && o.mc > 0 && o.sec && o.hv !== false)
     .slice().sort((a, b) => b.mc - a.mc || (a.t < b.t ? -1 : 1)).slice(0, n)
     .map((o) => [o.t, String(o.n || '').slice(0, 60), String(o.sec), Math.round(o.mc), f(o.d1), f(o.m3), f(o.m6), f(o.y1)]);
 }
@@ -317,6 +339,7 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
       if (chart) read++;
       const obj = screenObj(d, +subs.sic || 0, row, chart, charts ? { ...range52(bars, adjNow), yearEnd: yearEnds(raw) } : null);
       if (!obj) { skip[t] = priceDate; return; }
+      try { obj.hv = heatOk(obj, dollarVolume(bars)); } catch (e) { obj.hv = false; }   // for the heat map only: not one of the Screener's columns, so it is not saved there
       screen.push(obj); if (row) for (const k of TOP_EXTRA) if (obj[k] !== null && obj[k] !== undefined && obj[k] !== '') row[k] = obj[k];
       if (model) {
         try {
