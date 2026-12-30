@@ -259,7 +259,10 @@
   // reader picks (1 day, 3 months, 6 months or 1 year, as saved with the ranked list at its last close). Boxes are
   // grouped by sector. Red is a fall, green a rise and gray no change; the change is also written on the box and in
   // the note that follows the pointer, so the color is never the only way to read it.
-  var HM = { m: '', MAX: 240, BIG: 500, MET: [['d1', '1 day', 3], ['m3', '3 months', 20], ['m6', '6 months', 30], ['y1', '1 year', 50]], cells: [], timer: null };
+  // TOO_BIG: no company is worth this much, so a row above it is a mistake in the saved figures and is not drawn.
+  // SKIP: rows the scan of Dec 30, 2026 saved with market values that are not real (a share count or a price that was
+  // wrong at the source). The scan now leaves such rows out by itself, so this list only matters until the next scan.
+  var HM = { m: '', MAX: 240, BIG: 500, TOO_BIG: 8e12, SKIP: { MDTK: 1, STTK: 1, RPAY: 1, TOVX: 1, KFFB: 1, EVFM: 1, ONC: 1, IAU: 1, SLV: 1 }, MET: [['d1', '1 day', 3], ['m3', '3 months', 20], ['m6', '6 months', 30], ['y1', '1 year', 50]], cells: [], timer: null };
   // squarified treemap: items [{ v: size, ... }] largest first, laid into the rectangle x, y, w, h; each gets x, y, w, h
   function squarify(items, x, y, w, h) {
     var total = items.reduce(function (a, b) { return a + b.v; }, 0); if (!(total > 0) || !(w > 0) || !(h > 0)) return;
@@ -285,8 +288,8 @@
     // The scan saves the 500 largest companies it read, by market value, for this map (close to the S&P 500, not its exact
     // membership): [ticker, name, sector, market value in $ millions, 1 day, 3 months, 6 months, 1 year]. A ranked list
     // saved before that was added has none, and the map then shows the largest companies of the ranked list instead.
-    var big = S.top && Array.isArray(S.top.heat) ? S.top.heat.filter(function (r) { return Array.isArray(r) && TK.test(String(r[0] || '')) && num(r[3]) && +r[3] > 0 && r[2]; }).map(function (r) { return { t: String(r[0]), n: r[1] || '', sec: String(r[2]), mc: +r[3] * 1e6, d1: r[4], m3: r[5], m6: r[6], y1: r[7] }; }) : [];
-    var wide = big.length >= 100, rows = wide ? big : (S.top ? S.top.rows.filter(function (x) { return num(x.mc) && +x.mc > 0 && x.sec; }) : []);
+    var big = S.top && Array.isArray(S.top.heat) ? S.top.heat.filter(function (r) { return Array.isArray(r) && TK.test(String(r[0] || '')) && num(r[3]) && +r[3] > 0 && +r[3] * 1e6 < HM.TOO_BIG && !HM.SKIP[r[0]] && r[2]; }).map(function (r) { return { t: String(r[0]), n: r[1] || '', sec: String(r[2]), mc: +r[3] * 1e6, d1: r[4], m3: r[5], m6: r[6], y1: r[7] }; }) : [];
+    var wide = big.length >= 100, rows = wide ? big : (S.top ? S.top.rows.filter(function (x) { return num(x.mc) && +x.mc > 0 && +x.mc < HM.TOO_BIG && x.sec; }) : []);
     var head = $('dHeatH'), more = $('dHeatMore');
     if (head) head.textContent = wide ? 'Heat Map \u2013 The ' + Math.min(HM.BIG, rows.length) + ' Largest Companies' : 'Heat Map \u2013 The Ranked List';
     if (more) { more.setAttribute('href', wide ? 'screener.html' : 'top.html'); }
