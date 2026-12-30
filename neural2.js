@@ -14,6 +14,7 @@
     '.n2-tab td{padding:8px 10px;border-bottom:1px solid var(--line);color:var(--text)}.n2-tab td.r,.n2-tab th.r{text-align:right}.n2-tab a{color:var(--blue,#2563eb);font-weight:800;text-decoration:none}' +
     '.n2-up{color:var(--green,#15803d);font-weight:700}.n2-dn{color:var(--red,#dc2626);font-weight:700}.n2-dim{color:var(--muted)}' +
     '.n2-box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 8px;overflow:auto;max-height:440px}' +
+    '.n2-one{margin:0 0 10px}.n2-tab .n2-pick{margin-left:4px;font-size:.7rem;padding:1px 8px}' +
     '.n2-more{margin:12px 0 0}.n2-more summary{cursor:pointer;color:var(--blue,#2563eb);font-weight:700;font-size:.9rem}' +
     '.n2-line{font-size:1rem;color:var(--text);margin:0 0 6px;line-height:1.6}.n2-line b{font-weight:800}' +
     '.n2-pick{display:inline-block;background:rgba(21,128,61,.12);color:var(--green,#15803d);font-weight:800;border-radius:999px;padding:2px 10px;font-size:.8rem}' +
@@ -158,11 +159,10 @@
       var host = el.querySelector('#n2Tables'), open = false, moreOpen = false, turn = 0, news = d.cat && typeof d.cat === 'object' ? d.cat : {};
       var link = function (t) { return '<a href="stock.html?from=neural2#' + encodeURIComponent(t) + '">' + esc(t) + '</a>'; };
       var draw = function (S) {
-        var cols = chosen(), rows = function (list, from) { return list.map(function (x, i) { return '<tr><td>' + (from + i) + '</td><td>' + link(x.t) + '</td>' + cols.map(function (k) { return cell(k, x); }).join('') + '</tr>'; }).join(''); };
+        var cols = chosen(), rows = function (list, from, pick) { return list.map(function (x, i) { return '<tr><td>' + (from + i) + (pick ? ' <span class="n2-pick">Pick</span>' : '') + '</td><td>' + link(x.t) + '</td>' + cols.map(function (k) { return cell(k, x); }).join('') + '</tr>'; }).join(''); };
         var of = function (t, n, p, s2) { return { t: t, n: n, p: p, s: s2, f: S ? S[t] || null : null, news: news[t] || null }; };
         var picks = d.picks.map(function (p) { return of(p[0], p[1], p[2], p[3]); }), rest = d.rows.slice(8, 100).map(function (r) { return of(r[0], null, null, r[1]); });
-        var hasS = !!S && Object.keys(S).length > 0, restCols = cols.filter(function (k) { return (k !== 'co' || hasS) && k !== 'pt'; }), headRow = function (list) { return '<thead><tr><th>#</th><th>Stock</th>' + list.map(headCell).join('') + '</tr></thead>'; };
-        var restRows = rest.map(function (x, i) { return '<tr><td>' + (i + 9) + '</td><td>' + link(x.t) + '</td>' + restCols.map(function (k) { return cell(k, x); }).join('') + '</tr>'; }).join('');
+        var headRow = function (list) { return '<thead><tr><th>#</th><th>Stock</th>' + list.map(headCell).join('') + '</tr></thead>'; };
         var full = cols.length >= MAXC, waiting = needsScreener(cols) && !S;
         var tick = function (c) { var on = cols.indexOf(c[0]) >= 0, off = !on && full; return '<label' + (off ? ' class="off"' : '') + '><input type="checkbox" data-col="' + c[0] + '"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + '> ' + esc(c[1]) + '</label>'; };
         host.innerHTML = '<details class="n2-cols" id="n2Cols"' + (open ? ' open' : '') + '><summary>Edit columns</summary><div class="n2-cols-box"><p>Tick the figures you want in the heading row, up to ' + MAXC + '. # and Stock always show. ' +
@@ -171,9 +171,9 @@
           '</div><div class="n2-cols-chg"><b>Change:</b>' + COLS.filter(function (c) { return CHG[c[0]]; }).map(tick).join('') +
           '</div><button type="button" class="n2-cols-reset">Back to the usual columns</button></div></details>' +
           (waiting ? '<p class="n2-note">Reading the extra figures&hellip;</p>' : '') +
-          '<div class="n2-box"><table class="n2-tab">' + headRow(cols) + '<tbody>' + rows(picks, 1) + '</tbody></table></div>' +
-          chartHtml(d, S) +
-          (rest.length ? '<details class="n2-more"' + (moreOpen ? ' open' : '') + '><summary>The next ' + Math.min(92, d.rows.length - 8) + ' by score</summary><div class="n2-box" style="margin-top:10px"><table class="n2-tab">' + headRow(restCols.length ? restCols : ['sc']) + '<tbody>' + (restCols.length ? restRows : rest.map(function (x, i) { return '<tr><td>' + (i + 9) + '</td><td>' + link(x.t) + '</td>' + cell('sc', x) + '</tr>'; }).join('')) + '</tbody></table></div></details>' : '');
+          (rest.length ? '<p class="n2-note n2-one">One list of the ' + (picks.length + rest.length) + ' highest scores. The ' + picks.length + ' marked <span class="n2-pick">Pick</span> are this week\'s picks, and the rest are the next ' + rest.length + ' by score: they are not picks and are not counted in the record. "Price then" is kept for the picks only.</p>' : '') +
+          '<div class="n2-box"><table class="n2-tab">' + headRow(cols) + '<tbody>' + rows(picks, 1, rest.length > 0) + rows(rest, picks.length + 1, false) + '</tbody></table></div>' +
+          chartHtml(d, S);
       };
       var got = null, show = function () { var mine = ++turn; draw(got); if (!got) screener().then(function (S) { got = S; if (mine === turn) draw(S); }); };
       host.addEventListener('toggle', function (ev) { var t = ev.target; if (t && t.id === 'n2Cols') open = t.open; else if (t && t.classList && t.classList.contains('n2-more')) moreOpen = t.open; }, true);

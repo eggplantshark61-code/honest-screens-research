@@ -376,12 +376,42 @@
       if(cur!==id)return;
       if(a[0].data&&a[0].data[0])pfs=pfs.map(function(p){return p.id===id?a[0].data[0]:p});
       pos=(a[1].data||[]).map(function(r){return {t:r.ticker,n:+r.shares,avg:+r.avg_price}});trades=a[2].data||[];
-      draw();return prices().then(function(){if(cur===id)draw()});
+      draw();return prices().then(function(){if(cur===id)draw();return auto(id)});
     });
   }
   function prices(){
     var A=HS(),want=pos.map(function(p){return p.t});if(!want.length)return Promise.resolve();
-    return A.client.rpc('paper_prices',{p_tickers:want}).then(function(r){(r.data||[]).forEach(function(x){px[x.ticker]={name:x.name,price:has(x.live)?+x.live:(has(x.price)?+x.price:null),live:has(x.live),date:has(x.live)?'today':x.price_date}})},function(){});
+    return A.client.rpc('paper_prices',{p_tickers:want}).then(function(r){(r.data||[]).forEach(function(x){px[x.ticker]={name:x.name,price:has(x.live)?+x.live:(has(x.price)?+x.price:null),live:has(x.live),date:has(x.live)?'today':x.price_date,at:has(x.live)&&x.live_at?Date.parse(x.live_at)||0:0}})},function(){});
+  }
+  // The price on record for a stock is only as new as the last time its own page was opened, so a holding nobody has
+  // looked at keeps its old price (and a gain of 0% if that was the buying price). When this page opens in market
+  // hours, each holding whose price is more than FRESH minutes old is asked about once (the "quote" request the stock
+  // page makes), one stock at a time, and not again within FRESH minutes, here or on the stock's page. Outside market
+  // hours nothing is asked for: the "Refresh prices" button reads the last close.
+  var FRESH=15,ASKED='hs.pp.asked',autoing=Promise.resolve();
+  function askedAt(){try{var v=JSON.parse(localStorage.getItem(ASKED)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch(e){return {}}}
+  // drawing again while someone is typing: what they typed, and where the cursor was, are put back
+  function redraw(){
+    var a=document.activeElement,fid=a&&/^pp(T|N|Name|Cash)$/.test(a.id||'')?a.id:'',s0=null,s1=null,vals={};try{if(fid){s0=a.selectionStart;s1=a.selectionEnd}}catch(e){}
+    ['ppT','ppN','ppName','ppCash'].forEach(function(k){var e=document.getElementById(k);if(e)vals[k]=e.value});
+    keep();draw();
+    Object.keys(vals).forEach(function(k){var e=document.getElementById(k);if(e&&e.value!==vals[k])e.value=vals[k]});
+    if(fid){var b=document.getElementById(fid);if(b){b.focus();try{if(s0!==null)b.setSelectionRange(s0,s1)}catch(e){}}}
+    if(typeof ticketSync==='function')ticketSync();
+  }
+  function auto(id){autoing=autoing.then(function(){return auto1(id)},function(){return auto1(id)});return autoing}
+  function auto1(id){
+    var D=window.HSData;if(cur!==id||refreshing||!D||!D.quote||!D.marketOpen||!D.marketOpen(new Date()))return false;
+    var now=Date.now(),span=FRESH*60000,old=askedAt(),seen={};
+    var list=pos.map(function(p){return p.t}).filter(function(t){if(seen[t])return false;seen[t]=1;var x=px[t];
+      return !!x&&!(x.at>0&&now-x.at<span)&&!(+old[t]>0&&now-old[t]<span&&now>=old[t])}).slice(0,40);
+    if(!list.length)return false;
+    var kept={};Object.keys(old).forEach(function(t){if(+old[t]>0&&now-old[t]<span&&now>=old[t])kept[t]=+old[t]});list.forEach(function(t){kept[t]=now});
+    try{localStorage.setItem(ASKED,JSON.stringify(kept))}catch(e){}
+    refreshing='Updating prices\u2026';redraw();
+    var done=function(){if(refreshing==='Updating prices\u2026')refreshing='';if(cur===id)redraw();return true};
+    return list.reduce(function(q,t){return q.then(function(){return cur===id?D.quote(t).then(function(){},function(){}):null})},Promise.resolve())
+      .then(function(){return cur===id?prices():null}).then(done,done);
   }
   function priceOf(p){var x=px[p.t];return x&&x.price>0?x.price:p.avg}
   function totals(){
