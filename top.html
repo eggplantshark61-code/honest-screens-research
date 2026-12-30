@@ -375,6 +375,8 @@
       if(res.error) throw res.error;
       var d=res.data&&res.data[0]?res.data[0].data:null,list=d&&Array.isArray(d.rows)?d.rows.filter(ok):[];
       if(!list.length){ message('The list has not been built yet. It is worked out every Friday after the market closes, so check back then.'); return; }
+      // live-rows.js shows the latest price for the rows on screen in market hours: this is what it starts from
+      try{var lvBy={};list.forEach(function(x){lvBy[x.t]=x});(window.HSLiveRows=window.HSLiveRows||[]).push({date:d.priceDate,get:function(t){return lvBy[t]||null}})}catch(e){}
       // the lead says what the saved list really holds
       var nf=function(v){return Number(v).toLocaleString('en-US')},kept=document.getElementById('trKept'),scanned=document.getElementById('trScanned'),seen=+d.priced||+d.considered||0;
       if(kept)kept.textContent=nf(list.length);if(scanned&&seen>=list.length)scanned.textContent=nf(seen);

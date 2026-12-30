@@ -434,6 +434,8 @@
       var d=res&&res.data,cols=d&&Array.isArray(d.cols)?d.cols:null;
       if(!cols||!d.rows.length){message('The screener\'s figures have not been saved yet. They are worked out with the Top ranked list once a week, after Friday\'s close, so check back after the next run.');return}
       rows=d.rows.map(function(a){var o={};for(var i=0;i<cols.length;i++)o[cols[i]]=a[i];return o}).filter(function(o){return /^[A-Z][A-Z.\-]{0,7}$/.test(o.t)});
+      // live-rows.js shows the latest price for the rows on screen in market hours: this is what it starts from
+      try{var lvBy={};rows.forEach(function(o){lvBy[o.t]=o});(window.HSLiveRows=window.HSLiveRows||[]).push({date:d.priceDate,get:function(t){return lvBy[t]||null}})}catch(e){}
       // figures worked out here from the saved ones: how far each yardstick is from the price
       rows.forEach(function(o){
         var p=o.p,gap=function(v){return has(v)&&v>0&&has(p)&&p>0?Math.round((v/p-1)*1000)/10:null};

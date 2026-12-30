@@ -83,6 +83,8 @@
     scr = HS.client.from('screener').select('data').limit(1).then(function (r) {
       var d = r && !r.error && r.data && r.data[0] && r.data[0].data, cols = d && Array.isArray(d.cols) ? d.cols : null, map = {};
       if (cols && Array.isArray(d.rows)) d.rows.forEach(function (row) { var o = {}; for (var i = 0; i < cols.length; i++) o[cols[i]] = row[i]; if (typeof o.t === 'string') map[o.t] = o; });
+      // live-rows.js shows the latest price for the rows on screen in market hours: this is what it starts from
+      try { if (cols) (window.HSLiveRows = window.HSLiveRows || []).push({ date: d.priceDate, get: function (t) { return map[t] || null; } }); } catch (e) { /* the list stays at its closing figures */ }
       return map; }, function () { return {}; });
     return scr;
   }

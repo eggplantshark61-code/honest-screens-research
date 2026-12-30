@@ -531,11 +531,11 @@
     if (isOpen) {
       if (holdings && holdings.length && auth.signedIn) {
         var fresh = newest(holdings);
-        box.innerHTML = '<p class="hs-new">New positions</p>' + fresh.map(function (s) {
+        box.innerHTML = fresh.length ? '<p class="hs-new">New positions</p>' + fresh.map(function (s) {
           return '<a href="stock.html#' + esc(s.t) + '" data-stock="' + esc(s.t) + '" title="' + esc(s.name || s.t) + '"><b>' + esc(s.t) + '</b>' + esc(s.name || '') + '</a>';
-        }).join('');
+        }).join('') : '';
         count.textContent = fresh.length; count.setAttribute('title', fresh.length + ' new position' + (fresh.length === 1 ? '' : 's') + '. The whole portfolio is on the Overview page.');
-        count.hidden = false;
+        count.hidden = !fresh.length;
       } else {
         box.innerHTML = '';
         count.hidden = true;
@@ -547,15 +547,14 @@
     current = null;
     spy();
   }
-  // The newest positions: those opened in the last NEW_DAYS days. If none is that recent, the latest batch (every
-  // position opened on the most recent opening date) is shown instead, so the list is never empty.
-  var NEW_DAYS = 45;
+  // The newest positions: those opened in the last NEW_DAYS days (three weeks). After that a position is no longer
+  // listed as new; when none is that recent the menu shows no "New positions" list, only the Overview link.
+  var NEW_DAYS = 21;
   function newest(list) {
     var dated = list.filter(function (s) { return /^\d{4}-\d{2}-\d{2}/.test(String(s.opened || '')); });
     if (!dated.length) return list;   // no opening dates to go by (an older members.js): the list as it was
     var cut = new Date(Date.now() - NEW_DAYS * 86400000).toISOString().slice(0, 10), last = dated.reduce(function (m, s) { return String(s.opened).slice(0, 10) > m ? String(s.opened).slice(0, 10) : m; }, '');
     var recent = dated.filter(function (s) { return String(s.opened).slice(0, 10) >= cut; });
-    if (!recent.length) recent = dated.filter(function (s) { return String(s.opened).slice(0, 10) === last; });
     return recent.sort(function (a, b) { return String(a.opened) < String(b.opened) ? 1 : String(a.opened) > String(b.opened) ? -1 : 0; });
   }
   function loadHoldings() {
@@ -645,7 +644,10 @@
 (function () {
   if (typeof document === 'undefined') return;
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-  if (!/^(top|screener|neural|neural2|screens|screen-[a-z0-9-]+)(\.html)?$/.test(page) || document.querySelector('script[src^="table-tools.js"]')) return;
+  if (!/^(top|screener|neural|neural2|screens|screen-[a-z0-9-]+)(\.html)?$/.test(page)) return;
+  // live-rows.js: in market hours, the latest price for the rows on screen in the members' lists
+  if (/^(top|screener|neural2)(\.html)?$/.test(page) && !document.querySelector('script[src^="live-rows.js"]')) { var l = document.createElement('script'); l.src = 'live-rows.js'; l.defer = true; document.head.appendChild(l); }
+  if (document.querySelector('script[src^="table-tools.js"]')) return;
   var s = document.createElement('script'); s.src = 'table-tools.js'; s.defer = true; document.head.appendChild(s);
 })();
 
