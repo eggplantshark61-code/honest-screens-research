@@ -107,9 +107,11 @@ export const SCREEN_COLS = ['t', 'n', 'ind', 'sec', 'ex', 'p', 'mc', 'rev', 'ni'
   'evfcf', 'fcfup', 'dfcf', 'dfcfdn', 'ncav', 'ptb', 'pe5', 'l52', 'h52',
   // the neural scores, 0 to 100: for a rise, and for a fall
   'nu', 'nd',
-  'ta', 'tan', 'ew', 'ewn', 'ewq', 'ewt', 'ewi'];
+  'ta', 'tan', 'ew', 'ewn', 'ewq', 'ewt', 'ewi',
+  // the price change over the last trading day and over three months, in percent (kept last, so older rows still line up)
+  'd1', 'm3'];
 // the figures of a Screener row that the Top ranked list carries too, so its columns can be chosen
-export const TOP_EXTRA = ['sec', 'pe', 'pb', 'ps', 'yld', 'roic', 'fs', 'rS', 'rP', 'rG', 'rV', 'rM', 'saf', 'm6', 'y1', 'evfcf', 'l52', 'ta', 'tan', 'ew', 'ewn', 'nu', 'nd'];
+export const TOP_EXTRA = ['sec', 'pe', 'pb', 'ps', 'yld', 'roic', 'fs', 'rS', 'rP', 'rG', 'rV', 'rM', 'saf', 'd1', 'm3', 'm6', 'y1', 'evfcf', 'l52', 'ta', 'tan', 'ew', 'ewn', 'nu', 'nd'];
 
 // ---- the chart reading of one company, from its daily bars [[date, open, high, low, close], ...] in any order.
 // It reads the last six months, the view the stock page's chart opens on, with the page's own rules (chart.js):
@@ -202,7 +204,7 @@ export function screenObj(d, sic, top, chart, more) {
     ov: card && card.overall ? card.overall.score : null, rS: rk.strength ?? null, rP: rk.profit ?? null, rG: rk.growth ?? null, rV: rk.value ?? null, rM: rk.momentum ?? null,
     saf: ranks && ranks.safety ? ranks.safety.rank : null, pred: ranks && ranks.predict ? ranks.predict.score : null, pers: ranks && ranks.persist ? ranks.persist.score : null,
     g: gr && usd ? fig(gr.value, 2) : null, gp: gr && usd ? fig(gr.gap) : null, m: range ? fig(range.mid, 2) : null, d: range ? fig((1 - d.price / range.mid) * 100) : null,
-    m6: fig(ch.m6), y1: fig(ch.y1), s: top ? top.s : null, q,
+    m6: fig(ch.m6), y1: fig(ch.y1), d1: fig(ch.d1), m3: fig(ch.m3), s: top ? top.s : null, q,
     evfcf: h.ev > 0 && inc.fcf > 0 ? fig(h.ev / inc.fcf) : null, fcfup: hs.length > 1 ? fcfup : null,
     dfcf: dNow !== null ? fig(dNow, 2) : null, dfcfdn: dNow !== null && dWas !== null ? (dNow < dWas || (dNow === 0 && dWas === 0) ? 1 : 0) : null,
     ncav: ncavVal > 0 && h.mcap > 0 && usd ? fig(h.mcap / ncavVal * 100, 0) : null, ptb: tangible > 0 && h.mcap > 0 && usd ? fig(h.mcap / tangible, 2) : null,
@@ -298,7 +300,7 @@ export async function run({ db, get, key, fetchFn = fetch, log = console.log, no
       const facts = await sec('https://data.sec.gov/api/xbrl/companyfacts/CIK' + id + '.json'); if (pause) await new Promise((res) => setTimeout(res, pause));
       if (!subs || !facts) { skip[t] = priceDate; return; }               // a fund, a trust or a shell: nothing to work out
       const d = buildStock({ t: x.t, n: x.name, price, priceDate: asOf }, facts, subs); built++;
-      const m6 = changeOf(bars, adjNow, 182), y1 = changeOf(bars, adjNow, 365); if (m6 !== null || y1 !== null) d.px = { change: { m6, y1 } };   // what the stock page's momentum rank reads
+      const m6 = changeOf(bars, adjNow, 182), y1 = changeOf(bars, adjNow, 365), d1 = changeOf(bars, adjNow, 1), m3 = changeOf(bars, adjNow, 91); if (m6 !== null || y1 !== null || d1 !== null || m3 !== null) d.px = { change: { m6, y1, d1, m3 } };   // what the stock page's momentum rank reads
       const row = scoreOne(d, +subs.sic || 0); if (row) rows.push(row);
       let chart = null; if (charts) { try { chart = chartRead(bars); } catch (e) { chart = null; } }
       if (chart) read++;
