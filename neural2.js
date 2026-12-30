@@ -26,6 +26,7 @@
     '.n2-cols summary::-webkit-details-marker{display:none}.n2-cols summary:hover,.n2-cols[open] summary{border-color:var(--blue,#2563eb);color:var(--blue,#2563eb)}' +
     '.n2-cols-box{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}.n2-cols-box p{font-size:.84rem;color:var(--muted);margin:0 0 12px;line-height:1.5}' +
     '.n2-cols-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 22px}.n2-cols-grid label{display:flex;align-items:center;gap:8px;font-size:.86rem;padding:3px 0;cursor:pointer;color:var(--text)}' +
+    '.n2-cols-chg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:.86rem;color:var(--text)}.n2-cols-chg b{font-weight:700}.n2-cols-chg label{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}.n2-cols-chg label.off{opacity:.5;cursor:default}' +
     '.n2-cols-grid label.off{opacity:.5;cursor:default}.n2-cols-reset{font:inherit;font-size:.8rem;font-weight:700;margin-top:12px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer}' +
     '.n2-tab td.n2-news{max-width:280px}.n2-tab td.n2-news a{font-weight:700}.n2-tab td.n2-news small{display:block;color:var(--muted);font-size:.76rem}' +
     '.n2-cc{margin:18px 0 0}.n2-cc h4{font-size:1rem;font-weight:800;margin:0 0 4px;color:var(--text)}.n2-cc .n2-note{margin:0 0 10px}.n2-tag.ok{color:#fff;background:var(--green,#15803d);border-color:var(--green,#15803d)}' +
@@ -62,9 +63,10 @@
   // ranking itself; the rest are the Screener's figures for the same stock, read only when one of them is ticked.
   var COLS = [['co', 'Company', 'name'], ['pt', 'Price then', 'money'], ['sc', 'Score', 'score'], ['news', 'Latest company news', 'news'],
     ['sec', 'Sector', 'text'], ['mc', 'Market value', 'big'], ['ov', 'Scorecard (of 100)', 'n0'], ['rS', 'Strength rank', 'n0'], ['rP', 'Profit rank', 'n0'], ['rG', 'Growth rank', 'n0'], ['rV', 'Value rank', 'n0'], ['rM', 'Momentum rank', 'n0'],
-    ['saf', 'Safety (1 safest)', 'n0'], ['pe', 'P/E', 'x'], ['ps', 'P/S', 'x'], ['yld', 'Dividend yield', 'pct2'], ['roic', 'Return on capital', 'pct'], ['fs', 'Piotroski (0 to 9)', 'n0'], ['m6', '6 months', 'chg'], ['y1', '1 year', 'chg'],
+    ['saf', 'Safety (1 safest)', 'n0'], ['pe', 'P/E', 'x'], ['ps', 'P/S', 'x'], ['yld', 'Dividend yield', 'pct2'], ['roic', 'Return on capital', 'pct'], ['fs', 'Piotroski (0 to 9)', 'n0'], ['d1', '1 day', 'chg'], ['m3', '3 months', 'chg'], ['m6', '6 months', 'chg'], ['y1', '1 year', 'chg'],
     ['d', 'Discount to projected price', 'chg'], ['ch', 'Chart reading', 'chart'], ['nu', 'Neural 1.0 bullish score', 'n0'], ['nd', 'Neural 1.0 bearish score', 'n0']];
   var CM = {}; COLS.forEach(function (c) { CM[c[0]] = c; });
+  var CHG = { d1: 1, m3: 1, m6: 1, y1: 1 };   // the price changes sit together in the list to tick, under one "Change" heading
   var OWN = { co: 1, pt: 1, sc: 1, news: 1 }, DEF = ['co', 'pt', 'sc'], MAXC = 8, CKEY = 'hs.n2.cols', colsMem = null;
   function chosen() {
     if (colsMem) return colsMem.slice();
@@ -162,9 +164,11 @@
         var hasS = !!S && Object.keys(S).length > 0, restCols = cols.filter(function (k) { return (k !== 'co' || hasS) && k !== 'pt'; }), headRow = function (list) { return '<thead><tr><th>#</th><th>Stock</th>' + list.map(headCell).join('') + '</tr></thead>'; };
         var restRows = rest.map(function (x, i) { return '<tr><td>' + (i + 9) + '</td><td>' + link(x.t) + '</td>' + restCols.map(function (k) { return cell(k, x); }).join('') + '</tr>'; }).join('');
         var full = cols.length >= MAXC, waiting = needsScreener(cols) && !S;
+        var tick = function (c) { var on = cols.indexOf(c[0]) >= 0, off = !on && full; return '<label' + (off ? ' class="off"' : '') + '><input type="checkbox" data-col="' + c[0] + '"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + '> ' + esc(c[1]) + '</label>'; };
         host.innerHTML = '<details class="n2-cols" id="n2Cols"' + (open ? ' open' : '') + '><summary>Edit columns</summary><div class="n2-cols-box"><p>Tick the figures you want in the heading row, up to ' + MAXC + '. # and Stock always show. ' +
           'The extra figures are the Screener\'s for the same stock, as of its last weekly update' + (d.cat ? '' : '; the latest company news arrives with the next weekly ranking') + '.</p><div class="n2-cols-grid">' +
-          COLS.map(function (c) { var on = cols.indexOf(c[0]) >= 0, off = !on && full; return '<label' + (off ? ' class="off"' : '') + '><input type="checkbox" data-col="' + c[0] + '"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + '> ' + esc(c[1]) + '</label>'; }).join('') +
+          COLS.filter(function (c) { return !CHG[c[0]]; }).map(tick).join('') +
+          '</div><div class="n2-cols-chg"><b>Change:</b>' + COLS.filter(function (c) { return CHG[c[0]]; }).map(tick).join('') +
           '</div><button type="button" class="n2-cols-reset">Back to the usual columns</button></div></details>' +
           (waiting ? '<p class="n2-note">Reading the extra figures&hellip;</p>' : '') +
           '<div class="n2-box"><table class="n2-tab">' + headRow(cols) + '<tbody>' + rows(picks, 1) + '</tbody></table></div>' +

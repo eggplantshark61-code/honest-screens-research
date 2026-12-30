@@ -190,7 +190,10 @@
   .tr-cols-box p{font-size:.84rem;color:var(--muted);margin:0 0 12px}
   .tr-cols-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 22px}
   .tr-cols-grid label{display:flex;align-items:center;gap:8px;font-size:.86rem;padding:3px 0;cursor:pointer}
-  .tr-cols-grid input:disabled+span{color:var(--muted)}
+  .tr-cols-grid input:disabled+span,.tr-cols-chg input:disabled+span{color:var(--muted)}
+  .tr-cols-chg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:.86rem}
+  .tr-cols-chg b{font-weight:700}
+  .tr-cols-chg label{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer}
   .tr-btn{font:inherit;font-size:.8rem;font-weight:700;padding:4px 11px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--text);cursor:pointer;margin-left:6px}
   .tr-btn:hover{border-color:var(--cyan);color:var(--cyan)}
   .tr-none{color:var(--muted)}
@@ -306,9 +309,11 @@
   var COLS=[['s','Score','score',-1],['o','Rank (of 100)','rank',-1],['gp','Graham number','graham',1],['d','Projected price','proj',-1],
     ['rS','Strength rank','n0',-1],['rP','Profit rank','n0',-1],['rG','Growth rank','n0',-1],['rV','Value rank','n0',-1],['rM','Momentum rank','n0',-1],['saf','Safety (1 safest)','n0',1,'Safety'],
     ['pe','P/E','x',1],['pb','P/B','x',1],['ps','P/S','x',1],['evfcf','EV/FCF','x',1],['yld','Dividend yield','pct2',-1,'Yield'],['roic','Return on capital','pct',-1,'Return on capital'],['fs','Piotroski (0 to 9)','n0',-1,'Piotroski'],
-    ['m6','6 months','chg',-1],['y1','1 year','chg',-1],['l52','Above 52-week low','chg',1,'Above 52w low'],['sec','Sector','text',1],['ch','Chart reading','chart',-1,'Chart'],['nu','Neural bullish score','n0',-1,'Neural bull'],['nd','Neural bearish score','n0',-1,'Neural bear']];
+    ['d1','1 day','chg',-1],['m3','3 months','chg',-1],['m6','6 months','chg',-1],['y1','1 year','chg',-1],['l52','Above 52-week low','chg',1,'Above 52w low'],['sec','Sector','text',1],['ch','Chart reading','chart',-1,'Chart'],['nu','Neural bullish score','n0',-1,'Neural bull'],['nd','Neural bearish score','n0',-1,'Neural bear']];
   // (a fifth item is a shorter name for the heading row; the list to tick uses the full one)
   var CM={};COLS.forEach(function(c){CM[c[0]]=c});
+  // the price changes sit together in the list to tick, under one "Change" heading
+  var CHG={d1:1,m3:1,m6:1,y1:1};
   function head(k){return CM[k][4]||CM[k][1]}
   var OWN=['s','o','gp','d'],MAX_COLS=9,COL_KEY='hs.top.cols',cols=OWN.slice(),hasMore=false;
   try{var sc=JSON.parse(localStorage.getItem(COL_KEY)||'null');if(Array.isArray(sc)){sc=sc.filter(function(k,i){return CM[k]&&sc.indexOf(k)===i}).slice(0,MAX_COLS);if(sc.length)cols=sc}}catch(e){}
@@ -344,8 +349,10 @@
   function colsBox(){
     var box=document.getElementById('trColsBox');if(!box)return;var on=shown(),full=on.length>=MAX_COLS;
     box.innerHTML='<p>Tick the figures you want in the heading row, up to '+MAX_COLS+'. #, Stock and Price always show.'+(hasMore?'':' The ranks, P/E and the other extra figures arrive with the next weekly update.')+' <button type="button" class="tr-btn" id="trColsReset">Back to the usual columns</button></p>'+
-      '<div class="tr-cols-grid">'+COLS.map(function(c){var k=c[0],tick=on.indexOf(k)>=0,off=(!tick&&full)||(OWN.indexOf(k)<0&&!hasMore);
-        return '<label><input type="checkbox" data-col="'+k+'"'+(tick?' checked':'')+(off?' disabled':'')+'><span>'+esc(c[1])+'</span></label>'}).join('')+'</div>';
+      '<div class="tr-cols-grid">'+COLS.filter(function(c){return !CHG[c[0]]}).map(one).join('')+'</div>'+
+      '<div class="tr-cols-chg"><b>Change:</b>'+COLS.filter(function(c){return CHG[c[0]]}).map(one).join('')+'</div>';
+    function one(c){var k=c[0],tick=on.indexOf(k)>=0,off=(!tick&&full)||(OWN.indexOf(k)<0&&!hasMore);
+      return '<label><input type="checkbox" data-col="'+k+'"'+(tick?' checked':'')+(off?' disabled':'')+'><span>'+esc(c[1])+'</span></label>'}
   }
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function money(v){return '$'+Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
