@@ -644,6 +644,8 @@
 (function () {
   if (typeof document === 'undefined') return;
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+  // hover-card.js: for members, a chart with its reading and a few lines about the company when the pointer rests on a stock's name in a list
+  if (/^(top|screener|neural|neural2|screens|screen-[a-z0-9-]+|paper|portfolio)(\.html)?$/.test(page) && !document.querySelector('script[src^="hover-card.js"]')) { var hv = document.createElement('script'); hv.src = 'hover-card.js'; hv.defer = true; document.head.appendChild(hv); }
   if (!/^(top|screener|neural|neural2|screens|screen-[a-z0-9-]+)(\.html)?$/.test(page)) return;
   // live-rows.js: in market hours, the latest price for the rows on screen in the members' lists
   if (/^(top|screener|neural2)(\.html)?$/.test(page) && !document.querySelector('script[src^="live-rows.js"]')) { var l = document.createElement('script'); l.src = 'live-rows.js'; l.defer = true; document.head.appendChild(l); }

@@ -213,6 +213,21 @@
   .chk li{font-size:.88rem;color:#c9d1e6;padding:7px 0;border-top:1px solid var(--line)}
   .chk p{font-size:.88rem;color:var(--muted)}
   .scards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:44px}
+  /* the sections are panes that can be put in another order; the button for it sits at the top right */
+  .sarr{float:right;margin-left:14px;line-height:1.2}.spane{min-width:0}
+  /* about the company */
+  .tcard.pad.about{margin-bottom:32px;padding:16px 18px}.about-text{font-size:.94rem;line-height:1.6;max-width:940px;margin:0 0 14px}
+  .about-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 22px;margin:0}
+  .about-facts dt{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .about-facts dd{margin:2px 0 0;font-size:.9rem;font-weight:600;overflow-wrap:anywhere}.about-facts dd small{font-weight:500;color:var(--muted);font-size:.8rem;margin-left:4px}
+  .about-facts dd a{color:var(--blue,#1d4ed8)}
+  /* smaller cards: less padding and smaller type, so more of the page fits on screen */
+  #stockBody .tiles,#stockBody .scards,#stockBody .scores,#stockBody .checks,#stockBody .two{gap:12px;margin-bottom:32px}
+  #stockBody .tile{padding:13px 15px;border-radius:12px}#stockBody .tile h3{font-size:1.35rem}#stockBody .tile h3.tile-s{font-size:1rem}#stockBody .tile p{font-size:.8rem;margin-top:4px}
+  #stockBody .tiles.six .tile{padding:11px 12px}#stockBody .tiles.six .tile h3{font-size:1.12rem}
+  #stockBody .scard{padding:13px 15px;border-radius:12px}#stockBody .scard h3{font-size:.96rem;margin-bottom:6px}#stockBody .scard-sub{font-size:.76rem;margin:-3px 0 6px}
+  #stockBody .srow{padding:6px 0;font-size:.85rem;gap:10px}
+  #stockBody .group-head{margin-bottom:10px}#stockBody .group-head h3{font-size:1.16rem}
   .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:44px}
   .scard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
   .scard h3{font-size:1.08rem;font-weight:800;margin-bottom:10px}
@@ -489,7 +504,7 @@
     </div>
 
     <div id="stockContent" style="display:none">
-      <div class="crumbs"><a href="portfolio.html" id="backLink">&larr; Back to the portfolio</a><span id="otherHoldings"></span></div>
+      <div class="crumbs"><span id="sArrange" class="sarr"></span><a href="portfolio.html" id="backLink">&larr; Back to the portfolio</a><span id="otherHoldings"></span></div>
       <div class="step-nav" id="stepNav" hidden></div>
       <div id="stockBody"><p class="state">Loading&hellip;</p></div>
     </div>
@@ -581,6 +596,15 @@
   }
   function render(d,idx){
     var t=esc(d.t),cur=d.cur||'USD',p=d.pos,h=[];
+    // The sections below the heading are panes the reader can put in their own order ("Arrange", top right; panes.js).
+    // pane(key,title) marks where one starts; body() wraps each in its own box. A section with nothing in it gets no box.
+    var marks=[],pane=function(k,title){marks.push([h.length,k,title])};
+    var body=function(){
+      if(!marks.length)return h.join('');
+      var out=h.slice(0,marks[0][0]).join('')+'<div id="sPanes" data-panes-key="hs.panes.stock" data-panes-host="#sArrange">';
+      marks.forEach(function(m,i){var seg=h.slice(m[0],i+1<marks.length?marks[i+1][0]:h.length).join('');if(seg)out+='<div class="spane" data-pane="'+m[1]+'" data-pane-title="'+esc(m[2])+'">'+seg+'</div>'});
+      return out+'</div>'};
+    var arrange=function(){var bx=document.getElementById('sPanes');if(bx&&window.HSPanes)try{HSPanes.mount(bx)}catch(e){}};
     document.title=(d.searched&&d.name===String(d.name).toUpperCase()?String(d.name).toLowerCase().replace(/(^|[\s.\-&\/(])([a-z])/g,function(m,a,b){return a+b.toUpperCase()}):d.name)+' ('+d.t+') — Honest Screens';
     // the SEC writes many company names in capitals: "MICROSOFT CORP" reads better as "Microsoft Corp"
     var tidy=function(n){n=String(n||'');return n&&n===n.toUpperCase()?n.toLowerCase().replace(/(^|[\s.\-&\/(])([a-z])/g,function(m,a,b){return a+b.toUpperCase()}).replace(/\b(Lp|Llc|Plc|Adr|Nv|Sa|Ag|Se|Ii|Iii|Usa|Us)\b/g,function(m){return m.toUpperCase()}):n};
@@ -615,8 +639,8 @@
     var chartBox='<div class="group-head"><h3>Price chart</h3><span id="hcWhen">Daily prices, adjusted for share splits &middot; updated after each market close; the price above updates every few seconds while the market is open</span></div><div class="tcard pad hcbox" id="hcBox"><p class="hc-none">Loading the price history&hellip;</p></div>'+
       '<div id="nnWrap"><div class="group-head"><h3>Neural reading</h3><span id="nnWhen"></span></div><div class="tcard pad" id="nnBox"><p class="hc-none">Working out the reading&hellip;</p></div></div><div id="n2Wrap"></div><div id="newsWrap"></div>';
     if(d.noData){
-      h.push(chartBox);h.push(ratingsWrap());h.push(commoditiesWrap(d));h.push(filings(d));
-      document.getElementById('stockBody').innerHTML=h.join('');drawChart(d);fillExtras(d);return;
+      pane('about','About the company');h.push(aboutHtml(d));pane('chart','Price chart');h.push(chartBox);pane('ratings','Analyst ratings');h.push(ratingsWrap());pane('commod','Related commodities');h.push(commoditiesWrap(d));pane('filings','Company and filings');h.push(filings(d));
+      document.getElementById('stockBody').innerHTML=body();arrange();drawChart(d);fillExtras(d);return;
     }
 
     var per=(d.basis==='TTM'?'Twelve months to ':'Fiscal year to ')+dateLong(d.periodEnd);
@@ -628,10 +652,12 @@
     }
 
     // scorecard: five ranks with a green, amber or red light, and one overall score
-    h.push(scorecardHtml(d));
-    h.push(chartBox);
+    pane('about','About the company');h.push(aboutHtml(d));
+    pane('score','Scorecard');h.push(scorecardHtml(d));
+    pane('chart','Price chart');h.push(chartBox);
 
     // headline numbers
+    pane('glance','At a glance');
     h.push('<div class="group-head"><h3>At a glance</h3><span>'+per+' &middot; balance sheet at '+dateLong(d.balanceDate)+'</span></div>');
     h.push('<div class="tiles six">'+[
       [big(H.mcap,'USD'),'Market value'],[big(I.rev,cur),'Revenue'],[big(I.ni,cur),'Net income'],
@@ -641,6 +667,7 @@
     // ratio cards, each line with a light against a fixed cut-off
     var g3=function(g){g=g||{};return has(g.y3)?g.y3:(has(g.y5)?g.y5:g.y1)};
     var profShare=P.yrsProfit[1]?P.yrsProfit[0]/P.yrsProfit[1]:null;
+    pane('numbers','The numbers');
     h.push('<div class="group-head"><h3>The numbers</h3><span>'+per+'</span></div><div class="scards">'+
       card('Financial strength','',[
         srow('Cash to debt',S.noDebt?'No debt':times(S.cashDebt),S.noDebt?'good':st(S.cashDebt,1,0.3)),srow('Equity to assets',has(S.eqAsset)?num(S.eqAsset):'&ndash;',st(S.eqAsset,0.5,0.25)),
@@ -670,25 +697,27 @@
       '</div><p class="st-key"><span>'+dot('good')+'Good</span><span>'+dot('fair')+'Fair</span><span>'+dot('weak')+'Weak</span><span>'+dot('na')+'Not rated</span><span>The lights use fixed cut-offs that are the same for every company, so a thin-margin trade will show more red than a software company.</span></p>');
 
     // how it makes its money, and the balance sheet
-    h.push(flowSection(d,per));
-    h.push(sheetSection(d));
+    pane('flow','How it makes its money');h.push(flowSection(d,per));
+    pane('sheet','Balance sheet');h.push(sheetSection(d));
 
     // scores
     var dots=S.ftests.map(function(x,i){return '<i class="'+(x===1?'on':(x===0?'off':'na'))+'" title="'+esc(F_TESTS[i])+': '+(x===1?'passed':(x===0?'not passed':'not available'))+'"></i>'}).join('');
     var zone=!has(S.altman)?'':(S.altman<1.81?['dn','Distress zone']:(S.altman>2.99?['up','Safe zone']:['mid','Grey zone']));
     var mz=!has(S.beneish)?'':(S.beneish>-1.78?['mid','Above -1.78']:['up','Below -1.78']);
+    pane('scores','Quality scores');
     h.push('<div class="scores">'+
       '<div class="score"><p>Piotroski F-Score</p><h3>'+(has(S.fscore)?S.fscore+'<small> / 9</small>':'&ndash;')+'</h3><div class="dots">'+dots+'</div><span>Nine yes-or-no tests on the last two fiscal years</span></div>'+
       '<div class="score"><p>Altman Z-Score</p><h3>'+(has(S.altman)?num(S.altman):'&ndash;')+'</h3>'+(zone?'<em class="'+zone[0]+'">'+zone[1]+'</em>':'')+'<span>Balance-sheet stress. Above 2.99 is safe, below 1.81 is distress</span></div>'+
       '<div class="score"><p>Beneish M-Score</p><h3>'+(has(S.beneish)?num(S.beneish):'&ndash;')+'</h3>'+(mz?'<em class="'+mz[0]+'">'+mz[1]+'</em>':'')+'<span>Accounting-quality screen. Below -1.78 is the normal range</span></div></div>');
 
     if(d.searched&&d.ins&&d.ins.pending>0&&!(d.ins.tx&&d.ins.tx.length)&&window.HSData&&HSData.insiders)d.ins.loading=true;
-    if(window.HSRanks){try{h.push(HSRanks.sectionHtml(d));}catch(e){}}
+    pane('ranks','Ranks, insiders and ownership');if(window.HSRanks){try{h.push(HSRanks.sectionHtml(d));}catch(e){}}
 
-    h.push(fvSection(d));
-    h.push(ratingsWrap());
+    pane('fv','Price against fair value');h.push(fvSection(d));
+    pane('ratings','Analyst ratings');h.push(ratingsWrap());
 
     // checks
+    pane('checks','Checks');
     if(d.checks&&d.checks.length){
       var grp={severe:[],warn:[],good:[]};d.checks.forEach(function(c){(grp[c.lvl]||grp.warn).push(c.text)});
       var col=function(k,title){return '<div class="chk '+k+'"><h4>'+title+' <b>'+grp[k].length+'</b></h4>'+(grp[k].length?'<ul>'+grp[k].map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul>':'<p>None</p>')+'</div>'};
@@ -696,6 +725,7 @@
     }
 
     // ten-year history
+    pane('hist','Fiscal-year history');
     if(d.hist&&d.hist.length){
       h.push('<div class="group-head"><h3>Fiscal-year history</h3><span>'+d.hist.length+' years, as reported</span></div>'+chart(d.hist,cur)+
         '<div class="tcard"><table class="pt hist"><thead><tr><th>Fiscal year to</th><th class="num">Revenue</th><th class="num">Net income</th><th class="num">Free cash flow</th><th class="num">Gross margin</th><th class="num">Operating margin</th></tr></thead><tbody>'+
@@ -703,11 +733,11 @@
         '</tbody></table></div>');
     }
 
-    if(window.HSExtras){try{h.push(HSExtras.statementsHtml(d,fsTab))}catch(e){}}
-    h.push(commoditiesWrap(d));
-    h.push(filings(d));
+    pane('stmts','Financial statements');if(window.HSExtras){try{h.push(HSExtras.statementsHtml(d,fsTab))}catch(e){}}
+    pane('commod','Related commodities');h.push(commoditiesWrap(d));
+    pane('filings','Company and filings');h.push(filings(d));
 
-    document.getElementById('stockBody').innerHTML=h.join('');
+    document.getElementById('stockBody').innerHTML=body();arrange();
     drawChart(d);
     fillInsiders(d);
     fillExtras(d);
@@ -716,6 +746,18 @@
   // screen and kept on it, so drawing the page again (when the insider filings arrive, say) does not ask twice.
   // Marketstack allows one such request a minute for the whole site, so the answer may be "ask again shortly".
   var fsTab='inc',rtAll=false;
+  // ---- about the company: what it does, in words, and its details. These come from Marketstack's company details when
+  // the saved page has them (the lookup function adds them); until then, from the company's SEC record.
+  function aboutHtml(d){
+    var pr=d.prof||{},co=d.co||{},about=typeof d.about==='string'&&d.about.trim().length>20?d.about.trim():'',rows=[],ms=!!(about||pr.sector||pr.industry||pr.staff||pr.founded||pr.ipo||(pr.execs&&pr.execs.length));
+    var add=function(k,v){if(v)rows.push('<div><dt>'+k+'</dt><dd>'+v+'</dd></div>')},when=function(v){v=String(v||'');return /^\d{4}-\d\d-\d\d/.test(v)?dateLong(v.slice(0,10)):esc(v)};
+    add('Sector',pr.sector?esc(pr.sector):'');add('Industry',esc(pr.industry||d.sic||''));add('Employees',pr.staff>0?Number(pr.staff).toLocaleString('en-US'):'');
+    add('Founded',pr.founded?when(pr.founded):'');add('First listed',pr.ipo?when(pr.ipo):'');add('Listed on',esc(d.exch||''));add('Based in',esc(co.place||''));
+    var web=String(pr.web||co.web||'');if(/^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(web))add('Website','<a href="'+esc(/^https?:\/\//i.test(web)?web:'https://'+web)+'" target="_blank" rel="noopener noreferrer">'+esc(web.replace(/^https?:\/\//i,'').replace(/\/$/,''))+'</a>');
+    if(pr.execs&&pr.execs.length)add('Senior officers',pr.execs.slice(0,4).map(function(e){return esc(e.n)+(e.f?' <small>'+esc(e.f)+'</small>':'')}).join('<br>'));
+    if(!about&&!rows.length)return '';
+    return '<div class="group-head"><h3>About the company</h3><span>'+(ms?'Company details from Marketstack':'From the company\u2019s SEC record')+'</span></div><div class="tcard pad about">'+(about?'<p class="about-text">'+esc(about)+'</p>':'')+(rows.length?'<dl class="about-facts">'+rows.join('')+'</dl>':'')+'</div>';
+  }
   function ratingsWrap(){return window.HSExtras&&window.HSData&&HSData.ratings?'<div id="rtWrap"><div class="group-head"><h3>Analyst ratings</h3><span>Other firms\u2019 opinions, not ours</span></div><div id="rtBox"><p class="hc-none">Loading the analyst ratings&hellip;</p></div></div>':''}
   function commoditiesWrap(d){
     var names=window.HSExtras&&window.HSData&&HSData.commodities?HSExtras.commoditiesFor(d.sicCode):[];if(!names.length)return '';
@@ -1178,6 +1220,7 @@
 <script src="members.js"></script>
 <script src="ranks.js"></script>
 <script src="stock-extras.js"></script>
+<script src="panes.js"></script>
 <script src="neural2.js"></script>
 <script src="chart.js"></script>
 <script src="neural.js"></script>

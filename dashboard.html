@@ -61,6 +61,24 @@
   .r-54{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
   .r-11{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
   .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px 18px;min-width:0}
+  /* the panes: they wrap two to a row by their usual share of the width, and a pane left alone on a row fills it */
+  .panes{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch}
+  .pane{min-width:0;flex:50 1 calc((100% - 14px)*.49)}
+  .pane.p-full{flex:100 1 100%}
+  .pane.p-21a{flex:66 1 calc((100% - 14px)*.66)}.pane.p-21b{flex:33 1 calc((100% - 14px)*.33)}
+  .pane.p-54a{flex:56 1 calc((100% - 14px)*.56)}.pane.p-54b{flex:43 1 calc((100% - 14px)*.43)}
+  .pane.p-11a{flex:46 1 calc((100% - 14px)*.46)}.pane.p-11b{flex:53 1 calc((100% - 14px)*.53)}
+  /* heat map */
+  .hm-pick{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--muted)}
+  .hm-pick select{font:inherit;font-weight:600;color:var(--text);padding:5px 8px;border:1px solid #b8c2d6;border-radius:6px;background:#fff}
+  .hm-pick+.more{margin-left:14px}
+  .hm{position:relative;margin-top:10px}.hm svg{display:block;width:100%;height:auto;font-family:inherit;border-radius:6px}
+  .hm a{cursor:pointer}.hm a:focus{outline:none}.hm a:focus rect,.hm a:hover rect{stroke:#111a2e;stroke-width:1.6}
+  .hm-tip{position:absolute;z-index:5;pointer-events:none;background:#111a2e;color:#fff;font-size:12px;line-height:1.45;padding:7px 10px;border-radius:6px;max-width:240px;box-shadow:0 8px 20px -10px rgba(17,26,46,.6)}
+  .hm-tip b{display:block;font-size:12.5px}.hm-tip i{font-style:normal;opacity:.8}
+  .hm-leg{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11.5px;color:var(--muted)}
+  .hm-leg span.bar{flex:0 0 180px;height:10px;border-radius:5px;border:1px solid var(--line)}
+  .hm-leg .gap{margin-left:auto}
   .card h2{margin:0;font-family:var(--serif);font-size:21px;line-height:1.2;font-weight:700}
   .card .sub{margin:3px 0 12px;font-size:13px;color:var(--muted)}
   .chead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
@@ -172,7 +190,7 @@
   .foot a{color:#d5def3}.foot a:hover{color:#fff}
   .foot p{margin:0 0 0 auto;max-width:400px;font-size:12px;line-height:1.45}
 
-  @media(max-width:1180px){.r-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.r-21,.r-54,.r-11{grid-template-columns:minmax(0,1fr)}}
+  @media(max-width:1180px){.r-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.r-21,.r-54,.r-11{grid-template-columns:minmax(0,1fr)}.panes .pane{flex-basis:100%}}
   @media(max-width:860px){
     .app{display:block}
     .side{width:auto;padding:16px 12px;gap:12px}
@@ -223,6 +241,7 @@
         <button type="submit">Search</button>
       </form>
       <div class="topr">
+        <span id="dArrange"></span>
         <span class="date" id="dDate"></span><span class="sep"></span>
         <span id="dWho"></span>
         <a class="btn pri" id="dSignIn" href="login.html?next=dashboard.html">Sign in</a>
@@ -239,52 +258,52 @@
         <p class="lead">Markets, stocks, screens and research in a unified view for informed, independent analysis.</p>
       </div>
 
-      <div id="dMarkets"></div>
+      <!-- The panes of the Overview. Each can be moved with "Arrange" in the top right corner (panes.js); the order is kept in the browser. -->
+      <div class="panes" id="dPanes" data-panes-key="hs.panes.dashboard" data-panes-host="#dArrange">
+      <div class="pane p-full" data-pane="markets" data-pane-title="Markets"><div id="dMarkets"></div></div>
 
-      <div class="row r-21">
-        <div class="card" id="dChartCard"></div>
-        <div class="card" id="dScore"><h2>Stock Scorecard</h2><div id="dScoreBody"></div></div>
-      </div>
+        <div class="card pane p-21a" id="dChartCard" data-pane="chart" data-pane-title="Stock chart"></div>
+        <div class="card pane p-21b" id="dScore" data-pane="score" data-pane-title="Stock scorecard"><h2>Stock Scorecard</h2><div id="dScoreBody"></div></div>
 
-      <div class="row r-54">
-        <div class="card">
+        <div class="card pane p-full" data-pane="heat" data-pane-title="Heat map">
+          <div class="chead"><h2 id="dHeatH">Heat Map</h2><label class="hm-pick">Color by <select id="dHeatM" aria-label="What the colors show"></select></label><a class="more" id="dHeatMore" href="top.html">See the Figures &rarr;</a></div>
+          <p class="sub" id="dHeatSub">Each box is a stock from our ranked list: its size is the company's market value and its color is the price change.</p>
+          <div id="dHeat"></div>
+        </div>
+
+        <div class="card pane p-54a" data-pane="top" data-pane-title="Top ranked stocks">
           <div class="chead"><h2>Top Ranked Stocks – This Week's List</h2><a class="more" href="top.html">Go to Top Ranked Stocks &rarr;</a></div>
           <p class="sub" id="dScreenSub">The five highest ranked stocks from our weekly scan.</p>
           <div id="dScreen"></div>
         </div>
-        <div class="card">
+        <div class="card pane p-54b" data-pane="reports" data-pane-title="Recent research reports">
           <div class="chead"><h2>Recent Research Reports</h2><a class="more" href="research.html">View All Reports &rarr;</a></div>
           <div id="dReports" style="margin-top:6px"></div>
         </div>
-      </div>
 
-      <div class="row r-54">
-        <div class="card">
+        <div class="card pane p-54a" data-pane="compare" data-pane-title="Stock comparison">
           <h2>Stock Comparison – Recent Price Charts</h2>
           <p class="sub">Six months of price for the four largest holdings in the research portfolio.</p>
           <div id="dCompare"></div>
         </div>
-        <div class="card">
+        <div class="card pane p-54b" data-pane="sectors" data-pane-title="Sector overview">
           <h2>Sector Overview</h2>
           <p class="sub" id="dSectSub">How our ranked list splits by sector, and how each sector moved.</p>
           <div id="dSectors"></div>
         </div>
-      </div>
 
-      <div class="row r-11">
-        <div class="card">
+        <div class="card pane p-11a" data-pane="watch" data-pane-title="Watchlist">
           <div class="chead"><h2>Watchlist</h2><a class="more" href="paper.html">Manage Watchlist &rarr;</a></div>
           <p class="sub">The stocks in your own practice portfolio.</p>
           <div id="dWatch"></div>
         </div>
-        <div class="card">
+        <div class="card pane p-11b" data-pane="model" data-pane-title="Model portfolio">
           <div class="chead"><h2>Model Portfolio</h2><a class="more" href="portfolio.html">View Details &rarr;</a></div>
           <p class="sub" id="dModelSub">The research portfolio, for analysis and learning.</p>
           <div id="dModel"></div>
         </div>
-      </div>
 
-      <div class="card">
+      <div class="card pane p-full" data-pane="method" data-pane-title="Research methodology">
         <div class="chead"><h2>Research Methodology</h2><a class="more" href="method.html">Read the Method &rarr;</a></div>
         <p class="sub" style="max-width:640px">A structured, multi-factor approach to stock research, combining fundamentals, technical analysis, Elliott Wave analysis and relative strength for a more complete view.</p>
         <div class="meth">
@@ -294,6 +313,7 @@
           <div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><circle cx="4" cy="18" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="13" cy="15" r="1.6"/><circle cx="20" cy="6" r="1.6"/></svg><h3>Relative Strength</h3><p>Performance vs. broader market and sector peers.</p></div>
         </div>
       </div>
+      </div><!-- /panes -->
     </section>
 
     <section class="content" id="viewAbout" hidden>
@@ -330,6 +350,7 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <script src="members.js"></script>
+<script src="panes.js"></script>
 <script src="dashboard.js"></script>
 </body>
 </html>

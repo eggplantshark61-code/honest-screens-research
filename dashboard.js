@@ -67,7 +67,7 @@
       var rows = d && Array.isArray(d.rows) ? d.rows.filter(function (x) { return x && TK.test(String(x.t || '')); }) : [];
       rows.sort(function (a, b) { return (num(a.r) ? +a.r : 1e9) - (num(b.r) ? +b.r : 1e9); });
       var by = {}; rows.forEach(function (x) { by[x.t] = x; });
-      S.top = { rows: rows, priceDate: d ? String(d.priceDate || '') : '' }; S.topBy = by;
+      S.top = { rows: rows, priceDate: d ? String(d.priceDate || '') : '', heat: d && Array.isArray(d.heat) ? d.heat : null }; S.topBy = by;
       return S.top;
     });
   }
@@ -254,6 +254,90 @@
       '<div class="scroll"><table><thead><tr><th>Sector</th><th>Share</th>' + (hasDay ? '<th>Day</th>' : '') + '</tr></thead><tbody>' + list.map(function (s, i) { return '<tr><td><span class="dot" style="background:' + COLORS[i % COLORS.length] + '"></span>' + esc(s.name) + '</td><td>' + s.w.toFixed(1) + '%</td>' + (hasDay ? '<td>' + (s.other ? '' : pct(day[secKey(s.name)])) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div></div>';
   }
 
+  // ------------------------------------------------------------------ heat map: the largest companies of the ranked list
+  // A treemap. Each box is one stock: its area is the company's market value and its color is the price change the
+  // reader picks (1 day, 3 months, 6 months or 1 year, as saved with the ranked list at its last close). Boxes are
+  // grouped by sector. Red is a fall, green a rise and gray no change; the change is also written on the box and in
+  // the note that follows the pointer, so the color is never the only way to read it.
+  var HM = { m: '', MAX: 240, BIG: 500, MET: [['d1', '1 day', 3], ['m3', '3 months', 20], ['m6', '6 months', 30], ['y1', '1 year', 50]], cells: [], timer: null };
+  // squarified treemap: items [{ v: size, ... }] largest first, laid into the rectangle x, y, w, h; each gets x, y, w, h
+  function squarify(items, x, y, w, h) {
+    var total = items.reduce(function (a, b) { return a + b.v; }, 0); if (!(total > 0) || !(w > 0) || !(h > 0)) return;
+    var k = w * h / total, rest = items.slice(), row = [], sum = 0;
+    var worst = function (list, s, side) { if (!list.length) return Infinity; var mx = 0, mn = Infinity; list.forEach(function (it) { var a = it.v * k; if (a > mx) mx = a; if (a < mn) mn = a; }); return Math.max(side * side * mx / (s * s), s * s / (side * side * mn)); };
+    var lay = function () { if (!row.length) return;
+      if (w >= h) { var cw = sum / h, yy = y; row.forEach(function (it) { var hh = it.v * k / cw; it.x = x; it.y = yy; it.w = cw; it.h = hh; yy += hh; }); x += cw; w -= cw; }
+      else { var rh = sum / w, xx = x; row.forEach(function (it) { var ww = it.v * k / rh; it.x = xx; it.y = y; it.w = ww; it.h = rh; xx += ww; }); y += rh; h -= rh; }
+      row = []; sum = 0; };
+    while (rest.length) { var it = rest[0], a = it.v * k, side = Math.min(w, h);
+      if (!row.length || worst(row.concat([it]), sum + a, side) <= worst(row, sum, side)) { row.push(it); sum += a; rest.shift(); } else lay(); }
+    lay();
+  }
+  function heatColor(v, clamp) {
+    if (!num(v)) return { fill: '#f4f6fa', ink: '#4a5777', none: true };
+    var t = Math.max(-1, Math.min(1, +v / clamp)), a = Math.abs(t), N = [233, 237, 243], P = t >= 0 ? [22, 128, 61] : [200, 40, 40], c = [0, 1, 2].map(function (i) { return Math.round(N[i] + (P[i] - N[i]) * a); });
+    return { fill: 'rgb(' + c.join(',') + ')', ink: a > 0.5 ? '#ffffff' : '#111a2e' };
+  }
+  function signedPct(v) { return (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(Math.abs(v) >= 100 ? 0 : 1) + '%'; }
+  function capOf(v) { return v >= 1e12 ? '$' + (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? '$' + (v / 1e9).toFixed(1) + 'B' : '$' + Math.round(v / 1e6) + 'M'; }
+  function drawHeat() {
+    var box = $('dHeat'), pick = $('dHeatM'); if (!box || !pick) return;
+    // The scan saves the 500 largest companies it read, by market value, for this map (close to the S&P 500, not its exact
+    // membership): [ticker, name, sector, market value in $ millions, 1 day, 3 months, 6 months, 1 year]. A ranked list
+    // saved before that was added has none, and the map then shows the largest companies of the ranked list instead.
+    var big = S.top && Array.isArray(S.top.heat) ? S.top.heat.filter(function (r) { return Array.isArray(r) && TK.test(String(r[0] || '')) && num(r[3]) && +r[3] > 0 && r[2]; }).map(function (r) { return { t: String(r[0]), n: r[1] || '', sec: String(r[2]), mc: +r[3] * 1e6, d1: r[4], m3: r[5], m6: r[6], y1: r[7] }; }) : [];
+    var wide = big.length >= 100, rows = wide ? big : (S.top ? S.top.rows.filter(function (x) { return num(x.mc) && +x.mc > 0 && x.sec; }) : []);
+    var head = $('dHeatH'), more = $('dHeatMore');
+    if (head) head.textContent = wide ? 'Heat Map \u2013 The ' + Math.min(HM.BIG, rows.length) + ' Largest Companies' : 'Heat Map \u2013 The Ranked List';
+    if (more) { more.setAttribute('href', wide ? 'screener.html' : 'top.html'); }
+    if (!rows.length) { pick.innerHTML = ''; box.innerHTML = note('The heat map appears once the ranked list has been built.'); return; }
+    rows = rows.slice().sort(function (a, b) { return b.mc - a.mc; }).slice(0, wide ? HM.BIG : HM.MAX);
+    // which changes the list holds: one saved for fewer than three stocks in ten cannot be drawn
+    var have = {}; HM.MET.forEach(function (m) { have[m[0]] = rows.filter(function (x) { return num(x[m[0]]); }).length >= rows.length * 0.3; });
+    if (!HM.m || !have[HM.m]) HM.m = (HM.MET.filter(function (m) { return have[m[0]]; })[0] || [''])[0];
+    pick.innerHTML = HM.MET.map(function (m) { return '<option value="' + m[0] + '"' + (m[0] === HM.m ? ' selected' : '') + (have[m[0]] ? '' : ' disabled') + '>' + m[1] + (have[m[0]] ? '' : ' (after the next scan)') + '</option>'; }).join('');
+    var met = HM.MET.filter(function (m) { return m[0] === HM.m; })[0];
+    $('dHeatSub').textContent = (wide ? 'The ' + rows.length + ' largest US-listed companies by market value, grouped by sector. That is close to the S&P 500, though not its exact membership. ' : 'The ' + rows.length + ' largest companies in our ranked list, grouped by sector. ') + 'Each box is sized by market value' + (met ? ' and colored by its ' + met[1] + ' price change' : '') + (S.top.priceDate ? ', at the ' + S.top.priceDate + ' close.' : '.');
+    if (!met) { box.innerHTML = note('The price changes have not been saved with the ranked list yet. They arrive with the next scan.'); return; }
+    var W = Math.max(280, Math.round(box.clientWidth || 900)), H = W < 560 ? 540 : Math.round(Math.max(380, Math.min(520, W * 0.42))), HEAD = 15;
+    var groups = {}; rows.forEach(function (x) { (groups[x.sec] = groups[x.sec] || { name: x.sec, v: 0, list: [] }).list.push({ v: +x.mc, r: x }); groups[x.sec].v += +x.mc; });
+    var secs = Object.keys(groups).map(function (k2) { return groups[k2]; }).sort(function (a, b) { return b.v - a.v; });
+    squarify(secs, 0, 0, W, H);
+    var svg = '', cells = [];
+    secs.forEach(function (g) {
+      var named = g.w >= 64 && g.h >= 46, top = named ? HEAD : 0;
+      svg += '<rect x="' + g.x.toFixed(1) + '" y="' + g.y.toFixed(1) + '" width="' + g.w.toFixed(1) + '" height="' + g.h.toFixed(1) + '" fill="#ffffff" stroke="#c3ccdc"/>';
+      if (named) svg += '<text x="' + (g.x + 5).toFixed(1) + '" y="' + (g.y + 11).toFixed(1) + '" font-size="9.5" font-weight="700" letter-spacing=".5" fill="#4a5777">' + esc(String(g.name).toUpperCase().slice(0, Math.max(3, Math.floor((g.w - 8) / 6.4)))) + '</text>';
+      squarify(g.list, g.x + 1, g.y + top + 1, Math.max(1, g.w - 2), Math.max(1, g.h - top - 2));
+      g.list.forEach(function (c) { if (!(c.w > 0) || !(c.h > 0)) return;
+        var x = c.r, v = num(x[met[0]]) ? +x[met[0]] : null, col = heatColor(v, met[2]), i = cells.length, t = String(x.t), w = c.w - 1, h = c.h - 1;
+        cells.push({ t: t, n: x.n || '', sec: g.name, mc: +x.mc, v: v });
+        var fs = Math.max(8, Math.min(20, w / (t.length * 0.68), h / 2.5)), showT = w >= t.length * 5.6 + 4 && h >= 12, fs2 = Math.max(7.5, fs * 0.62), showV = showT && v !== null && h >= fs * 2.35 && w >= signedPct(v).length * fs2 * 0.62 + 5;
+        svg += '<a href="' + stockHref(t) + '" data-i="' + i + '" aria-label="' + esc(t + ', ' + (v === null ? 'no figure' : signedPct(v))) + '"><rect x="' + (c.x + 0.5).toFixed(1) + '" y="' + (c.y + 0.5).toFixed(1) + '" width="' + Math.max(0.5, w).toFixed(1) + '" height="' + Math.max(0.5, h).toFixed(1) + '" rx="1.5" fill="' + col.fill + '" stroke="#ffffff" stroke-width=".6"/>' +
+          (showT ? '<text x="' + (c.x + c.w / 2).toFixed(1) + '" y="' + (c.y + c.h / 2 + (showV ? -fs2 * 0.35 : fs * 0.35)).toFixed(1) + '" text-anchor="middle" font-size="' + fs.toFixed(1) + '" font-weight="700" fill="' + col.ink + '">' + esc(t) + '</text>' : '') +
+          (showV ? '<text x="' + (c.x + c.w / 2).toFixed(1) + '" y="' + (c.y + c.h / 2 + fs2 * 0.95).toFixed(1) + '" text-anchor="middle" font-size="' + fs2.toFixed(1) + '" font-weight="600" fill="' + col.ink + '">' + signedPct(v) + '</text>' : '') + '</a>'; });
+    });
+    HM.cells = cells;
+    var lo = heatColor(-met[2], met[2]).fill, mid = heatColor(0, met[2]).fill, hi = heatColor(met[2], met[2]).fill, missing = cells.filter(function (c) { return c.v === null; }).length;
+    box.innerHTML = '<div class="hm"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Heat map of the ' + cells.length + ' largest companies' + (wide ? '' : ' in the ranked list') + ' by ' + met[1] + ' price change. Each box links to the stock\u2019s page; the figures are in the ' + (wide ? 'Screener' : 'Top Ranked Stocks page') + '.">' + svg + '</svg><div class="hm-tip" id="dHeatTip" hidden></div></div>' +
+      '<div class="hm-leg"><span>\u2212' + met[2] + '% or more</span><span class="bar" style="background:linear-gradient(90deg,' + lo + ',' + mid + ',' + hi + ')"></span><span>+' + met[2] + '% or more</span>' + (missing ? '<span class="gap">Pale boxes: no figure saved (' + missing + ')</span>' : '') + '</div>';
+  }
+  (function () {
+    var box = $('dHeat'), pick = $('dHeatM'); if (!box || !pick) return;
+    pick.addEventListener('change', function () { HM.m = pick.value; drawHeat(); });
+    var tipFor = function (ev) { var tip = $('dHeatTip'), a = ev.target && ev.target.closest ? ev.target.closest('a[data-i]') : null, c = a ? HM.cells[+a.getAttribute('data-i')] : null; if (!tip) return; if (!c) { tip.hidden = true; return; }
+      var met = HM.MET.filter(function (m) { return m[0] === HM.m; })[0];
+      tip.innerHTML = '<b>' + esc(c.t) + (c.n ? ' \u00b7 ' + esc(c.n) : '') + '</b><i>' + esc(c.sec) + ' \u00b7 ' + capOf(c.mc) + '</i><br>' + (met ? met[1] + ': ' : '') + (c.v === null ? 'no figure saved' : signedPct(c.v));
+      tip.hidden = false; var wrap = tip.parentNode.getBoundingClientRect(), x = ev.clientX - wrap.left + 14, y = ev.clientY - wrap.top + 14;
+      if (x + tip.offsetWidth > wrap.width) x = Math.max(0, ev.clientX - wrap.left - tip.offsetWidth - 10); if (y + tip.offsetHeight > wrap.height) y = Math.max(0, ev.clientY - wrap.top - tip.offsetHeight - 10);
+      tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
+    box.addEventListener('pointermove', tipFor); box.addEventListener('focusin', function (ev) { var a = ev.target && ev.target.closest ? ev.target.closest('a[data-i]') : null; if (!a) return; var r = a.getBoundingClientRect(); tipFor({ target: a, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); });
+    box.addEventListener('pointerleave', function () { var tip = $('dHeatTip'); if (tip) tip.hidden = true; }); box.addEventListener('focusout', function () { var tip = $('dHeatTip'); if (tip) tip.hidden = true; });
+    // the map is drawn to the width it has: when that changes (the window, or the panes being moved), it is drawn again
+    var again = function () { clearTimeout(HM.timer); HM.timer = setTimeout(function () { if (S.top && active() && box.querySelector('svg') && Math.abs((box.clientWidth || 0) - (+box.getAttribute('data-w') || 0)) > 8) { drawHeat(); box.setAttribute('data-w', box.clientWidth || 0); } }, 180); };
+    window.addEventListener('resize', again); window.addEventListener('hs-panes', again);
+  })();
+
   // ------------------------------------------------------------------ reports (public ones for everyone)
   function drawReports(list) {
     var box = $('dReports');
@@ -328,14 +412,16 @@
       $('dChartCard').innerHTML = '<h2>Stock Chart and Scorecard</h2><p class="sub">A chart of each holding with its moving averages, and the stock\u2019s scorecard beside it.</p>' + lock(true);
       $('dScore').querySelector('h2').textContent = 'Stock Scorecard'; $('dScoreBody').innerHTML = '<div style="margin-top:12px">' + lock(false) + '</div>';
       ['dScreen', 'dCompare', 'dSectors', 'dWatch', 'dModel'].forEach(function (id) { $(id).innerHTML = lock(false); });
+      if ($('dHeat')) { $('dHeat').innerHTML = lock(false); if ($('dHeatM')) $('dHeatM').innerHTML = ''; }
       return;
     }
     S.top = null; S.topBy = {}; S.topFailed = false; S.note = null; S.port = null; S.holdings = []; S.bars = {};
     ['dScreen', 'dCompare', 'dSectors', 'dWatch', 'dModel'].forEach(function (id) { $(id).innerHTML = note('Loading&hellip;'); });
+    if ($('dHeat')) $('dHeat').innerHTML = note('Loading&hellip;');
     $('dMarkets').innerHTML = ''; $('dChartCard').innerHTML = '<h2>Stock Chart</h2>' + note('Loading&hellip;'); $('dScoreBody').innerHTML = note('Loading&hellip;');
     var mine = key, still = function () { return drawnFor === mine; };
     var notes = D.marketNotes(1).then(function (r) { var list = Array.isArray(r) ? r : (r && r.data) || []; S.note = list[0] || null; }, function () { S.note = null; }).then(function () { if (still()) drawMarkets(); });
-    var top = loadTop().then(function () { if (!still()) return; drawScreen(); drawScore(); }, function () { if (!still()) return; S.topFailed = true; $('dScreen').innerHTML = failed(); drawScore(); });
+    var top = loadTop().then(function () { if (!still()) return; drawScreen(); drawScore(); drawHeat(); if ($('dHeat')) $('dHeat').setAttribute('data-w', $('dHeat').clientWidth || 0); }, function () { if (!still()) return; S.topFailed = true; $('dScreen').innerHTML = failed(); if ($('dHeat')) $('dHeat').innerHTML = failed(); drawScore(); });
     Promise.all([notes, top]).then(function () { if (still()) drawSectors(); });
     D.portfolio().then(function (p) {
       if (!still()) return;
