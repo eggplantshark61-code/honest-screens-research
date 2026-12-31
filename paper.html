@@ -447,12 +447,17 @@
           '<td class="num" data-label="Value">'+money(val)+'</td><td class="num" data-label="Gain"><span class="'+cls(g)+'">'+signedMoney(g)+'</span><small class="sub '+cls(g)+'">'+signedPct(gp)+'</small></td>'+
           '<td class="num" data-label="Close it"><button type="button" class="pp-btn sm" data-close="'+esc(p.t)+'">'+(long?'Sell':'Cover')+'</button></td></tr>'});
       h+='</tbody></table></div>'}
+    // what paper-extras.js adds under the positions, from the same figures
+    var X=window.HSPaperExtras,xs={id:cur,start:+P.start_cash,cash:+P.cash,created:P.created_at,pos:pos,trades:trades,px:px,total:T.total,gain:T.gain,pct:T.pct,long:T.long,short:T.short},after=[];
+    if(X&&!draw.wired){draw.wired=true;try{X.bind(document.getElementById('trBody'),function(){if(pf())redraw()})}catch(e){}}   // its time-frame buttons and ticker box, and price history arriving
+    if(X){try{h+='<div class="px-under">'+X.mid(xs)+'</div>';after=X.cashAfter(xs)}catch(e){after=[]}}
     h+='<div class="pp-h"><h3>Trades</h3><span>'+(trades.length?'The last '+trades.length:'')+'</span></div>';
     if(!trades.length)h+='<p class="tr-msg" style="margin-bottom:6px">No trades yet.</p>';
-    else{h+='<div class="tcard"><table class="pt tr pp" data-fit-w="820"><thead><tr><th>When</th><th>Trade</th><th>Stock</th><th class="num">Shares</th><th class="num">Price</th><th class="num">Amount</th><th class="num">Locked in</th></tr></thead><tbody>';
-      trades.forEach(function(t){var r=has(t.realized)?+t.realized:null;
-        h+='<tr><td data-label="When">'+esc(when(t.at))+'</td><td data-label="Trade">'+{buy:'Buy',sell:'Sell',short:'Short',cover:'Cover'}[t.side]+'</td><td class="inv" data-label="Stock"><a href="stock.html#'+esc(t.ticker)+'">'+esc(t.ticker)+'</a></td><td class="num" data-label="Shares">'+Number(t.shares).toLocaleString('en-US')+'</td><td class="num" data-label="Price">'+money(t.price)+'</td><td class="num" data-label="Amount">'+money(t.shares*t.price)+'</td><td class="num" data-label="Locked in">'+(r===null?'<span class="tr-none">&ndash;</span>':'<span class="'+cls(r)+'">'+signedMoney(r)+'</span>')+'</td></tr>'});
+    else{h+='<div class="tcard"><table class="pt tr pp" data-fit-w="940"><thead><tr><th>When</th><th>Trade</th><th>Stock</th><th class="num">Shares</th><th class="num">Price</th><th class="num">Amount</th><th class="num">Locked in</th><th class="num">Cash after</th></tr></thead><tbody>';
+      trades.forEach(function(t,ti){var r=has(t.realized)?+t.realized:null;
+        h+='<tr><td data-label="When">'+esc(when(t.at))+'</td><td data-label="Trade">'+{buy:'Buy',sell:'Sell',short:'Short',cover:'Cover'}[t.side]+'</td><td class="inv" data-label="Stock"><a href="stock.html#'+esc(t.ticker)+'">'+esc(t.ticker)+'</a></td><td class="num" data-label="Shares">'+Number(t.shares).toLocaleString('en-US')+'</td><td class="num" data-label="Price">'+money(t.price)+'</td><td class="num" data-label="Amount">'+money(t.shares*t.price)+'</td><td class="num" data-label="Locked in">'+(r===null?'<span class="tr-none">&ndash;</span>':'<span class="'+cls(r)+'">'+signedMoney(r)+'</span>')+'</td><td class="num" data-label="Cash after">'+(has(after[ti])?money(after[ti]):'<span class="tr-none">&ndash;</span>')+'</td></tr>'});
       h+='</tbody></table></div>'}
+    if(X){try{h+=X.risk(xs)}catch(e){}}
     h+='<p class="tr-foot">This is practice only: no real money, no brokerage, and no order is ever sent anywhere. Trades fill at the latest price on record for the stock (the last close, or the newest price during market hours, which can be up to 15 minutes old), in whole shares, with no costs or dividends. Selling short adds the sale to your cash and sets the same amount aside, so buying power is your cash less twice what your open shorts were sold for. Started with '+money(P.start_cash)+' on '+esc(when(P.created_at))+'. Nothing here is investment advice.</p>';
     document.getElementById('trBody').innerHTML=h;
     if(window.HSFit&&window.HSFit.refresh)window.HSFit.refresh();
@@ -559,5 +564,6 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <script src="members.js"></script>
+<script src="paper-extras.js"></script>
 </body>
 </html>

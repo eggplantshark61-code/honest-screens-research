@@ -640,7 +640,7 @@
       '<div id="nnWrap"><div class="group-head"><h3>Neural reading</h3><span id="nnWhen"></span></div><div class="tcard pad" id="nnBox"><p class="hc-none">Working out the reading&hellip;</p></div></div><div id="n2Wrap"></div><div id="newsWrap"></div>';
     if(d.noData){
       pane('about','About the company');h.push(aboutHtml(d));pane('chart','Price chart');h.push(chartBox);pane('ratings','Analyst ratings');h.push(ratingsWrap());pane('commod','Related commodities');h.push(commoditiesWrap(d));pane('filings','Company and filings');h.push(filings(d));
-      document.getElementById('stockBody').innerHTML=body();arrange();drawChart(d);fillExtras(d);return;
+      document.getElementById('stockBody').innerHTML=body();arrange();fillAbout(d);drawChart(d);fillExtras(d);return;
     }
 
     var per=(d.basis==='TTM'?'Twelve months to ':'Fiscal year to ')+dateLong(d.periodEnd);
@@ -737,7 +737,7 @@
     pane('commod','Related commodities');h.push(commoditiesWrap(d));
     pane('filings','Company and filings');h.push(filings(d));
 
-    document.getElementById('stockBody').innerHTML=body();arrange();
+    document.getElementById('stockBody').innerHTML=body();arrange();fillAbout(d);
     drawChart(d);
     fillInsiders(d);
     fillExtras(d);
@@ -757,6 +757,21 @@
     if(pr.execs&&pr.execs.length)add('Senior officers',pr.execs.slice(0,4).map(function(e){return esc(e.n)+(e.f?' <small>'+esc(e.f)+'</small>':'')}).join('<br>'));
     if(!about&&!rows.length)return '';
     return '<div class="group-head"><h3>About the company</h3><span>'+(ms?'Company details from Marketstack':'From the company\u2019s SEC record')+'</span></div><div class="tcard pad about">'+(about?'<p class="about-text">'+esc(about)+'</p>':'')+(rows.length?'<dl class="about-facts">'+rows.join('')+'</dl>':'')+'</div>';
+  }
+  // A holding's page comes from the daily summaries, which do not carry Marketstack's company details; the stock's
+  // saved lookup does (it is what the hover card reads). So when the page has none, they are fetched from the lookup
+  // once and the About section is drawn again with them.
+  function fillAbout(d){
+    if(!d||d.about||d.prof||d._abAsked||!window.HSData||!HSData.lookup)return;d._abAsked=true;
+    HSData.lookup(d.t).then(function(x){
+      if(shown!==d||!x||!(x.about||x.prof))return;
+      if(x.about)d.about=x.about;if(x.prof)d.prof=x.prof;if(!d.co&&x.co)d.co=x.co;
+      var html=aboutHtml(d),box=document.querySelector('#sPanes .spane[data-pane="about"]');if(!html)return;
+      if(box){box.innerHTML=html;return}
+      var host=document.getElementById('sPanes');if(!host)return;
+      box=document.createElement('div');box.className='spane';box.setAttribute('data-pane','about');box.setAttribute('data-pane-title','About the company');box.innerHTML=html;host.insertBefore(box,host.firstChild);
+      host.__hp=0;if(window.HSPanes)try{HSPanes.mount(host)}catch(e){}
+    },function(){});
   }
   function ratingsWrap(){return window.HSExtras&&window.HSData&&HSData.ratings?'<div id="rtWrap"><div class="group-head"><h3>Analyst ratings</h3><span>Other firms\u2019 opinions, not ours</span></div><div id="rtBox"><p class="hc-none">Loading the analyst ratings&hellip;</p></div></div>':''}
   function commoditiesWrap(d){
