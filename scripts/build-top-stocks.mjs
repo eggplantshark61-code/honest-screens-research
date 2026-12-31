@@ -142,9 +142,17 @@ export const SCREEN_COLS = ['t', 'n', 'ind', 'sec', 'ex', 'p', 'mc', 'rev', 'ni'
   'nu', 'nd',
   'ta', 'tan', 'ew', 'ewn', 'ewq', 'ewt', 'ewi',
   // the price change over the last trading day and over three months, in percent (kept last, so older rows still line up)
-  'd1', 'm3'];
+  'd1', 'm3',
+  // research and development: the last twelve months' spending as a percentage of sales, and how fast the yearly
+  // spending has grown over three fiscal years, in percent a year
+  'rd', 'rdg',
+  // more of the stock page's own figures, so they can be screened on: valuation and per-share figures; free cash flow
+  // growth and the share of recent years with a profit; balance-sheet and liquidity ratios; days of sales, inventory
+  // and payables; the change in the share count, buybacks against market value, and selling costs against sales
+  'evRev', 'ey', 'eps', 'dps', 'fcf1', 'fcf3', 'ypp', 'cd', 'ea', 'dEb', 'ben', 'qk', 'cashr', 'dso', 'dio', 'dpo', 'sh1', 'sh3', 'bby', 'sga'];
 // the figures of a Screener row that the Top ranked list carries too, so its columns can be chosen
-export const TOP_EXTRA = ['sec', 'pe', 'pb', 'ps', 'yld', 'roic', 'fs', 'rS', 'rP', 'rG', 'rV', 'rM', 'saf', 'd1', 'm3', 'm6', 'y1', 'evfcf', 'l52', 'ta', 'tan', 'ew', 'ewn', 'nu', 'nd'];
+export const TOP_EXTRA = ['sec', 'pe', 'pb', 'ps', 'yld', 'roic', 'fs', 'rS', 'rP', 'rG', 'rV', 'rM', 'saf', 'd1', 'm3', 'm6', 'y1', 'evfcf', 'l52', 'ta', 'tan', 'ew', 'ewn', 'nu', 'nd',
+  'rd', 'rdg', 'evRev', 'ey', 'eps', 'dps', 'fcf1', 'fcf3', 'ypp', 'sga', 'cd', 'ea', 'dEb', 'qk', 'cashr', 'ben', 'dso', 'dio', 'dpo', 'sh1', 'sh3', 'bby'];
 
 // ---- the chart reading of one company, from its daily bars [[date, open, high, low, close], ...] in any order.
 // It reads the last six months, the view the stock page's chart opens on, with the page's own rules (chart.js):
@@ -218,6 +226,18 @@ export function screenObj(d, sic, top, chart, more) {
   // ---- the bargain screens' figures
   const isN = (v) => typeof v === 'number' && isFinite(v), hs = Array.isArray(d.hist) ? d.hist : [], yrs = Array.isArray(d.byYear) ? d.byYear : [], sh = d.sheet || {}, own = sh.own || {};
   let fcfup = 0; for (let i = hs.length - 1; i > 0; i--) { if (isN(hs[i].fcf) && isN(hs[i - 1].fcf) && hs[i].fcf > hs[i - 1].fcf) fcfup++; else break; }
+  // ---- research and development, as the company files it: what it spends against its sales over the last twelve
+  // months, and how fast the yearly spending has grown over three fiscal years. It measures money put into new
+  // products, not what came of it. Blank for a company that reports no such line, or that has no sales to measure against.
+  const fl = d.flow || {}, rdYears = (() => { const row = d.stmt && Array.isArray(d.stmt.inc) ? d.stmt.inc.find((x) => Array.isArray(x) && x[0] === 'rd') : null; return row && Array.isArray(row[1]) ? row[1] : []; })();
+  const salesNow = isN(fl.rev) && fl.rev > 0 ? fl.rev : (isN(inc.rev) && inc.rev > 0 ? inc.rev : null);
+  const rdPct = isN(fl.rd) && fl.rd > 0 && salesNow !== null ? Math.min(fl.rd / salesNow * 100, 999) : null;
+  const rdLast = rdYears.length >= 4 ? rdYears[rdYears.length - 1] : null, rdThen = rdYears.length >= 4 ? rdYears[rdYears.length - 4] : null;
+  const rdGrow = isN(rdLast) && isN(rdThen) && rdLast > 0 && rdThen > 0 ? Math.max(-99, Math.min((Math.pow(rdLast / rdThen, 1 / 3) - 1) * 100, 999)) : null;
+  // ---- more of the stock page's figures, worked out the way the page shows them
+  const yrsP = Array.isArray(pf.yrsProfit) && pf.yrsProfit[1] >= 5 ? pf.yrsProfit[0] / pf.yrsProfit[1] * 100 : null;   // of the fiscal years on record (up to ten), the share that ended in a profit
+  const sgaPct = isN(fl.sga) && fl.sga > 0 && salesNow !== null ? Math.min(fl.sga / salesNow * 100, 999) : null;
+  const buyYield = isN(dv.buyback) && dv.buyback > 0 && h.mcap > 0 ? Math.min(dv.buyback / h.mcap * 100, 99) : null;   // the last twelve months' buybacks against today's market value
   const debtIn = (fy) => { const y = yrs.find((b) => b.fy === fy); return y && isN(y.debt) ? y.debt : null; };
   const ratio = (x) => (x && x.fcf > 0 && debtIn(x.fy) !== null ? debtIn(x.fy) / x.fcf : null), dNow = ratio(hs[hs.length - 1]), dWas = ratio(hs[hs.length - 2]);
   const curAssets = sh.split && isN(own.cash) && isN(own.recv) && isN(own.curOther) ? own.cash + own.recv + own.curOther : null;
@@ -242,6 +262,12 @@ export function screenObj(d, sic, top, chart, more) {
     dfcf: dNow !== null ? fig(dNow, 2) : null, dfcfdn: dNow !== null && dWas !== null ? (dNow < dWas || (dNow === 0 && dWas === 0) ? 1 : 0) : null,
     ncav: ncavVal > 0 && h.mcap > 0 && usd ? fig(h.mcap / ncavVal * 100, 0) : null, ptb: tangible > 0 && h.mcap > 0 && usd ? fig(h.mcap / tangible, 2) : null,
     pe5: h.pe > 0 && peak > 0 ? fig(h.pe / peak * 100, 0) : null, l52: more && isN(more.l52) ? fig(more.l52) : null, h52: more && isN(more.h52) ? fig(more.h52) : null,
+    rd: fig(rdPct), rdg: fig(rdGrow),
+    evRev: fig(h.evRev), ey: fig(h.ey), eps: usd ? fig(h.eps, 2) : null, dps: usd ? fig(dv.dps, 2) : null,
+    fcf1: fig(g.fcf && g.fcf.y1), fcf3: fig(g.fcf && g.fcf.y3), ypp: fig(yrsP, 0),
+    cd: fig(st.cashDebt, 2), ea: isN(st.eqAsset) ? fig(st.eqAsset * 100) : null, dEb: fig(st.debtEbitda), ben: fig(st.beneish, 2),
+    qk: fig(liq.quick, 2), cashr: fig(liq.cash, 2), dso: fig(liq.dso, 0), dio: fig(liq.dio, 0), dpo: fig(liq.dpo, 0),
+    sh1: fig(dv.sh1), sh3: fig(dv.sh3), bby: fig(buyYield), sga: fig(sgaPct),
     ta: chart ? chart.ta : null, tan: chart && chart.tan ? chart.tan : null, ew: chart ? chart.ew : null, ewn: chart && chart.ewn ? chart.ewn : null, ewq: chart ? chart.ewq : null,
     ewt: chart ? chart.ewt : null, ewi: chart ? chart.ewi : null,
   };
