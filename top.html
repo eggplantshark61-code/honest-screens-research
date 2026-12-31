@@ -309,7 +309,9 @@
   var COLS=[['s','Score','score',-1],['o','Rank (of 100)','rank',-1],['gp','Graham number','graham',1],['d','Projected price','proj',-1],
     ['rS','Strength rank','n0',-1],['rP','Profit rank','n0',-1],['rG','Growth rank','n0',-1],['rV','Value rank','n0',-1],['rM','Momentum rank','n0',-1],['saf','Safety (1 safest)','n0',1,'Safety'],
     ['pe','P/E','x',1],['pb','P/B','x',1],['ps','P/S','x',1],['evfcf','EV/FCF','x',1],['yld','Dividend yield','pct2',-1,'Yield'],['roic','Return on capital','pct',-1,'Return on capital'],['fs','Piotroski (0 to 9)','n0',-1,'Piotroski'],
-    ['d1','1 day','chg',-1],['m3','3 months','chg',-1],['m6','6 months','chg',-1],['y1','1 year','chg',-1],['l52','Above 52-week low','chg',1,'Above 52w low'],['sec','Sector','text',1],['ch','Chart reading','chart',-1,'Chart'],['nu','Neural bullish score','n0',-1,'Neural bull'],['nd','Neural bearish score','n0',-1,'Neural bear']];
+    ['d1','1 day','chg',-1],['m3','3 months','chg',-1],['m6','6 months','chg',-1],['y1','1 year','chg',-1],['l52','Above 52-week low','chg',1,'Above 52w low'],['sec','Sector','text',1],['ch','Chart reading','chart',-1,'Chart'],['nu','Neural bullish score','n0',-1,'Neural bull'],['nd','Neural bearish score','n0',-1,'Neural bear'],
+    // more of the Screener's figures (research spending, and the rest of the stock page's own), once the scan has saved them
+    ['rd','R&D share of sales','pct',-1,'R&D / sales'],['rdg','R&D growth a year, 3 years','chg',-1,'R&D growth'],['evRev','EV to revenue','x',1,'EV/Revenue'],['ey','Earnings yield','pct',-1],['eps','Earnings per share','usd',-1,'EPS'],['dps','Dividend per share','usd',-1,'Dividend/share'],['fcf1','Free cash flow growth, 1 year','chg',-1,'FCF growth 1y'],['fcf3','Free cash flow growth, 3 years','chg',-1,'FCF growth 3y'],['ypp','Profitable years (share of last ten)','pct0',-1,'Profitable years'],['sga','Selling costs, share of sales','pct',1,'SG&A / sales'],['cd','Cash to debt','x2',-1],['ea','Equity, share of assets','pct0',-1,'Equity/assets'],['dEb','Debt to EBITDA','x',1],['qk','Quick ratio','x2',-1],['cashr','Cash ratio','x2',-1],['ben','Beneish M-score','x2',1,'Beneish M'],['dso','Days sales outstanding','n0',1,'Days sales'],['dio','Days of inventory','n0',1,'Days inventory'],['dpo','Days payable','n0',-1],['sh1','Share count change, 1 year','pct',1,'Shares 1y'],['sh3','Share count change a year, 3 years','pct',1,'Shares 3y'],['bby','Buyback yield','pct',-1]];
   // (a fifth item is a shorter name for the heading row; the list to tick uses the full one)
   var CM={};COLS.forEach(function(c){CM[c[0]]=c});
   // the price changes sit together in the list to tick, under one "Change" heading
@@ -342,7 +344,7 @@
     if(kind==='chart'){if(!has(x.ta)&&!has(x.ew))return none;
       return '<td class="num tr-chart"'+lab+'>'+(has(x.ta)?tag(+x.ta,x.tan||(x.ta>0?'Bullish':x.ta<0?'Bearish':'Neutral')):'')+(has(x.ew)?' '+tag(+x.ew,x.ewn||(x.ew>0?'Wave up':x.ew<0?'Wave down':'Wave unclear')):'')+'</td>'}
     if(!has(v))return none;v=+v;
-    var t=kind==='n0'?String(Math.round(v)):kind==='x'?v.toFixed(1):kind==='pct'?v.toFixed(1)+'%':kind==='pct2'?v.toFixed(2)+'%':kind==='chg'?'<span class="'+(v>0?'up':v<0?'dn':'')+'">'+signed(v,1)+'</span>':String(v);
+    var t=kind==='n0'?String(Math.round(v)):kind==='usd'?'$'+v.toFixed(2):kind==='x2'?v.toFixed(2):kind==='pct0'?Math.round(v)+'%':kind==='x'?v.toFixed(1):kind==='pct'?v.toFixed(1)+'%':kind==='pct2'?v.toFixed(2)+'%':kind==='chg'?'<span class="'+(v>0?'up':v<0?'dn':'')+'">'+signed(v,1)+'</span>':String(v);
     return '<td class="num"'+lab+'>'+t+'</td>';
   }
   // the list of columns to tick

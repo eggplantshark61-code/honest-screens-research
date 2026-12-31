@@ -65,7 +65,9 @@
   var COLS = [['co', 'Company', 'name'], ['pt', 'Price then', 'money'], ['sc', 'Score', 'score'], ['news', 'Latest company news', 'news'],
     ['sec', 'Sector', 'text'], ['mc', 'Market value', 'big'], ['ov', 'Scorecard (of 100)', 'n0'], ['rS', 'Strength rank', 'n0'], ['rP', 'Profit rank', 'n0'], ['rG', 'Growth rank', 'n0'], ['rV', 'Value rank', 'n0'], ['rM', 'Momentum rank', 'n0'],
     ['saf', 'Safety (1 safest)', 'n0'], ['pe', 'P/E', 'x'], ['ps', 'P/S', 'x'], ['yld', 'Dividend yield', 'pct2'], ['roic', 'Return on capital', 'pct'], ['fs', 'Piotroski (0 to 9)', 'n0'], ['d1', '1 day', 'chg'], ['m3', '3 months', 'chg'], ['m6', '6 months', 'chg'], ['y1', '1 year', 'chg'],
-    ['d', 'Discount to projected price', 'chg'], ['ch', 'Chart reading', 'chart'], ['nu', 'Neural 1.0 bullish score', 'n0'], ['nd', 'Neural 1.0 bearish score', 'n0']];
+    ['d', 'Discount to projected price', 'chg'], ['ch', 'Chart reading', 'chart'], ['nu', 'Neural 1.0 bullish score', 'n0'], ['nd', 'Neural 1.0 bearish score', 'n0'],
+    // more of the Screener's figures (research spending, and the rest of the stock page's own), once the scan has saved them
+    ['rd', 'R&D share of sales', 'pct'], ['rdg', 'R&D growth a year, 3 years', 'chg'], ['evRev', 'EV to revenue', 'x'], ['ey', 'Earnings yield', 'pct'], ['eps', 'Earnings per share', 'usd'], ['dps', 'Dividend per share', 'usd'], ['fcf1', 'Free cash flow growth, 1 year', 'chg'], ['fcf3', 'Free cash flow growth, 3 years', 'chg'], ['ypp', 'Profitable years (share of last ten)', 'pct0'], ['sga', 'Selling costs, share of sales', 'pct'], ['cd', 'Cash to debt', 'x2'], ['ea', 'Equity, share of assets', 'pct0'], ['dEb', 'Debt to EBITDA', 'x'], ['qk', 'Quick ratio', 'x2'], ['cashr', 'Cash ratio', 'x2'], ['ben', 'Beneish M-score', 'x2'], ['dso', 'Days sales outstanding', 'n0'], ['dio', 'Days of inventory', 'n0'], ['dpo', 'Days payable', 'n0'], ['sh1', 'Share count change, 1 year', 'pct'], ['sh3', 'Share count change a year, 3 years', 'pct'], ['bby', 'Buyback yield', 'pct']];
   var CM = {}; COLS.forEach(function (c) { CM[c[0]] = c; });
   var CHG = { d1: 1, m3: 1, m6: 1, y1: 1 };   // the price changes sit together in the list to tick, under one "Change" heading
   var OWN = { co: 1, pt: 1, sc: 1, news: 1 }, DEF = ['co', 'pt', 'sc'], MAXC = 8, CKEY = 'hs.n2.cols', colsMem = null;
@@ -103,7 +105,7 @@
     if (kind === 'chart') { if (!has(f.ta) && !has(f.ew)) return none;
       return '<td class="r">' + (has(f.ta) ? tagOf(+f.ta, f.tan || (f.ta > 0 ? 'Bullish' : f.ta < 0 ? 'Bearish' : 'Neutral')) : '') + (has(f.ew) ? ' ' + tagOf(+f.ew, f.ewn ? 'Wave ' + f.ewn : (f.ew > 0 ? 'Wave up' : f.ew < 0 ? 'Wave down' : 'Wave unclear')) : '') + '</td>'; }
     v = f[k]; if (!has(v) || isNaN(+v)) return none; v = +v;
-    return '<td class="r">' + (kind === 'n0' ? String(Math.round(v)) : kind === 'x' ? v.toFixed(1) : kind === 'pct' ? v.toFixed(1) + '%' : kind === 'pct2' ? v.toFixed(2) + '%' : kind === 'big' ? big(v) : kind === 'chg' ? '<span class="' + (v > 0 ? 'n2-up' : v < 0 ? 'n2-dn' : '') + '">' + pctOf(v) + '</span>' : String(v)) + '</td>';
+    return '<td class="r">' + (kind === 'n0' ? String(Math.round(v)) : kind === 'usd' ? '$' + v.toFixed(2) : kind === 'x2' ? v.toFixed(2) : kind === 'pct0' ? Math.round(v) + '%' : kind === 'x' ? v.toFixed(1) : kind === 'pct' ? v.toFixed(1) + '%' : kind === 'pct2' ? v.toFixed(2) + '%' : kind === 'big' ? big(v) : kind === 'chg' ? '<span class="' + (v > 0 ? 'n2-up' : v < 0 ? 'n2-dn' : '') + '">' + pctOf(v) + '</span>' : String(v)) + '</td>';
   }
   // ---- "Chart-confirmed": the network's best 24 of the week, put in a second order. A stock whose chart patterns AND
   // Elliott wave are both bullish (the Screener's chart reading) goes first; the others follow in the network's own order;
