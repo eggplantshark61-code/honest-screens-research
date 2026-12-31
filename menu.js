@@ -127,14 +127,14 @@
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', href: 'research.html', page: 'research.html' },
       { label: 'Updates', href: 'updates.html', page: 'updates.html' },
-      { label: 'Neural 1.0', href: 'neural.html', page: 'neural.html' },
-      { label: 'Neural 2.0 Beta', href: 'neural2.html', page: 'neural2.html' },
       { label: 'Recent', href: 'recent.html', page: 'recent.html' }
     ] },
-    // every screen in one place: the members' Screener and Top ranked list first, then the free screens under their own "Free" mark
+    // every screen in one place: the members' Screener, the Top ranked list and the two Neural lists first, then the free screens under their own "Free" mark
     { label: 'Screener', icon: 'search', key: 'screener', sub: [
       { label: 'Screener', href: 'screener.html', page: 'screener.html' },
       { label: 'Top ranked stocks', href: 'top.html', page: 'top.html' },
+      { label: 'Neural 1.0', href: 'neural.html', page: 'neural.html' },
+      { label: 'Neural 2.0 Beta', href: 'neural2.html', page: 'neural2.html' },
       { free: true },
       { label: 'All free screens', href: 'screens.html', page: 'screens.html' },
       { label: 'High Piotroski', href: 'screen-piotroski.html', page: 'screen-piotroski.html' },
@@ -150,8 +150,8 @@
 
   var openGroups = {};
   if (page === 'portfolio.html' || page === 'stock.html' || page === 'model.html') openGroups.portfolio = true;
-  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'neural.html' || page === 'neural2.html' || page === 'recent.html') openGroups.research = true;
-  if (page === 'top.html' || page === 'screener.html' || page === 'screens.html' || page.indexOf('screen-') === 0) openGroups.screener = true;
+  if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'recent.html') openGroups.research = true;
+  if (page === 'top.html' || page === 'screener.html' || page === 'neural.html' || page === 'neural2.html' || page === 'screens.html' || page.indexOf('screen-') === 0) openGroups.screener = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
   var SECTION_GROUP = { updates: 'research', method: 'home' };
 
@@ -196,6 +196,8 @@
 
   var side = document.createElement('aside');
   side.className = 'hs-side';
+  // the menu's headings (Home, Dashboard, Portfolio, Research, Screener and the rest) are set in bold; the pages listed under them stay lighter
+  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:var(--text,#111a2e)}'; document.head.appendChild(st); })();
   side.id = 'hsSide';
   side.innerHTML = build();
 
