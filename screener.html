@@ -410,8 +410,10 @@
   function unit(k){return M[k].kind==='cap'?1000:1}
   function message(html){document.getElementById('scBody').innerHTML='<p class="tr-msg">'+html+'</p>'}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
-  function restore(){
-    try{var s=JSON.parse(localStorage.getItem(KEY)||'null');if(!s||typeof s!=='object')return;
+  function restore(){try{take(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){}}
+  // settings from somewhere else (the saved ones, or the AI screener's) are checked figure by figure before they are used
+  function take(s){
+    try{if(!s||typeof s!=='object')return;
       state.q=typeof s.q==='string'?s.q.slice(0,40):'';state.sec=typeof s.sec==='string'?s.sec:'';state.hide=s.hide!==false;
       state.filters=(Array.isArray(s.filters)?s.filters:[]).filter(function(f){return f&&M[f.k]}).slice(0,12).map(function(f){return {k:f.k,min:has(f.min)?+f.min:null,max:has(f.max)?+f.max:null}});
       if(s.sort&&(M[s.sort.k]||s.sort.k==='n'))state.sort={k:s.sort.k,dir:s.sort.dir===1?1:-1};
@@ -471,7 +473,7 @@
   function options(sel){return GROUPS.map(function(g){return '<optgroup label="'+esc(g[0])+'">'+g[1].map(function(x){return '<option value="'+x[0]+'"'+(x[0]===sel?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')+'</optgroup>'}).join('')}
   function frame(){
     var secs={};rows.forEach(function(r){if(r.sec)secs[r.sec]=(secs[r.sec]||0)+1});
-    var h='<div class="sc-box">'+
+    var h='<div class="sc-box"><div id="scAi"></div>'+
       '<div class="sc-row"><input type="search" id="scQ" placeholder="Ticker, company or industry" maxlength="40" value="'+esc(state.q)+'" aria-label="Ticker, company or industry">'+
         '<select id="scSec" aria-label="Sector"><option value="">All sectors</option>'+Object.keys(secs).sort().map(function(s){return '<option value="'+esc(s)+'"'+(s===state.sec?' selected':'')+'>'+esc(s)+' ('+secs[s]+')</option>'}).join('')+'</select>'+
         '<label class="sc-check"><input type="checkbox" id="scHide"'+(state.hide?' checked':'')+'> Hide companies whose figures need a second look</label></div>'+
@@ -488,6 +490,7 @@
       '<div class="sc-count" id="scCount"></div><details class="sc-cols" id="scCols"><summary>Edit columns</summary><div class="sc-cols-box" id="scColsBox"></div></details><div id="scTable"></div>';
     document.getElementById('scBody').innerHTML=h;
     filterRows();colsBox();
+    try{document.dispatchEvent(new CustomEvent('hs-screener-ready'))}catch(e){}   // the AI screener's box (ai-screener.js) is drawn into #scAi
   }
   function filterRows(){
     document.getElementById('scFilters').innerHTML=state.filters.map(function(f,i){
@@ -568,6 +571,19 @@
       '<div class="sc-cols-grid">'+GROUPS.map(function(g){return '<div><h5>'+esc(g[0])+'</h5>'+g[1].filter(function(x){return x[0]!=='p'&&x[0]!=='ov'}).map(function(x){return one(x[0],x[2])}).join('')+(g[0]==='Chart reading'&&hasCharts?one('cr','Chart (pattern and wave)'):'')+'</div>'}).join('')+'</div>';
   }
   function changed(reset){if(reset!==false)shownN=STEP;save();draw();colsBox()}
+  // For the AI screener (ai-screener.js): the figures this page can filter on, the settings in force, and a way to
+  // put a whole set of settings in at once. It goes through the same checks as the saved settings.
+  window.HSScreener={
+    fields:function(){var out=[];if(!rows)return out;GROUPS.forEach(function(g){g[1].forEach(function(x){var k=x[0];if(rows.some(function(o){return has(o[k])}))out.push({k:k,name:x[1],dir:x[4]})})});return out},
+    sectors:function(){var m={};(rows||[]).forEach(function(r){if(r.sec)m[r.sec]=1});return Object.keys(m).sort()},
+    charts:function(){return hasCharts},
+    presets:function(){return PRESETS.map(function(p,i){return {i:i,name:p[0],about:p[4]||'',off:!!((p[6]&&!hasNeural)||(p[5]&&!hasBargain))}})},
+    get:function(){return JSON.parse(JSON.stringify(state))},
+    set:function(s){if(!rows||!s||typeof s!=='object')return null;take(s);
+      if(state.sec&&!rows.some(function(r){return r.sec===state.sec}))state.sec='';if(!hasCharts){state.ta=0;state.ew=0}
+      var q=document.getElementById('scQ'),sec=document.getElementById('scSec'),hd=document.getElementById('scHide');if(q)q.value=state.q;if(sec)sec.value=state.sec;if(hd)hd.checked=state.hide;
+      filterRows();changed();return matches().length}
+  };
   var body=document.getElementById('scBody'),typing=null;
   body.addEventListener('input',function(e){
     var t=e.target;
@@ -643,5 +659,6 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <script src="members.js"></script>
+<script src="ai-screener.js"></script>
 </body>
 </html>
