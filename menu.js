@@ -84,7 +84,8 @@
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     mark: '<path d="M4 6h16M7 12h10M10 18h4"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
-    star: '<path d="m12 4 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8L12 4Z"/>'
+    star: '<path d="m12 4 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8L12 4Z"/>',
+    pie: '<path d="M11 4.6a8 8 0 1 0 8.4 8.4H11V4.6Z"/><path d="M14.5 3.6a7.4 7.4 0 0 1 5.9 5.9h-5.9V3.6Z"/>'
   };
   function svg(name, cls) {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '>' + ICON[name] + '</svg>';
@@ -144,7 +145,7 @@
       { label: 'Walter Schloss', href: 'screen-walter-schloss.html', page: 'screen-walter-schloss.html' },
       { label: 'Kirkpatrick bargain', href: 'screen-kirkpatrick.html', page: 'screen-kirkpatrick.html' }
     ] },
-    { label: 'Stats', icon: 'bars', href: home('stats-section'), id: 'stats-section' },
+    { label: 'Stats', icon: 'pie', href: home('stats-section'), id: 'stats-section' },
     { label: 'Sign up', icon: 'plus', href: home('signup'), id: 'signup' }
   ];
 
@@ -196,8 +197,8 @@
 
   var side = document.createElement('aside');
   side.className = 'hs-side';
-  // the menu's headings (Home, Dashboard, Portfolio, Research, Screener and the rest) are set in bold; the pages listed under them stay lighter
-  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:var(--text,#111a2e)}'; document.head.appendChild(st); })();
+  // the menu's headings (Home, Dashboard, Portfolio, Research, Screener and the rest) are set in bold black, icon and all; the pages listed under them stay lighter
+  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item,.hs-side .hs-item.on{color:#000}.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:#000}'; document.head.appendChild(st); })();
   side.id = 'hsSide';
   side.innerHTML = build();
 
