@@ -214,7 +214,7 @@
   .chk p{font-size:.88rem;color:var(--muted)}
   .scards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:44px}
   /* the sections are panes that can be put in another order; the button for it sits at the top right */
-  .sarr{float:right;margin-left:14px;line-height:1.2}.spane{min-width:0}
+  .sarr{float:right;margin-left:14px;line-height:1.2}.crumbs a.swl{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line,#b8c2d6);border-radius:6px;background:var(--card,#fff);color:var(--text,#111a2e);font-size:13px;font-weight:600;text-decoration:none;margin-right:0}.crumbs a.swl:hover{border-color:var(--blue,#1d4ed8);color:var(--blue,#1d4ed8)}.spane{min-width:0}
   /* about the company */
   .tcard.pad.about{margin-bottom:32px;padding:16px 18px}.about-text{font-size:.94rem;line-height:1.6;max-width:940px;margin:0 0 14px}
   .about-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 22px;margin:0}
@@ -504,7 +504,7 @@
     </div>
 
     <div id="stockContent" style="display:none">
-      <div class="crumbs"><span id="sArrange" class="sarr"></span><a href="portfolio.html" id="backLink">&larr; Back to the portfolio</a><span id="otherHoldings"></span></div>
+      <div class="crumbs"><span id="sArrange" class="sarr"></span><a href="watchlist.html" id="sWatch" class="sarr swl" title="Add this stock to your watchlist" onclick="var t=(location.hash||'').replace(/^#/,'').toUpperCase();if(/^[A-Z][A-Z.\-]{0,7}$/.test(t))this.href='watchlist.html?add='+encodeURIComponent(t)">+ Watchlist</a><a href="portfolio.html" id="backLink">&larr; Back to the portfolio</a><span id="otherHoldings"></span></div>
       <div class="step-nav" id="stepNav" hidden></div>
       <div id="stockBody"><p class="state">Loading&hellip;</p></div>
     </div>

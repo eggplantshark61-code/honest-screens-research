@@ -83,7 +83,8 @@
     fold: '<path d="m14 6-6 6 6 6"/><path d="M19 5v14"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     mark: '<path d="M4 6h16M7 12h10M10 18h4"/>',
-    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+    star: '<path d="m12 4 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8L12 4Z"/>'
   };
   function svg(name, cls) {
     return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '>' + ICON[name] + '</svg>';
@@ -117,9 +118,11 @@
     ] },
     { label: 'Dashboard', icon: 'bars', href: 'dashboard.html', page: 'dashboard.html' },
     { label: 'Portfolio', icon: 'layers', key: 'portfolio', sub: [
-      { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' }
+      { label: 'Overview', href: 'portfolio.html', page: 'portfolio.html' },
+      { label: 'Model dashboard', href: 'model.html', page: 'model.html' }
     ] },
     { label: 'My portfolio', icon: 'wallet', href: 'paper.html', page: 'paper.html' },
+    { label: 'Watchlist', icon: 'star', href: 'watchlist.html', page: 'watchlist.html' },
     { label: 'Markets', icon: 'pulse', href: 'markets.html', page: 'markets.html' },
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', href: 'research.html', page: 'research.html' },
@@ -146,7 +149,7 @@
   ];
 
   var openGroups = {};
-  if (page === 'portfolio.html' || page === 'stock.html') openGroups.portfolio = true;
+  if (page === 'portfolio.html' || page === 'stock.html' || page === 'model.html') openGroups.portfolio = true;
   if (page === 'updates.html' || page === 'research.html' || page === 'report.html' || page === 'neural.html' || page === 'neural2.html' || page === 'recent.html') openGroups.research = true;
   if (page === 'top.html' || page === 'screener.html' || page === 'screens.html' || page.indexOf('screen-') === 0) openGroups.screener = true;
   // sections of the home page that have no menu link of their own, and the group they belong to
@@ -645,7 +648,7 @@
   if (typeof document === 'undefined') return;
   var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
   // hover-card.js: for members, a chart with its reading and a few lines about the company when the pointer rests on a stock's name in a list
-  if (/^(top|screener|neural|neural2|screens|screen-[a-z0-9-]+|paper|portfolio)(\.html)?$/.test(page) && !document.querySelector('script[src^="hover-card.js"]')) { var hv = document.createElement('script'); hv.src = 'hover-card.js'; hv.defer = true; document.head.appendChild(hv); }
+  if (/^(top|screener|neural|neural2|screens|screen-[a-z0-9-]+|paper|portfolio|model|watchlist)(\.html)?$/.test(page) && !document.querySelector('script[src^="hover-card.js"]')) { var hv = document.createElement('script'); hv.src = 'hover-card.js'; hv.defer = true; document.head.appendChild(hv); }
   if (!/^(top|screener|neural|neural2|screens|screen-[a-z0-9-]+)(\.html)?$/.test(page)) return;
   // live-rows.js: in market hours, the latest price for the rows on screen in the members' lists
   if (/^(top|screener|neural2)(\.html)?$/.test(page) && !document.querySelector('script[src^="live-rows.js"]')) { var l = document.createElement('script'); l.src = 'live-rows.js'; l.defer = true; document.head.appendChild(l); }
