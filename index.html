@@ -407,6 +407,11 @@
     .trust-stats{grid-template-columns:1fr}
     .review-grid{grid-template-columns:1fr}
   }
+  /* what a member gets, in the sign-up section */
+  .mem-list{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px;max-width:860px;margin:0 0 26px;padding:0;font-size:.95rem;line-height:1.5}
+  .mem-list li{position:relative;padding-left:26px}
+  .mem-list li::before{content:'';position:absolute;left:2px;top:.42em;width:12px;height:7px;border-left:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(-45deg);opacity:.85}
+  @media(max-width:700px){.mem-list{grid-template-columns:minmax(0,1fr)}}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -444,7 +449,7 @@
     <p class="lead">I build quantitative stock screens and pair them with technical and Elliott Wave analysis — with every price target confirmed across multiple independent sources. Educational research, not advice.</p>
     <div class="cta">
       <a href="research.html" class="btn btn-p">View Research</a>
-      <a href="#about" class="btn btn-s">About Me</a>
+      <a href="#signup" class="btn btn-s">Sign Up</a>
     </div>
    </div>
    <!-- a picture only: an example screen with made-up figures, drawn in the page -->
@@ -633,8 +638,8 @@
   <div class="wrap">
     <div class="reveal">
       <div class="kicker">Trusted by</div>
-      <h2>Real readers, real clients</h2>
-      <p class="sec-sub">A quick pulse-check on who's actually here, plus client reviews imported directly from both of my Thumbtack Pro listings — unedited, good and bad.</p>
+      <h2>What readers and clients say</h2>
+      <p class="sec-sub">How long the research has been published and how many people visit, plus client reviews imported directly from both of my Thumbtack Pro listings — unedited, good and bad.</p>
     </div>
 
     <div class="trust-stats reveal">
@@ -650,7 +655,7 @@
       </div>
     </div>
 
-    <h3 style="font-size:1.25rem;font-weight:800;margin:56px 0 26px;text-align:center">What clients say</h3>
+    <h3 style="font-size:1.25rem;font-weight:800;margin:56px 0 26px;text-align:center">Client reviews</h3>
     <div class="review-grid reveal">
       <div class="rev-card">
         <div class="rev-stars">★★★★★</div>
@@ -806,6 +811,14 @@
     <div class="kicker">Sign Up</div>
     <h2>Become a member</h2>
     <p class="sec-sub">Create your account to open the tracked portfolio, the research reports, the stock screener and the charts. Membership is <span class="pr" style="display:inline-block;background:#fff;border-radius:999px;padding:1px 10px;white-space:nowrap;line-height:1.5"><s style="color:#111;text-decoration-color:#dc2626;text-decoration-thickness:2px">$250</s> <b class="pr-now" style="color:#15803d">$175</b></span> for 6 months or <span class="pr" style="display:inline-block;background:#fff;border-radius:999px;padding:1px 10px;white-space:nowrap;line-height:1.5"><s style="color:#111;text-decoration-color:#dc2626;text-decoration-thickness:2px">$500</s> <b class="pr-now" style="color:#15803d">$299</b></span> for 1 year. Pay by card and your access starts right away.</p>
+    <ul class="mem-list" aria-label="What a member gets">
+      <li>The tracked model portfolio, with every position and closed trade</li>
+      <li>Research reports and updates as they are published</li>
+      <li>The stock screener, its ready-made screens and the Top ranked list</li>
+      <li>A page for any US-listed stock: chart reading, Elliott wave count, scorecard and fair value</li>
+      <li>The Neural 1.0 and Neural 2.0 Beta lists</li>
+      <li>The research dashboard, the heat map and a practice portfolio of your own</li>
+    </ul>
     <a href="signup.html" class="btn btn-p">Sign up now</a>
     <a href="screens.html" class="btn btn-s">Try the free screens first</a>
   </div>
