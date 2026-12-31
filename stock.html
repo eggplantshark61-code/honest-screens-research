@@ -178,6 +178,11 @@
   /* in the bar at the top of the page, under the recent stocks: Previous at the far left, Next at the far right */
   .hs-search .step-nav{margin:8px 0 0}
   .hs-search .step{padding:6px 13px;font-size:.84rem}
+  /* the way back to the list, on its own line under Previous and Next in the pinned bar */
+  .hs-search .back-nav{margin:6px 0 0;font-size:.86rem;line-height:1.35}
+  .hs-search .back-nav a{color:var(--blue,#1d4ed8);font-weight:600;text-decoration:underline;text-decoration-color:rgba(29,78,216,.35);text-underline-offset:3px}
+  .hs-search .back-nav a:hover{color:var(--navy,#0a1c4e)}
+  .oh-lab{display:none}html.hs-back-pinned .oh-sep{display:none}html.hs-back-pinned .oh-lab{display:inline;color:var(--muted)}
   .state{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:34px 30px;color:var(--muted)}
   .state h3{color:var(--text);font-size:1.25rem;margin-bottom:10px}
   .state p{margin-top:10px;line-height:2.4}
@@ -541,7 +546,15 @@
     else if(/[?&]from=screen(&|$)/.test(location.search)){b.setAttribute('href','screener.html');b.innerHTML='&larr; Back to the screener';}
     else if(/[?&]from=neural(&|$)/.test(location.search)){b.setAttribute('href','neural.html');b.innerHTML='&larr; Back to Neural screens';}
     else if(/[?&]from=neural2(&|$)/.test(location.search)){b.setAttribute('href','neural2.html');b.innerHTML='&larr; Back to Neural 2.0';}
-    else if(/[?&]from=recent(&|$)/.test(location.search)){b.setAttribute('href','recent.html');b.innerHTML='&larr; Back to Recent';}}catch(e){}})();
+    else if(/[?&]from=recent(&|$)/.test(location.search)){b.setAttribute('href','recent.html');b.innerHTML='&larr; Back to Recent';}
+    else{
+      // no list named in the address: the page this one was opened from decides (only this site's own pages, by file name)
+      var ref='';try{var u=new URL(document.referrer);if(u.origin===location.origin)ref=(u.pathname.split('/').pop()||'index.html').toLowerCase().replace(/\.html$/,'')}catch(e2){ref=''}
+      var FROM={watchlist:['watchlist.html','the watchlist'],paper:['paper.html','My portfolio'],model:['model.html','the model dashboard'],dashboard:['dashboard.html','the dashboard'],screener:['screener.html','the screener'],top:['top.html','Top ranked stocks'],
+        neural:['neural.html','Neural screens'],neural2:['neural2.html','Neural 2.0'],recent:['recent.html','Recent'],screens:['screens.html','the free screens'],research:['research.html','Research'],updates:['updates.html','Updates'],markets:['markets.html','Markets']};
+      var f=FROM[ref]||(/^screen-[a-z0-9-]+$/.test(ref)?[ref+'.html','the screen']:null);
+      if(f){b.setAttribute('href',f[0]);b.innerHTML='&larr; Back to '+f[1];}
+    }}catch(e){}})();
   // the day's change, next to the price: "+$1.50 (+0.60%) on the day"
   function dayHtml(d){
     var y=d&&d.day;if(!y||!has(y.pct)||!has(y.chg))return '';
@@ -1150,6 +1163,11 @@
     var box=document.getElementById('stepNav');if(!box)return;
     // the buttons live in the bar pinned at the top (menu.js builds it), on their own line under the recent tickers, so they stay in view while the page scrolls
     var bar=document.querySelector('.hs-search');if(bar&&box.parentNode!==bar)bar.appendChild(box);
+    // the way back to the list this stock was opened from sits on the line under Previous and Next, in the same pinned bar
+    var bl=document.getElementById('backLink');
+    if(bar&&bl&&!bar.hidden){var bn=document.getElementById('backNav');if(!bn){bn=document.createElement('div');bn.id='backNav';bn.className='back-nav'}
+      if(bn.parentNode!==bar||bn.previousElementSibling!==box){if(box.nextSibling)bar.insertBefore(bn,box.nextSibling);else bar.appendChild(bn)}
+      if(bl.parentNode!==bn)bn.appendChild(bl);document.documentElement.classList.add('hs-back-pinned')}
     if(!/^[A-Z][A-Z.\-]{0,7}$/.test(t)){box.hidden=true;box.innerHTML='';return}
     var a=trailVisit(t),prev=a.length>=2?a[a.length-2]:null,i=-1,h='';
     for(var k=0;k<list.length;k++)if(list[k].t===t){i=k;break}
@@ -1169,7 +1187,7 @@
       var list=(idx&&idx.stocks)||[];
       if(idx&&idx.checked){var c=new Date(idx.checked);document.getElementById('lastChecked').textContent=MONTHS[c.getMonth()]+' '+c.getDate()+', '+c.getFullYear()}
       else document.getElementById('lastChecked').textContent='not yet';
-      document.getElementById('otherHoldings').innerHTML=list.length?' &middot; '+list.map(function(s){return s.t===t?'<b>'+esc(s.t)+'</b>':'<a href="stock.html#'+esc(s.t)+'">'+esc(s.t)+'</a>'}).join(' '):'';
+      document.getElementById('otherHoldings').innerHTML=list.length?'<span class="oh-sep"> &middot; </span><span class="oh-lab">Holdings: </span>'+list.map(function(s){return s.t===t?'<b>'+esc(s.t)+'</b>':'<a href="stock.html#'+esc(s.t)+'">'+esc(s.t)+'</a>'}).join(' '):'';
       stepNav(t,list);
       if(!/^[A-Z][A-Z.\-]{0,7}$/.test(t)){
         document.title='Holding summaries — Honest Screens';
