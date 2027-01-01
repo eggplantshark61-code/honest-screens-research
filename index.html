@@ -115,6 +115,10 @@
   header.hero .stats{margin-top:44px}
   header.hero .stat{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.17);box-shadow:none}
   header.hero .stat p{color:#c3d1f2}
+  /* Sign up, top right of the hero, for visitors who are not signed in: the same blue button as the dashboard's top bar */
+  .hero-join{position:absolute;top:22px;right:26px;z-index:3;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 18px;border:1px solid #1d5fe0;border-radius:6px;background:#1d5fe0;color:#fff;font-size:.86rem;font-weight:700;text-decoration:none;box-shadow:0 10px 24px -12px rgba(0,0,0,.7)}
+  .hero-join:hover{background:#1554d1;border-color:#1554d1;color:#fff}
+  .hero-join[hidden]{display:none}
   .hero-art{display:flex;justify-content:center;align-items:center;height:560px;pointer-events:none;user-select:none}
   .hp{position:relative;flex:0 0 auto;width:272px;height:556px;padding:9px;border-radius:44px;background:#0a0f1e;
     transform:perspective(1500px) rotateY(-17deg) rotateX(7deg) rotateZ(7deg);
@@ -455,6 +459,7 @@
 <script src="menu.js"></script>
 
 <header class="hero">
+  <a class="hero-join" id="heroJoin" href="signup.html">Sign up</a>
   <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
   <div class="wrap">
    <div class="hero-top">
@@ -1190,6 +1195,8 @@
 <script src="members.js"></script>
 <script>
 /* background videos: muted loops; they stay still for visitors who ask for less motion */
+// the hero's Sign up button is for visitors: it goes away once auth.js says someone is signed in
+(function(){ var j=document.getElementById('heroJoin'); if(!j) return; function set(on){ j.hidden=!!on; } try{ if(window.HSAuth&&window.HSAuth.session) set(true); }catch(e){} document.addEventListener('hs-auth',function(e){ set(e.detail&&e.detail.signedIn); }); })();
 (function(){ var v=document.querySelectorAll('video.sec-vid'), calm=false; try{calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
   for(var i=0;i<v.length;i++){ v[i].muted=true; v[i].loop=true; if(calm){ v[i].removeAttribute('autoplay'); try{v[i].pause()}catch(e){} } else { var p=v[i].play&&v[i].play(); if(p&&p.catch)p.catch(function(){}); } } })();
 </script>
