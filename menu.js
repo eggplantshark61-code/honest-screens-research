@@ -164,7 +164,7 @@
   // the Honest Screens mark (the site's own logo: a slanted H in three pieces), drawn in the page so it stays sharp at any size
   var MARK = '<svg class="hs-h" viewBox="0 0 247 307" aria-hidden="true"><path d="M81 0 0 49v133l81-42zM246 0l-81 49v50l81-41zM245 80 0 203v103l81-51v-53l84-40v143l80-50z"/></svg>';
   function build() {
-    var h = '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + MARK + '</span>Honest Screens</a>';
+    var h = '<a class="hs-logo" href="dashboard.html" title="Dashboard"><span class="hs-mark">' + MARK + '</span>Honest Screens</a>';
     // on a wide screen the menu can be folded down to a strip of icons
     h += '<button type="button" class="hs-fold" id="hsFold" aria-controls="hsSide" aria-expanded="true" aria-label="Collapse the menu" title="Collapse the menu">' + svg('fold') + '</button>';
     h += '<div class="hs-list" role="navigation" aria-label="Main menu">';
@@ -209,7 +209,7 @@
   top.className = 'hs-top';
   // the menu button comes first, at the left of the bar, with the logo beside it
   top.innerHTML = '<button type="button" class="hs-burger" id="hsBurger" aria-label="Open the menu" aria-expanded="false" aria-controls="hsSide">' + svg('menu') + '</button>' +
-    '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + MARK + '</span>Honest Screens</a>';
+    '<a class="hs-logo" href="dashboard.html" title="Dashboard"><span class="hs-mark">' + MARK + '</span>Honest Screens</a>';
 
   var scrim = document.createElement('div');
   scrim.className = 'hs-scrim';
