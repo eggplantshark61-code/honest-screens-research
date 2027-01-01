@@ -349,6 +349,12 @@
   }
   @media(max-width:640px){.sc-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sc-tile{padding:10px 10px}.sc-tile b{font-size:1.05rem}.sc-tile small{display:block;margin:0}.sc-name{font-size:1.2rem}.sc-tabs{gap:0 14px}.sc-tabs button{font-size:.82rem}}
   @media(prefers-reduced-motion:reduce){.sc-side{transition:none}}
+  /* on wide screens the results scroll inside their own card, so the heading row stays pinned at the top of the card
+     however far down or across the list goes */
+  @media(min-width:1041px){
+    #scTable .tcard,#scTable .tcard.hs-pin{overflow:auto!important;max-height:calc(100vh - 128px)}
+    #scTable .pt.sc thead th{position:sticky;top:0;z-index:3;background:var(--soft,#f3f6fb);box-shadow:inset 0 -1px 0 var(--line)}
+  }
   /* less room above the screener, so the filters and the first results are on the screen when the page opens */
   body>header{padding:30px 0 16px}
   body>header h1{font-size:clamp(1.7rem,3.4vw,2.3rem);margin:6px 0 8px;letter-spacing:-.8px}

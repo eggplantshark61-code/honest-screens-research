@@ -161,8 +161,10 @@
   var FREE_MARK = '<p class="hs-new" style="display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--meta,var(--muted))">' +
     '<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 7px;border-radius:999px;background:#e4f5ee;color:#0b7a55;letter-spacing:.5px">' +
     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.5V4.5h8l9 9-8 8-9-9Z"/><circle cx="8" cy="9" r="1.3"/></svg>Free</span>screens</p>';
+  // the Honest Screens mark (the site's own logo: a slanted H in three pieces), drawn in the page so it stays sharp at any size
+  var MARK = '<svg class="hs-h" viewBox="0 0 247 307" aria-hidden="true"><path d="M81 0 0 49v133l81-42zM246 0l-81 49v50l81-41zM245 80 0 203v103l81-51v-53l84-40v143l80-50z"/></svg>';
   function build() {
-    var h = '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + svg('mark') + '</span>Honest Screens</a>';
+    var h = '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + MARK + '</span>Honest Screens</a>';
     // on a wide screen the menu can be folded down to a strip of icons
     h += '<button type="button" class="hs-fold" id="hsFold" aria-controls="hsSide" aria-expanded="true" aria-label="Collapse the menu" title="Collapse the menu">' + svg('fold') + '</button>';
     h += '<div class="hs-list" role="navigation" aria-label="Main menu">';
@@ -199,7 +201,7 @@
   var side = document.createElement('aside');
   side.className = 'hs-side';
   // the menu's headings (Home, Dashboard, Portfolio, Research, Screener and the rest) are set in bold black, icon and all, and so is the title of the small panel that opens beside an icon; the pages listed under them stay lighter, and a ticker in those lists takes the colour of the rest of its line
-  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item,.hs-side .hs-item.on{color:#000}.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:#000}.hs-side .hs-sub a b,.hs-side .hs-sub a.on b,html .hs-fly a b,html .hs-fly a.on b{color:inherit}html.hs-menu div.hs-top{justify-content:flex-start;gap:12px}.hs-top .hs-burger{flex:none}html .hs-fly .hs-fly-h{font-weight:800;color:#000}'; document.head.appendChild(st); })();
+  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item,.hs-side .hs-item.on{color:#000}.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:#000}.hs-side .hs-sub a b,.hs-side .hs-sub a.on b,html .hs-fly a b,html .hs-fly a.on b{color:inherit}html.hs-menu div.hs-top{justify-content:flex-start;gap:12px}.hs-top .hs-burger{flex:none}html .hs-fly .hs-fly-h{font-weight:800;color:#000}html .hs-mark{background:none;border-radius:0;width:26px;height:30px}html .hs-mark svg.hs-h{width:24px;height:30px;stroke:none;fill:#0c38ef}html .hs-top .hs-logo,html .hs-side .hs-logo{color:#071240}'; document.head.appendChild(st); })();
   side.id = 'hsSide';
   side.innerHTML = build();
 
@@ -207,7 +209,7 @@
   top.className = 'hs-top';
   // the menu button comes first, at the left of the bar, with the logo beside it
   top.innerHTML = '<button type="button" class="hs-burger" id="hsBurger" aria-label="Open the menu" aria-expanded="false" aria-controls="hsSide">' + svg('menu') + '</button>' +
-    '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + svg('mark') + '</span>Honest Screens</a>';
+    '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + MARK + '</span>Honest Screens</a>';
 
   var scrim = document.createElement('div');
   scrim.className = 'hs-scrim';
