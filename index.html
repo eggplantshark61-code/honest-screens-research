@@ -115,10 +115,12 @@
   header.hero .stats{margin-top:44px}
   header.hero .stat{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.17);box-shadow:none}
   header.hero .stat p{color:#c3d1f2}
-  /* Sign up: the same blue button as the dashboard's top bar. Top right of the hero on wide screens; beside the menu button in the top bar on phones and tablets */
+  /* Sign up: the same blue button as the dashboard's top bar, pinned at the top of the page. Phones and tablets: in the top bar beside the menu button. Wide screens: at the right of the members' search bar, or fixed in the top right corner when that bar is not shown */
   .hero-join{position:absolute;top:22px;right:26px;z-index:3;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 18px;border:1px solid #1d5fe0;border-radius:6px;background:#1d5fe0;color:#fff;font-size:.86rem;font-weight:700;text-decoration:none;box-shadow:0 10px 24px -12px rgba(0,0,0,.7)}
   .hero-join:hover{background:#1554d1;border-color:#1554d1;color:#fff}
   .hero-join[hidden]{display:none}
+  header.hero>.hero-join{position:fixed;z-index:56}
+  .hs-search>.hero-join{top:15px;right:24px;box-shadow:none}
   .hs-top .hero-join{position:static;flex:none;margin-left:auto;margin-right:10px;min-height:36px;padding:0 13px;font-size:.82rem;box-shadow:none}
   .hs-top .hs-logo{white-space:nowrap}
   @media(max-width:350px){.hs-top .hero-join{margin-right:8px;padding:0 9px;font-size:.76rem}html .hs-top .hs-logo{font-size:.9rem}}
@@ -1198,11 +1200,17 @@
 <script src="members.js"></script>
 <script>
 /* background videos: muted loops; they stay still for visitors who ask for less motion */
-// the Sign up button: in the corner of the hero on wide screens, and in the top bar beside the menu button on phones and tablets (where that bar is shown)
+// the Sign up button stays pinned at the top of the page, wherever the pinned bar is:
+//   phones and tablets: in the top bar, beside the menu button;  wide screens, members: at the right of the search bar;
+//   wide screens, visitors (no bar): fixed in the top right corner
 (function(){ var j=document.getElementById('heroJoin'), hero=document.querySelector('header.hero'); if(!j||!hero) return;
-  function place(){ var top=document.querySelector('.hs-top'), burger=top&&top.querySelector('.hs-burger'), bar=false; try{ bar=!!burger&&getComputedStyle(top).display!=='none'; }catch(e){}
-    if(bar){ if(j.parentNode!==top) top.insertBefore(j,burger); } else if(j.parentNode!==hero){ hero.insertBefore(j,hero.firstChild); } }
-  place(); window.addEventListener('resize',place); window.addEventListener('orientationchange',place); window.addEventListener('load',place); document.addEventListener('hs-auth',place); })();
+  function shown(el){ try{ return !!el&&!el.hidden&&getComputedStyle(el).display!=='none'; }catch(e){ return false; } }
+  function place(){ var top=document.querySelector('.hs-top'), burger=top&&top.querySelector('.hs-burger'), find=document.getElementById('hsSearch');
+    if(burger&&shown(top)){ if(j.parentNode!==top) top.insertBefore(j,burger); }
+    else if(shown(find)){ if(j.parentNode!==find) find.appendChild(j); }
+    else if(j.parentNode!==hero){ hero.insertBefore(j,hero.firstChild); } }
+  place(); window.addEventListener('resize',place); window.addEventListener('orientationchange',place); window.addEventListener('load',place); document.addEventListener('hs-auth',function(){ place(); setTimeout(place,0); });
+  try{ var f=document.getElementById('hsSearch'); if(f&&window.MutationObserver) new MutationObserver(place).observe(f,{attributes:true,attributeFilter:['hidden']}); }catch(e){} })();
 (function(){ var v=document.querySelectorAll('video.sec-vid'), calm=false; try{calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}
   for(var i=0;i<v.length;i++){ v[i].muted=true; v[i].loop=true; if(calm){ v[i].removeAttribute('autoplay'); try{v[i].pause()}catch(e){} } else { var p=v[i].play&&v[i].play(); if(p&&p.catch)p.catch(function(){}); } } })();
 </script>
