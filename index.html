@@ -160,10 +160,10 @@
     .hp{transform:rotateZ(5deg)}
     header.hero .stats{margin-top:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
   }
-  @media(max-width:520px){
+  @media(max-width:560px){
     header.hero .stats{gap:12px}
-    header.hero .stat{padding:16px}
-    header.hero .stat h3{font-size:1.4rem;line-height:1.1}
+    header.hero .stat{padding:16px 14px}
+    header.hero .stat h3{font-size:clamp(1rem,4.9vw,1.4rem);line-height:1.15;overflow-wrap:anywhere}
   }
   .btn{padding:14px 28px;border-radius:12px;font-weight:700;font-size:1rem;cursor:pointer;border:0;transition:transform .15s,box-shadow .2s;display:inline-block}
   .btn-p{background:var(--grad);color:#08101f;box-shadow:0 10px 30px -8px rgba(124,92,255,.6)}
