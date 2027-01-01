@@ -363,6 +363,45 @@ tr.wl-ed .wl-grow{flex:1 1 220px}tr.wl-ed .wl-grow input{width:100%}
 .wl-prefs label{display:flex;flex-direction:column;gap:5px;font-size:.8rem;color:var(--muted,#4a5777)}
 .wl-prefs input[type=text]{font:inherit;font-size:.92rem;padding:8px 10px;border:1px solid var(--line,#d5deee);border-radius:9px;background:var(--card,#fff);color:var(--text,#111a2e);width:170px}
 .wl-prefs .wl-check{flex-direction:row;align-items:center;gap:8px;font-size:.88rem;color:var(--text,#111a2e);flex-basis:100%}
+/* ---- the sections as small panes, two to a row, that can be put in any order ("Arrange", panes.js) ---- */
+.wl-arr{float:right;margin:0 0 10px 12px}
+.wl-panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;clear:both;margin:0 0 14px}
+.wl-pane{min-width:0}
+.wl-pane.full{grid-column:1 / -1}
+.wl-pane .px-card{margin:0;height:100%;padding:12px 14px;border-radius:14px}
+.wl-pane .px-head h3,.wl-pane .pp-h h3{font-size:.98rem}
+.wl-pane .px-sub{font-size:.76rem;margin:0 0 8px}
+.wl-pane .pp-h{margin:0 0 6px}
+.wl-pane .pp-h span{font-size:.74rem}
+.wl-pane .hs-t{font-size:.8rem}
+.wl-pane .hs-t th,.wl-pane .hs-t td{padding:5px 10px}
+.wl-pane .hs-t th{font-size:.64rem}
+.wl-pane .px-plot svg{max-height:236px}
+.wl-pane .wl-reps li{padding:5px 0;font-size:.84rem}
+.wl-pane .wl-reps span{font-size:.72rem}
+.wl-pane .wl-notes{min-height:84px;font-size:.86rem;padding:9px 11px}
+.wl-pane .px-note{font-size:.76rem}
+@media(min-width:1240px){.wl-panes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.wl-panes{grid-template-columns:minmax(0,1fr)}}
+/* less room above and around the list, so the list and its panes are on the screen together */
+.wrap.wl-wide{max-width:1440px}
+.wl-wide .lock-card{max-width:1092px;margin-left:auto;margin-right:auto}
+body>header{padding:30px 0 14px}
+body>header h1{font-size:clamp(1.7rem,3.4vw,2.3rem);margin:6px 0 8px;letter-spacing:-.8px}
+body>header .lead{font-size:.96rem;max-width:920px}
+body>header .asof{margin-top:10px}
+body>header+section{padding-top:16px}
+#wlBody .pp-bar{margin:0 0 10px}
+#wlBody>.pp-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 14px;margin:0 0 12px}
+#wlBody>.pp-form h3{font-size:.95rem;margin:0}
+#wlBody>.pp-form .pp-row{align-items:center}
+#wlBody>.pp-form .pp-row label{display:flex;align-items:center;gap:8px;margin:0}
+#wlBody>.pp-form .pp-quote{margin:0;font-size:.8rem}
+.wl-pane .wl-al small,.wl-pane .hs-t td.inv small{font-size:.7rem}
+.wl-pane .hs-t td{line-height:1.25;padding-top:4px;padding-bottom:4px}
+.wl-pane .hs-t .pp-btn{padding:3px 11px;font-size:.74rem;min-height:0}
+.wl-pane.full .px-card.wl-alerts{padding:8px 14px}
+.wl-pane .wl-alerts li{padding-top:4px;padding-bottom:4px;font-size:.84rem}
 .wl-notes{display:block;width:100%;font:inherit;font-size:.93rem;line-height:1.5;padding:12px 14px;border:1px solid var(--line,#d5deee);border-radius:12px;background:var(--card,#fff);color:var(--text,#111a2e);resize:vertical;min-height:110px}
 .px-note a,.tr-msg a{color:var(--blue,#1d4ed8);text-decoration:underline}
 </style>
@@ -401,7 +440,7 @@ tr.wl-ed .wl-grow{flex:1 1 220px}tr.wl-ed .wl-grow input{width:100%}
 </header>
 
 <section>
-  <div class="wrap">
+  <div class="wrap wl-wide">
 
     <div class="lock-card" id="topLock">
       <div class="lock-icon">&#128274;</div>
@@ -415,6 +454,7 @@ tr.wl-ed .wl-grow{flex:1 1 220px}tr.wl-ed .wl-grow input{width:100%}
     </div>
 
     <div id="topContent" data-nosnippet style="display:none">
+      <div class="wl-arr"><span id="wlArrange"></span></div>
       <div id="wlBody"><p class="tr-msg">Loading your watchlists&hellip;</p></div>
     </div>
 
@@ -472,6 +512,7 @@ tr.wl-ed .wl-grow{flex:1 1 220px}tr.wl-ed .wl-grow input{width:100%}
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <script src="members.js"></script>
+<script src="panes.js"></script>
 <script src="watchlist.js"></script>
 </body>
 </html>

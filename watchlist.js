@@ -168,6 +168,26 @@
   // ------------------------------------------------------------------ the page
   function card(title, sub, inner, right) { return '<div class="px-card"><div class="px-head"><h3>' + title + '</h3>' + (right || '') + '</div>' + (sub ? '<p class="px-sub">' + sub + '</p>' : '') + inner + '</div>'; }
   function meter(v) { return v === null || v === undefined || !num(v) ? '<span class="wl-mut">&ndash;</span>' : '<span class="wl-meter" title="' + Math.round(+v) + ' of 10"><b>' + Math.round(+v) + '</b><i><u style="width:' + Math.max(0, Math.min(100, +v * 10)) + '%"></u></i></span>'; }
+  // The sections under the list's controls become panes the reader can put in their own order ("Arrange", panes.js).
+  // They are set two to a row and kept small, so that most of the page fits on one screen.
+  function panes() {
+    var box = document.createElement('div'), first = null, n = 0, two = body.querySelector('.px-two');
+    var cards = [].slice.call(body.children).concat(two ? [].slice.call(two.children) : []);
+    box.id = 'wlPanes'; box.className = 'wl-panes'; box.setAttribute('data-panes-key', 'hs.panes.watchlist'); box.setAttribute('data-panes-host', '#wlArrange');
+    function byTitle(t) { return cards.filter(function (c) { var h3 = c.classList && c.classList.contains('px-card') ? c.querySelector('.px-head h3') : null; return h3 && h3.textContent === t; })[0]; }
+    function add(key, title, full, els) { els = els.filter(Boolean); if (!els.length) return; if (!first) { first = els[0]; first.parentNode.insertBefore(box, first); }
+      var p = document.createElement('div'); p.className = 'wl-pane' + (full ? ' full' : ''); p.setAttribute('data-pane', key); p.setAttribute('data-pane-title', title); els.forEach(function (e) { p.appendChild(e); }); box.appendChild(p); n++; }
+    var head = body.querySelector('.pp-h');
+    add('alerts', 'Alerts reached', true, [byTitle('Alerts reached')]);
+    add('list', 'The watchlist', true, head ? [head, head.nextElementSibling] : []);
+    add('chart', 'Chart comparison', false, [byTitle('Chart comparison')]);
+    add('research', 'Recent research', false, [byTitle('Recent research')]);
+    add('prefs', 'Alert preferences', false, [byTitle('Alert preferences')]);
+    add('notes', 'Notes', false, [byTitle('Notes')]);
+    if (two && !two.children.length && two.parentNode) two.parentNode.removeChild(two);
+    var host = document.getElementById('wlArrange'); if (host) host.style.display = n > 1 ? '' : 'none';
+    if (n && window.HSPanes) try { window.HSPanes.mount(box); } catch (e) {}
+  }
   function draw() {
     if (!body || !S.lists) return;
     var L = list(), h = '', asOf = document.getElementById('wlAsOf');
@@ -236,6 +256,7 @@
     }
     h += '<p class="tr-foot">A watchlist is a list for your own research. It is not a recommendation, and nothing on this page is investment advice. Prices can be late.</p>';
     body.innerHTML = h;
+    panes();
   }
   // drawing again while someone is typing: what they typed, and where the cursor was, are put back
   function redraw() {

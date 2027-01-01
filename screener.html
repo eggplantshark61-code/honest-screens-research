@@ -39,6 +39,10 @@
 
   /* PAGE HEADER */
   header{position:relative;padding:74px 0 40px;overflow:hidden}
+  /* a pale moving picture behind the page heading, with its drawing at the right so the heading reads at the left */
+  .hdr-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center;z-index:0;pointer-events:none}
+  .has-hdr-vid .blob{display:none}
+  @media(max-width:760px){.hdr-vid{opacity:.4}}
   .blob{position:absolute;border-radius:50%;filter:blur(90px);z-index:0}
   .b1{width:460px;height:460px;background:#7c5cff;top:-260px;right:-120px;opacity:.42}
   .b2{width:340px;height:340px;background:#22d3ee;top:-220px;left:-140px;opacity:.22}
@@ -262,6 +266,99 @@
   .sc-hint{font-size:.82rem;color:var(--muted);margin-top:10px;line-height:1.5}
   @media(max-width:1040px){.pt.sc td.num{text-align:right}.sc-filter{grid-template-columns:minmax(0,1fr) 84px 84px 36px}}
   @media(max-width:560px){.sc-box{padding:16px 14px}.sc-filter{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px}.sc-filter select{grid-column:1 / -1}}
+  /* ---- the filter sidebar: the filters in their own card at the left, the results beside it; a slide-in panel on phones and tablets ---- */
+  .wrap.sc-wide{max-width:1520px}
+  .sc-wide .lock-card{max-width:1092px;margin-left:auto;margin-right:auto}
+  .sc-lay{display:grid;grid-template-columns:296px minmax(0,1fr);gap:22px;align-items:start}
+  .sc-main{min-width:0}
+  .sc-side{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px 0;position:sticky;top:112px;max-height:calc(100vh - 128px);overflow-y:auto;overscroll-behavior:contain}
+  .sc-side-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+  .sc-side-head h3{font-size:1.08rem;font-weight:800;margin:0}
+  .sc-side-head h3 span{color:var(--muted)}
+  .sc-side-x{display:none;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:9px;width:34px;height:34px;font-size:1.2rem;line-height:1;cursor:pointer}
+  .sc-sec{margin-bottom:14px}
+  .sc-flab{display:block;font-size:.8rem;color:var(--muted);margin:0 0 6px}
+  .sc-side input[type=search],.sc-side input[type=number],.sc-side select{font:inherit;font-size:.86rem;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);min-width:0;width:100%}
+  .sc-side input:focus,.sc-side select:focus{outline:2px solid var(--cyan);outline-offset:1px}
+  .sc-side .sc-filter{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px;gap:8px;margin:0 0 12px;padding:0 0 12px;border-bottom:1px dashed var(--line)}
+  .sc-side .sc-filter select{grid-column:1 / -1;font-weight:700}
+  .sc-side .sc-x{height:35px}
+  .sc-add{display:block;width:100%;font:inherit;font-size:.88rem;font-weight:700;padding:10px;border-radius:10px;border:0;background:color-mix(in srgb,var(--cyan) 11%,transparent);color:var(--cyan);cursor:pointer;margin:2px 0 14px}
+  .sc-add:hover{background:color-mix(in srgb,var(--cyan) 18%,transparent)}
+  .sc-acc{border-top:1px solid var(--line)}
+  .sc-acc summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;font-size:.9rem;font-weight:600}
+  .sc-acc summary::-webkit-details-marker{display:none}
+  .sc-acc summary::after{content:"+";font-size:1.15rem;line-height:1;color:var(--muted);font-weight:400}
+  .sc-acc[open] summary::after{content:"\2212"}
+  .sc-acc summary:hover{color:var(--cyan)}
+  .sc-acc .sc-presets{padding:0 0 12px;gap:6px}
+  .sc-acc .sc-presets button{font-size:.78rem;padding:5px 10px;font-weight:600;text-align:left}
+  .sc-acc .sc-hint{margin:0 0 10px}
+  .sc-side .sc-segs{display:block;padding:0 0 4px}
+  .sc-side .sc-seg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;font-size:.82rem}
+  .sc-side .sc-check{padding:12px 0;border-top:1px solid var(--line);font-size:.82rem;align-items:flex-start}
+  .sc-side .sc-check input{margin-top:3px}
+  .sc-side>.sc-hint{margin:0 0 12px;font-size:.76rem}
+  .sc-side-foot{position:sticky;bottom:0;background:var(--card);padding:12px 0 14px;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .sc-show{font:inherit;font-weight:700;font-size:.9rem;padding:10px;border:0;border-radius:10px;background:var(--cyan);color:#fff;cursor:pointer}
+  .sc-show:hover{filter:brightness(1.08)}
+  .sc-side-foot .sc-btn{border-radius:10px}
+  .sc-scrim{display:none}
+  .sc-name{font-size:1.45rem;font-weight:800;letter-spacing:-.3px;margin:0 0 12px}
+  .sc-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
+  .sc-tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+  .sc-tile span{display:block;font-size:.78rem;color:var(--muted)}
+  .sc-tile b{font-size:1.4rem;font-weight:800;line-height:1.25}
+  .sc-tile small{color:var(--muted);font-size:.76rem;margin-left:6px;font-weight:400}
+  .sc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0 0 10px;border-bottom:1px solid var(--line)}
+  .sc-tabs{display:flex;flex-wrap:wrap;gap:0 20px;flex:1 1 auto}
+  .sc-tabs button{font:inherit;font-size:.88rem;font-weight:600;color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:9px 0;margin-bottom:-1px;cursor:pointer}
+  .sc-tabs button:hover{color:var(--text)}
+  .sc-tabs button.on{color:var(--cyan);border-bottom-color:var(--cyan)}
+  .sc-open{display:none;font:inherit;font-size:.84rem;font-weight:700;padding:7px 14px;border-radius:10px;border:0;background:var(--cyan);color:#fff;cursor:pointer}
+  .sc-bar .sc-cols{margin:0 0 6px}
+  .sc-bar .sc-cols summary{border-radius:10px}
+  .sc-bar .sc-cols[open]{flex:1 0 100%;margin-bottom:12px}
+  .sc-main .sc-count{margin:0 0 8px}
+  .sc-main .sc-count b{font-size:.95rem}
+  .sc-main .sc-count span{font-size:.84rem}
+  /* the results, set smaller so that more companies fit on the screen */
+  table.pt.sc{font-size:.8rem}
+  .pt.sc th,.pt.sc td{padding:6px 7px}
+  .pt.sc th{font-size:.68rem}
+  .pt.sc td{line-height:1.3}
+  .pt.sc td.inv small{font-size:.7rem;line-height:1.25}
+  table.pt.sc.many{font-size:.77rem}
+  .pt.sc .tr-score{font-size:.9rem}
+  .sc-co{display:flex;align-items:center;gap:9px;min-width:0}
+  .sc-co>span{min-width:0;display:block}
+  .sc-av{flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:.74rem;font-weight:800;color:#fff;background:var(--c,#475569)}
+  .sc-rank{display:inline-block;min-width:32px;text-align:center;font-weight:800;padding:2px 7px;border-radius:7px;background:var(--soft,#eef2f8)}
+  .sc-rank.good{color:#0a7d4f;background:#def5ea}
+  .sc-rank.fair{color:#1d4ed8;background:#e6edfd}
+  .sc-rank.weak{color:#b4232c;background:#fde8ea}
+  @media(max-width:1040px){
+    .sc-lay{display:block}
+    .sc-side{position:fixed;left:0;top:0;bottom:0;z-index:90;width:min(340px,90vw);max-height:none;border-radius:0;border:0;border-right:1px solid var(--line);transform:translateX(-103%);visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s;box-shadow:0 0 60px -10px rgba(23,42,110,.45)}
+    html.sc-drawer .sc-side{transform:none;visibility:visible;transition:transform .22s ease}
+    html.sc-drawer .sc-scrim{display:block;position:fixed;inset:0;z-index:89;background:rgba(23,31,56,.42)}
+    .sc-side-x,.sc-open{display:inline-block}
+    .sc-av{display:none}
+  }
+  @media(max-width:640px){.sc-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sc-tile{padding:10px 10px}.sc-tile b{font-size:1.05rem}.sc-tile small{display:block;margin:0}.sc-name{font-size:1.2rem}.sc-tabs{gap:0 14px}.sc-tabs button{font-size:.82rem}}
+  @media(prefers-reduced-motion:reduce){.sc-side{transition:none}}
+  /* less room above the screener, so the filters and the first results are on the screen when the page opens */
+  body>header{padding:30px 0 16px}
+  body>header h1{font-size:clamp(1.7rem,3.4vw,2.3rem);margin:6px 0 8px;letter-spacing:-.8px}
+  body>header .lead{font-size:.96rem;max-width:920px}
+  body>header .asof{margin-top:10px}
+  body>header+section{padding-top:18px}
+  /* the "+ My portfolio" button (table-tools.js) shows at the right of the name when the row is pointed at, so it does not add a line to every row */
+  @media(min-width:1041px) and (hover:hover){
+    .pt.sc td.inv{position:relative}
+    .pt.sc td.inv .tt-add{position:absolute;right:4px;top:50%;transform:translateY(-50%);margin:0;background:var(--card,#fff);opacity:0;pointer-events:none}
+    .pt.sc tr:hover td.inv .tt-add,.pt.sc td.inv .tt-add:focus{opacity:1;pointer-events:auto}
+  }
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -288,7 +385,8 @@
 </nav>
 <script src="menu.js"></script>
 
-<header>
+<header class="has-hdr-vid">
+  <video class="hdr-vid" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"><source src="head-screener.mp4" type="video/mp4"></video>
   <div class="blob b1"></div><div class="blob b2"></div>
   <div class="wrap">
     <div class="kicker">Research</div>
@@ -299,7 +397,7 @@
 </header>
 
 <section>
-  <div class="wrap">
+  <div class="wrap sc-wide">
 
     <div class="lock-card" id="screenLock">
       <div class="lock-icon">&#128274;</div>
@@ -480,21 +578,35 @@
   function options(sel){return GROUPS.map(function(g){return '<optgroup label="'+esc(g[0])+'">'+g[1].map(function(x){return '<option value="'+x[0]+'"'+(x[0]===sel?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')+'</optgroup>'}).join('')}
   function frame(){
     var secs={};rows.forEach(function(r){if(r.sec)secs[r.sec]=(secs[r.sec]||0)+1});
-    var h='<div class="sc-box"><div id="scAi"></div>'+
-      '<div class="sc-row"><input type="search" id="scQ" placeholder="Ticker, company or industry" maxlength="40" value="'+esc(state.q)+'" aria-label="Ticker, company or industry">'+
-        '<select id="scSec" aria-label="Sector"><option value="">All sectors</option>'+Object.keys(secs).sort().map(function(s){return '<option value="'+esc(s)+'"'+(s===state.sec?' selected':'')+'>'+esc(s)+' ('+secs[s]+')</option>'}).join('')+'</select>'+
-        '<label class="sc-check"><input type="checkbox" id="scHide"'+(state.hide?' checked':'')+'> Hide companies whose figures need a second look</label></div>'+
-      '<div class="sc-row"><span class="sc-label">Ready-made screens</span><div class="sc-presets" id="scPresets">'+PRESETS.map(function(p,i){return p[5]?'':'<button type="button" data-preset="'+i+'"'+(p[4]?' title="'+esc(p[4])+'"':'')+((p[6]&&!hasNeural)||(p[7]&&!hasRd)?' disabled':'')+'>'+esc(p[0])+'</button>'}).join('')+'</div></div>'+
-      '<div class="sc-row"><span class="sc-label">Bargain screens</span><div class="sc-presets" id="scBargains">'+PRESETS.map(function(p,i){return p[5]?'<button type="button" data-preset="'+i+'" title="'+esc(p[4])+'"'+(hasBargain?'':' disabled')+'>'+esc(p[0])+'</button>':''}).join('')+'</div>'+
-        (hasBargain?'':'<span class="sc-hint" style="margin:0">The bargain screens\' figures arrive with the next weekly update.</span>')+'</div>'+
-      '<div class="sc-row"><span class="sc-label">Chart reading</span><div class="sc-segs" id="scSegs">'+[['ta','Trendlines and patterns'],['ew','Elliott wave']].map(function(x){
+    var acc=function(title,inner,open){return '<details class="sc-acc"'+(open?' open':'')+'><summary>'+title+'</summary>'+inner+'</details>'};
+    var h='<div class="sc-lay"><div class="sc-scrim" id="scScrim"></div>'+
+      // the filters, in their own card: what is in force first, then the ready-made screens and every figure by group
+      '<aside class="sc-side" id="scSide" aria-label="Filters">'+
+        '<div class="sc-side-head"><h3>Filters<span id="scFN"></span></h3><button type="button" class="sc-side-x" id="scSideX" aria-label="Close the filters">&times;</button></div>'+
+        '<div class="sc-sec"><label class="sc-flab" for="scQ">Search</label><input type="search" id="scQ" placeholder="Ticker, company or industry" maxlength="40" value="'+esc(state.q)+'"></div>'+
+        '<div class="sc-sec"><label class="sc-flab" for="scSec">Sector</label><select id="scSec"><option value="">All sectors</option>'+Object.keys(secs).sort().map(function(s){return '<option value="'+esc(s)+'"'+(s===state.sec?' selected':'')+'>'+esc(s)+' ('+secs[s]+')</option>'}).join('')+'</select></div>'+
+        '<div id="scFilters"></div>'+
+        '<button type="button" class="sc-add" id="scAdd">+ Add filter</button>'+
+        acc('Ready-made screens','<div class="sc-presets" id="scPresets">'+PRESETS.map(function(p,i){return p[5]?'':'<button type="button" data-preset="'+i+'"'+(p[4]?' title="'+esc(p[4])+'"':'')+((p[6]&&!hasNeural)||(p[7]&&!hasRd)?' disabled':'')+'>'+esc(p[0])+'</button>'}).join('')+'</div>',true)+
+        acc('Bargain screens','<div class="sc-presets" id="scBargains">'+PRESETS.map(function(p,i){return p[5]?'<button type="button" data-preset="'+i+'" title="'+esc(p[4])+'"'+(hasBargain?'':' disabled')+'>'+esc(p[0])+'</button>':''}).join('')+'</div>'+
+          (hasBargain?'':'<p class="sc-hint">The bargain screens\' figures arrive with the next weekly update.</p>'))+
+        acc('Chart reading','<div class="sc-segs" id="scSegs">'+[['ta','Trendlines and patterns'],['ew','Elliott wave']].map(function(x){
           return '<span class="sc-seg" data-seg="'+x[0]+'">'+x[1]+'<div role="group" aria-label="'+x[1]+'">'+[[0,'Any'],[1,'Bullish'],[-1,'Bearish']].map(function(v){return '<button type="button" data-v="'+v[0]+'"'+(hasCharts?'':' disabled')+'>'+v[1]+'</button>'}).join('')+'</div></span>'}).join('')+'</div>'+
-        (hasCharts?'':'<span class="sc-hint" style="margin:0">Chart readings arrive with the next weekly update.</span>')+'</div>'+
-      '<div class="sc-row" style="display:block"><span class="sc-label">Filters</span><div id="scFilters"></div>'+
-        '<div class="sc-row"><button type="button" class="sc-btn" id="scAdd">+ Add a filter</button><button type="button" class="sc-btn" id="scReset">Clear all</button></div>'+
-        '<p class="sc-hint">Each filter keeps companies whose figure is at least the first number and at most the second. Leave either blank. A company with no figure for a filter is left out. The chart reading is of each stock\'s six-month daily chart at the last weekly update.</p></div>'+
-      '</div>'+
-      '<div class="sc-count" id="scCount"></div><details class="sc-cols" id="scCols"><summary>Edit columns</summary><div class="sc-cols-box" id="scColsBox"></div></details><div id="scTable"></div>';
+          (hasCharts?'':'<p class="sc-hint">Chart readings arrive with the next weekly update.</p>'),state.ta!==0||state.ew!==0)+
+        // every figure, by group: a click adds a filter on it
+        GROUPS.map(function(g){var list=g[1].filter(function(x){return rows.some(function(o){return has(o[x[0]])})});
+          return list.length?acc(esc(g[0]),'<div class="sc-presets">'+list.map(function(x){return '<button type="button" data-addk="'+x[0]+'" title="Add a filter on '+esc(x[1])+'">'+esc(x[2])+'</button>'}).join('')+'</div>'):''}).join('')+
+        '<label class="sc-check"><input type="checkbox" id="scHide"'+(state.hide?' checked':'')+'> Hide companies whose figures need a second look</label>'+
+        '<p class="sc-hint">Each filter keeps companies whose figure is at least the first number and at most the second. Leave either blank. A company with no figure for a filter is left out. The chart reading is of each stock\'s six-month daily chart at the last weekly update.</p>'+
+        '<div class="sc-side-foot"><button type="button" class="sc-show" id="scShow">Show results</button><button type="button" class="sc-btn" id="scReset">Clear all</button></div>'+
+      '</aside>'+
+      '<div class="sc-main"><div id="scAi"></div>'+
+        '<h2 class="sc-name" id="scName"></h2>'+
+        '<div class="sc-tiles" id="scTiles"></div>'+
+        '<div class="sc-bar"><div class="sc-tabs" id="scTabs" role="group" aria-label="Columns to show">'+TABS.map(function(t,i){return '<button type="button" data-tab="'+i+'">'+t[0]+'</button>'}).join('')+'</div>'+
+          '<button type="button" class="sc-open" id="scOpen">Filters</button>'+
+          '<details class="sc-cols" id="scCols"><summary>Columns +</summary><div class="sc-cols-box" id="scColsBox"></div></details></div>'+
+        '<div class="sc-count" id="scCount"></div><div id="scTable"></div></div></div>';
     document.getElementById('scBody').innerHTML=h;
     filterRows();colsBox();
     try{document.dispatchEvent(new CustomEvent('hs-screener-ready'))}catch(e){}   // the AI screener's box (ai-screener.js) is drawn into #scAi
@@ -531,6 +643,28 @@
     return out.slice(0,MAX_EXTRA);
   }
   var CHART_KEYS={bu:1,eu:1,ed:1,ewq:1};
+  // the tabs over the results: each is a ready set of columns (Overview follows the filters, as before)
+  var TABS=[['Overview',null],['Valuation',['pe','pb','ps','pfcf','evEbitda','yld','gp']],['Profitability',['roic','roe','roa','gm','om','nm','fcfm']],['Growth',['rev1','rev3','rev5','ni1','ni3','fcf3','rdg']],['Strength',['de','cur','ic','alt','fs','dfcf','cashr']],['Technicals',['d1','m3','m6','y1','l52','h52','cr']]];
+  function tabCols(i){var t=TABS[i][1];return t?t.filter(function(k){return k==='cr'?hasCharts:(M[k]&&rows.some(function(o){return has(o[k])}))}):null}
+  function tabOn(){if(!state.cols)return 0;for(var i=1;i<TABS.length;i++){var c=tabCols(i);if(c&&c.length===state.cols.length&&c.every(function(k,n){return state.cols[n]===k}))return i}return -1}
+  // which ready-made screen, if any, matches the filters in force
+  function activePreset(){return PRESETS.findIndex(function(p){var c=p[2]||{};return (c.ta||0)===state.ta&&(c.ew||0)===state.ew&&p[1].length===state.filters.length&&p[1].every(function(x,i){var f=state.filters[i];return f.k===x[0]&&(f.min===x[1]||(!has(f.min)&&x[1]===null))&&(f.max===x[2]||(!has(f.max)&&x[2]===null))})})}
+  function median(list,k){var v=list.map(function(r){return r[k]}).filter(has).sort(function(a,b){return a-b});if(!v.length)return null;var m=v.length>>1;return v.length%2?v[m]:(v[m-1]+v[m])/2}
+  var AV=['#475569','#1d4ed8','#0f766e','#b45309','#0e7490','#4338ca','#be123c','#15803d','#7c3aed','#a16207'];
+  function avatar(t){var n=0;for(var i=0;i<t.length;i++)n=(n*31+t.charCodeAt(i))%9973;return '<i class="sc-av" aria-hidden="true" style="--c:'+AV[n%AV.length]+'">'+esc(t.charAt(0))+'</i>'}
+  // the heading over the results, the count beside "Filters", the three tiles and the tab in force
+  function summary(list){
+    var n=state.filters.length+(state.sec?1:0)+(state.q.trim()?1:0)+(state.ta?1:0)+(state.ew?1:0),a=activePreset(),el=function(id){return document.getElementById(id)};
+    if(el('scName'))el('scName').textContent=a>=0&&state.filters.length?PRESETS[a][0]:n?'Custom screen':'All companies';
+    if(el('scFN'))el('scFN').textContent=n?' \u00b7 '+n:'';
+    if(el('scOpen'))el('scOpen').textContent='Filters'+(n?' \u00b7 '+n:'');
+    if(el('scShow'))el('scShow').textContent='Show '+list.length.toLocaleString('en-US')+' result'+(list.length===1?'':'s');
+    if(el('scTiles')){var pe=median(list.filter(function(r){return r.pe>0}),'pe'),roe=median(list,'roe');
+      el('scTiles').innerHTML='<div class="sc-tile"><span>Companies</span><b>'+list.length.toLocaleString('en-US')+'</b><small>of '+rows.length.toLocaleString('en-US')+'</small></div>'+
+        '<div class="sc-tile"><span>Median P/E</span><b>'+(has(pe)?fmt('pe',pe):'&ndash;')+'</b></div>'+
+        '<div class="sc-tile"><span>Median return on equity</span><b>'+(has(roe)?fmt('roe',roe):'&ndash;')+'</b></div>'}
+    var on=tabOn();Array.prototype.forEach.call(document.querySelectorAll('#scTabs button'),function(b){var is=+b.getAttribute('data-tab')===on;b.classList.toggle('on',is);b.setAttribute('aria-pressed',is?'true':'false')});
+  }
   function chartOn(){if(state.cols)return hasCharts&&state.cols.indexOf('cr')>=0;return hasCharts&&(state.ta!==0||state.ew!==0||!!CHART_KEYS[state.sort.k]||state.filters.some(function(f){return CHART_KEYS[f.k]}))}
   function tag(v,text){return '<span class="sc-tag'+(v===1?' up':v===-1?' dn':'')+'">'+(v===1?'&#9650; ':v===-1?'&#9660; ':'')+esc(text)+'</span>'}
   // what the six-month chart shows: the pattern or shape and which way it leans, then the wave under way
@@ -547,6 +681,7 @@
       var va=a[k],vb=b[k],ha=has(va),hb=has(vb);if(ha!==hb)return ha?-1:1;   // companies with no figure go last either way
       return ((va<vb?-1:va>vb?1:0)*dir)||((b.mc||0)-(a.mc||0));
     });
+    summary(list);
     var hidden=state.hide?rows.filter(function(r){return r.q}).length:0;
     document.getElementById('scCount').innerHTML='<div><b>'+list.length.toLocaleString('en-US')+'</b> <span>of '+rows.length.toLocaleString('en-US')+' companies match'+(hidden?' &middot; '+hidden+' hidden for a second look':'')+'</span></div>'+
       '<label class="tr-pick" style="display:block;margin:0">Sort by <select id="scSort">'+['ov','p'].concat(columns()).map(function(c){return '<option value="'+c+'"'+(c===k?' selected':'')+'>'+esc(M[c].short)+'</option>'}).join('')+'<option value="n"'+(k==='n'?' selected':'')+'>Name</option></select></label>';
@@ -557,10 +692,10 @@
     var h='<div class="tcard"><table class="pt sc'+(wide?' many':'')+'"'+(wide?' data-fit-w="'+(960+95*(extra-6))+'"':'')+'><thead><tr>'+th('n','Stock','')+th('p','Price','num')+th('ov','Rank','num')+(withChart?'<th class="num">Chart</th>':'')+cols.map(function(c){return th(c,M[c].short,'num')}).join('')+'</tr></thead><tbody>';
     list.slice(0,shownN).forEach(function(r){
       var light=!has(r.ov)?'':r.ov>=70?'good':r.ov>=40?'fair':'weak',why=r.q?String(r.q).split('').map(function(c){return FLAGS[c]}).filter(Boolean):[];
-      h+='<tr><td class="inv" data-label="Stock"><a href="stock.html?from=screen#'+esc(r.t)+'">'+esc(tidy(r.n)||r.t)+' ('+esc(r.t)+')</a>'+(why.length?'<span class="sc-flag" tabindex="0" title="Worth a second look: '+esc(why.join('; '))+'.">!</span>':'')+
-          '<small>'+(has(r.mc)?cap(r.mc)+' \u00b7 ':'')+esc([r.sec,r.ind].filter(Boolean).join(' \u00b7 '))+'</small></td>'+
+      h+='<tr><td class="inv" data-label="Stock"><span class="sc-co">'+avatar(r.t)+'<span><a href="stock.html?from=screen#'+esc(r.t)+'">'+esc(tidy(r.n)||r.t)+' ('+esc(r.t)+')</a>'+(why.length?'<span class="sc-flag" tabindex="0" title="Worth a second look: '+esc(why.join('; '))+'.">!</span>':'')+
+          '<small>'+(has(r.mc)?cap(r.mc)+' \u00b7 ':'')+esc([r.sec,r.ind].filter(Boolean).join(' \u00b7 '))+'</small></span></span></td>'+
         '<td class="num" data-label="Price">'+fmt('p',r.p)+'</td>'+
-        '<td class="num" data-label="Rank">'+(has(r.ov)?'<span class="tr-light '+light+'"></span>'+r.ov:'<span class="flat">&ndash;</span>')+'</td>'+
+        '<td class="num" data-label="Rank">'+(has(r.ov)?'<span class="sc-rank '+light+'">'+r.ov+'</span>':'<span class="flat">&ndash;</span>')+'</td>'+
         (withChart?'<td class="num sc-chart" data-label="Chart">'+chartCell(r)+'</td>':'')+
         cols.map(function(c){return '<td class="num" data-label="'+esc(M[c].short)+'">'+fmt(c,r[c])+'</td>'}).join('')+'</tr>';
     });
@@ -600,7 +735,7 @@
   });
   // which ready-made screen, if any, is the one in force (its filters and its chart reading), and how the switches stand
   function filterMarks(){
-    var active=PRESETS.findIndex(function(p){var c=p[2]||{};return (c.ta||0)===state.ta&&(c.ew||0)===state.ew&&p[1].length===state.filters.length&&p[1].every(function(x,i){var f=state.filters[i];return f.k===x[0]&&(f.min===x[1]||(!has(f.min)&&x[1]===null))&&(f.max===x[2]||(!has(f.max)&&x[2]===null))})});
+    var active=activePreset();
     Array.prototype.forEach.call(document.querySelectorAll('#scPresets button, #scBargains button'),function(b){b.classList.toggle('on',+b.getAttribute('data-preset')===active)});
     Array.prototype.forEach.call(document.querySelectorAll('#scSegs .sc-seg'),function(g){var v=state[g.getAttribute('data-seg')];Array.prototype.forEach.call(g.querySelectorAll('button'),function(b){var on=+b.getAttribute('data-v')===v;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')})});
   }
@@ -615,6 +750,7 @@
     var row=t.closest?t.closest('.sc-filter'):null;
     if(row&&t.tagName==='SELECT'&&M[t.value]){state.filters[+row.getAttribute('data-i')].k=t.value;filterMarks();changed()}
   });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')document.documentElement.classList.remove('sc-drawer')});
   body.addEventListener('click',function(e){
     var t=e.target,c=function(sel){return t.closest?t.closest(sel):null};
     // a stock is being opened: remember how far down the results the reader was, for the way back
@@ -627,6 +763,15 @@
     if(sg&&!sg.disabled){state[c('.sc-seg').getAttribute('data-seg')]=+sg.getAttribute('data-v');filterMarks();changed();return}
     if(c('#scAdd')){if(state.filters.length<12){var used=state.filters.map(function(f){return f.k}),next=['pe','roic','rev3','de','ov','gp','yld','mc'].filter(function(k){return used.indexOf(k)<0})[0]||'pe';state.filters.push({k:next,min:null,max:null});filterRows();save();var sel=document.querySelector('#scFilters .sc-filter:last-child input');if(sel)sel.focus()}return}
     if(c('#scColsAuto')){state.cols=null;changed(false);return}
+    var tb=c('#scTabs button');
+    if(tb){state.cols=tabCols(+tb.getAttribute('data-tab'));if(state.cols&&!state.cols.length)state.cols=null;changed(false);return}
+    var ak=c('button[data-addk]');
+    if(ak){var key=ak.getAttribute('data-addk'),at=state.filters.findIndex(function(f){return f.k===key});
+      if(at<0&&state.filters.length<12&&M[key]){state.filters.push({k:key,min:null,max:null});at=state.filters.length-1;filterRows();changed()}
+      var box=document.querySelector('#scFilters .sc-filter[data-i="'+at+'"] input');if(box){box.focus();if(box.scrollIntoView)box.scrollIntoView({block:'center'})}return}
+    if(c('#scOpen')){document.documentElement.classList.add('sc-drawer');var x=document.getElementById('scSideX');if(x)x.focus();return}
+    if(c('#scSideX')||c('#scScrim')){document.documentElement.classList.remove('sc-drawer');return}
+    if(c('#scShow')){var was=document.documentElement.classList.contains('sc-drawer');document.documentElement.classList.remove('sc-drawer');var tbl=document.getElementById('scTiles');if(tbl&&tbl.scrollIntoView&&(was||tbl.getBoundingClientRect().top<0||tbl.getBoundingClientRect().top>window.innerHeight*.6))tbl.scrollIntoView({block:'start'});return}
     if(c('#scReset')){state.q='';state.sec='';state.filters=[];state.ta=0;state.ew=0;state.sort={k:'ov',dir:-1};document.getElementById('scQ').value='';document.getElementById('scSec').value='';filterRows();changed();return}
     if(c('.sc-x')){state.filters.splice(+c('.sc-filter').getAttribute('data-i'),1);filterRows();changed();return}
     if(c('#scMore')){shownN+=STEP;changed(false)}
@@ -667,5 +812,6 @@
 <script src="auth.js"></script>
 <script src="members.js"></script>
 <script src="ai-screener.js"></script>
+<script>(function(){var v=document.querySelector('video.hdr-vid');if(!v)return;var calm=false;try{calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){}v.muted=true;v.loop=true;if(calm){v.removeAttribute('autoplay');try{v.pause()}catch(e){}}else{var p=v.play&&v.play();if(p&&p.catch)p.catch(function(){})}})();</script>
 </body>
 </html>

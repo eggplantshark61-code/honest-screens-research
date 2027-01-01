@@ -256,6 +256,44 @@
   #trAsOf b{margin:0 2px}
   .tr-foot{font-size:.82rem;color:var(--muted);margin-top:14px;max-width:920px;line-height:1.55}
   @media(max-width:1040px){.tr-per{display:block;margin-left:0}.tr-pick{display:block;margin-left:0}.tr-how{grid-template-columns:minmax(0,1fr)}.pt.tr td.num{text-align:right}.pt.tr td small.sub{display:inline;margin-left:6px}}
+
+  /* ---- the sections as small panes, up to three to a row, that can be put in any order ("Arrange", panes.js) ---- */
+  .wrap.pp-wide{max-width:1440px}
+  .pp-wide .lock-card{max-width:1092px;margin-left:auto;margin-right:auto}
+  .pp-arr{float:right;margin:0 0 10px 12px}
+  .pp-panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch;clear:both;margin:14px 0}
+  .pp-pane{min-width:0}
+  .pp-pane.full,.pp-pane.two{grid-column:1 / -1}
+  @media(min-width:1240px){.pp-panes{grid-template-columns:repeat(3,minmax(0,1fr))}.pp-pane.two{grid-column:span 2}}
+  @media(max-width:900px){.pp-panes{grid-template-columns:minmax(0,1fr)}}
+  .pp-pane .px-card{margin:0!important;height:100%;padding:12px 14px;border-radius:14px}
+  .pp-pane .px-head h3,.pp-pane .pp-h h3{font-size:.98rem}
+  .pp-pane .pp-h{margin:0 0 6px}
+  .pp-pane .px-sub{font-size:.76rem;margin:0 0 8px}
+  .pp-pane .px-rng button{font-size:.7rem;padding:4px 8px}
+  .pp-pane .px-plot svg{max-height:200px}
+  .pp-pane .px-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;margin-top:8px;padding-top:8px}
+  .pp-pane.full .px-stats,.pp-pane.two .px-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .pp-pane .px-stats span{font-size:.66rem}
+  .pp-pane .px-stats b{font-size:.84rem}
+  .pp-pane .px-alloc{gap:10px 16px}
+  .pp-pane .px-alloc svg{flex:0 0 120px;width:120px;height:120px}
+  .pp-pane .px-leg{font-size:.8rem}
+  .pp-pane .px-rows div{padding:5px 0;font-size:.82rem}
+  .pp-pane .px-box{padding:10px 12px}
+  .pp-pane .px-box h4{font-size:.94rem}
+  .pp-pane .px-price{font-size:1.2rem}
+  .pp-pane .px-grid{gap:6px 10px;margin-top:8px}
+  .pp-pane .px-grid b{font-size:.88rem}
+  .pp-pane .px-bars{font-size:.8rem}
+  .pp-pane .px-note{font-size:.72rem;margin-top:6px}
+  .pp-pane table.pt.pp{font-size:.82rem}
+  .pp-pane .pt.pp th,.pp-pane .pt.pp td{padding-top:6px;padding-bottom:6px}
+  .pp-pane .tr-msg{padding:14px 16px;margin:0}
+  body>header{padding:30px 0 14px}
+  body>header h1{font-size:clamp(1.7rem,3.4vw,2.3rem);margin:6px 0 8px;letter-spacing:-.8px}
+  body>header .lead{font-size:.96rem;max-width:920px}
+  body>header+section{padding-top:16px}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -293,7 +331,7 @@
 </header>
 
 <section>
-  <div class="wrap">
+  <div class="wrap pp-wide">
 
     <div class="lock-card" id="topLock">
       <div class="lock-icon">&#128274;</div>
@@ -307,6 +345,7 @@
     </div>
 
     <div id="topContent" data-nosnippet style="display:none">
+      <div class="pp-arr"><span id="ppArrange"></span></div>
       <div id="trBody"><p class="tr-msg">Loading your portfolios&hellip;</p></div>
     </div>
 
@@ -460,7 +499,30 @@
     if(X){try{h+=X.risk(xs)}catch(e){}}
     h+='<p class="tr-foot">This is practice only: no real money, no brokerage, and no order is ever sent anywhere. Trades fill at the latest price on record for the stock (the last close, or the newest price during market hours, which can be up to 15 minutes old), in whole shares, with no costs or dividends. Selling short adds the sale to your cash and sets the same amount aside, so buying power is your cash less twice what your open shorts were sold for. Started with '+money(P.start_cash)+' on '+esc(when(P.created_at))+'. Nothing here is investment advice.</p>';
     document.getElementById('trBody').innerHTML=h;
+    panes();
     if(window.HSFit&&window.HSFit.refresh)window.HSFit.refresh();
+  }
+  // The sections under the trade ticket become panes the member can put in their own order ("Arrange", panes.js).
+  // They are set up to three to a row and kept small, so that most of the page fits on one screen.
+  function panes(){
+    var body=document.getElementById('trBody'),box=document.createElement('div'),first=null,n=0,under=body.querySelector('.px-under'),two=under?under.querySelector('.px-two'):null;
+    var cards=[].slice.call(body.children).concat(under?[].slice.call(under.children):[],two?[].slice.call(two.children):[]);
+    box.id='ppPanes';box.className='pp-panes';box.setAttribute('data-panes-key','hs.panes.paper');box.setAttribute('data-panes-host','#ppArrange');
+    function byTitle(t){return cards.filter(function(c){var h3=c.classList&&c.classList.contains('px-card')?c.querySelector('.px-head h3'):null;return h3&&h3.textContent===t})[0]}
+    function heads(t){var hd=[].slice.call(body.querySelectorAll('.pp-h')).filter(function(e){var h3=e.querySelector('h3');return e.parentNode===body&&h3&&h3.textContent===t})[0];return hd?[hd,hd.nextElementSibling]:[]}
+    function add(key,title,size,els){els=els.filter(Boolean);if(!els.length)return;if(!first){first=els[0];first.parentNode.insertBefore(box,first)}
+      var p=document.createElement('div');p.className='pp-pane'+(size?' '+size:'');p.setAttribute('data-pane',key);p.setAttribute('data-pane-title',title);els.forEach(function(e){p.appendChild(e)});box.appendChild(p);n++}
+    add('positions','Positions','full',heads('Positions'));
+    add('history','Portfolio value history','',[byTitle('Portfolio value history')]);
+    add('alloc','Asset allocation','',[byTitle('Asset allocation')]);
+    add('summary','Portfolio summary','',[byTitle('Portfolio summary')]);
+    add('detail','Individual position detail','two',[byTitle('Individual position detail')]);
+    add('risk','Risk exposure summary','',[byTitle('Risk exposure summary')]);
+    add('trades','Trades','full',heads('Trades'));
+    if(two&&!two.children.length&&two.parentNode)two.parentNode.removeChild(two);
+    if(under&&!under.children.length&&under.parentNode)under.parentNode.removeChild(under);
+    var host=document.getElementById('ppArrange');if(host)host.style.display=n>1?'':'none';
+    if(n&&window.HSPanes)try{window.HSPanes.mount(box)}catch(e){}
   }
   // the ticket's button and the line under it; these change as the member types, without the boxes being redrawn
   var WORD={buy:'Buy',sell:'Sell',short:'Short',cover:'Cover'};
@@ -564,6 +626,7 @@
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <script src="members.js"></script>
+<script src="panes.js"></script>
 <script src="paper-extras.js"></script>
 </body>
 </html>

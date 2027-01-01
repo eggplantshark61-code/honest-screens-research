@@ -128,7 +128,8 @@
     { label: 'Research', icon: 'doc', key: 'research', sub: [
       { label: 'Reports', href: 'research.html', page: 'research.html' },
       { label: 'Updates', href: 'updates.html', page: 'updates.html' },
-      { label: 'Recent', href: 'recent.html', page: 'recent.html' }
+      { label: 'Recent', href: 'recent.html', page: 'recent.html' },
+        { label: 'Compare stocks', href: 'compare.html', page: 'compare.html' }
     ] },
     // every screen in one place: the members' Screener, the Top ranked list and the two Neural lists first, then the free screens under their own "Free" mark
     { label: 'Screener', icon: 'search', key: 'screener', sub: [
@@ -197,15 +198,16 @@
 
   var side = document.createElement('aside');
   side.className = 'hs-side';
-  // the menu's headings (Home, Dashboard, Portfolio, Research, Screener and the rest) are set in bold black, icon and all; the pages listed under them stay lighter, and a ticker in those lists takes the colour of the rest of its line
-  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item,.hs-side .hs-item.on{color:#000}.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:#000}.hs-side .hs-sub a b,.hs-side .hs-sub a.on b,html .hs-fly a b,html .hs-fly a.on b{color:inherit}'; document.head.appendChild(st); })();
+  // the menu's headings (Home, Dashboard, Portfolio, Research, Screener and the rest) are set in bold black, icon and all, and so is the title of the small panel that opens beside an icon; the pages listed under them stay lighter, and a ticker in those lists takes the colour of the rest of its line
+  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item,.hs-side .hs-item.on{color:#000}.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:#000}.hs-side .hs-sub a b,.hs-side .hs-sub a.on b,html .hs-fly a b,html .hs-fly a.on b{color:inherit}html.hs-menu div.hs-top{justify-content:flex-start;gap:12px}.hs-top .hs-burger{flex:none}html .hs-fly .hs-fly-h{font-weight:800;color:#000}'; document.head.appendChild(st); })();
   side.id = 'hsSide';
   side.innerHTML = build();
 
   var top = document.createElement('div');
   top.className = 'hs-top';
-  top.innerHTML = '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + svg('mark') + '</span>Honest Screens</a>' +
-    '<button type="button" class="hs-burger" id="hsBurger" aria-label="Open the menu" aria-expanded="false" aria-controls="hsSide">' + svg('menu') + '</button>';
+  // the menu button comes first, at the left of the bar, with the logo beside it
+  top.innerHTML = '<button type="button" class="hs-burger" id="hsBurger" aria-label="Open the menu" aria-expanded="false" aria-controls="hsSide">' + svg('menu') + '</button>' +
+    '<a class="hs-logo" href="' + (onHome ? '#top' : 'index.html') + '"><span class="hs-mark">' + svg('mark') + '</span>Honest Screens</a>';
 
   var scrim = document.createElement('div');
   scrim.className = 'hs-scrim';

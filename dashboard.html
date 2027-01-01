@@ -190,6 +190,46 @@
   .foot a{color:#d5def3}.foot a:hover{color:#fff}
   .foot p{margin:0 0 0 auto;max-width:400px;font-size:12px;line-height:1.45}
 
+  /* ---- on wide screens the panes are set smaller and closer together, so more of them are on the screen at once.
+     The charts and the heat map keep their shape, so pointing at them still lines up. ---- */
+  @media(min-width:1181px){
+    .content{gap:10px;padding:12px 16px 18px}
+    .panes{gap:10px}
+    .row{gap:10px}
+    h1{font-size:24px}
+    .lead{font-size:13px}
+    .card{padding:10px 12px}
+    .card h2{font-size:16px}
+    .card .sub{margin:2px 0 8px;font-size:11.5px}
+    .more{font-size:11.5px}
+    .note{padding:8px 0;font-size:12.5px}
+    .tile{padding:8px 12px}
+    .tile .nm{font-size:12px}
+    .tile .big{font-size:19px}
+    .tile .t5{font-size:11.5px}
+    .ctop .px{font-size:17px}
+    .overall{padding:8px 12px;margin:8px 0 10px}
+    .overall span:first-child{font-size:13px}
+    .overall .n b{font-size:24px}
+    .bar .l,.bar .v{font-size:12px}
+    .facts{margin-top:10px;padding-top:8px;font-size:12px;gap:4px 12px}
+    table{font-size:12px}
+    th,td{padding:5px 8px}
+    thead th{padding:5px 8px;font-size:11px}
+    .sect th,.sect td{padding:5px 6px}
+    .rep{padding:6px 0;gap:10px}
+    .rep .th{width:64px;height:42px}
+    .rep b{font-size:13px}
+    .rep small{margin-top:2px;font-size:11px}
+    .mini{padding:6px 10px 2px}
+    .mini .mh{font-size:11.5px}
+    .meth div{padding:0 14px}
+    .meth svg{width:22px;height:22px}
+    .meth h3{margin:4px 0 2px;font-size:14px}
+    .meth p{font-size:12px;line-height:1.4}
+    .lock{padding:10px 12px;font-size:12.5px}
+    .lock.big{padding:26px 16px}
+  }
   @media(max-width:1180px){.r-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.r-21,.r-54,.r-11{grid-template-columns:minmax(0,1fr)}.panes .pane{flex-basis:100%}}
   @media(max-width:860px){
     .app{display:block}

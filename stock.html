@@ -220,6 +220,18 @@
   .scards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:44px}
   /* the sections are panes that can be put in another order; the button for it sits at the top right */
   .sarr{float:right;margin-left:14px;line-height:1.2}.crumbs a.swl{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:1px solid var(--line,#b8c2d6);border-radius:6px;background:var(--card,#fff);color:var(--text,#111a2e);font-size:13px;font-weight:600;text-decoration:none;margin-right:0}.crumbs a.swl:hover{border-color:var(--blue,#1d4ed8);color:var(--blue,#1d4ed8)}.spane{min-width:0}
+  /* ---- on wide screens the sections are small panes, two to a row, so four to six are on the screen at once.
+     Each is drawn at four fifths of its size and scrolls inside itself when it is long; the price chart keeps its full size
+     so that pointing at it still lines up. Phones and tablets keep the one-column page. ---- */
+  @media(min-width:1180px){
+    .wrap:has(#sPanes){max-width:1500px}
+    #sPanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start;clear:both}
+    #sPanes>.spane{min-width:0;zoom:.8;max-height:590px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line,#d5deee);border-radius:18px;background:var(--bg2,#f6f8fc);padding:14px 16px}
+    #sPanes>.spane[data-pane="chart"]{zoom:1;grid-row:span 2;max-height:720px;padding:10px 12px}
+    #sPanes>.spane>.group:first-child,#sPanes>.spane>:first-child{margin-top:0}
+    #sPanes>.spane>:last-child{margin-bottom:0}
+    #sPanes>.spane .group-head{margin-top:0}
+  }
   /* about the company */
   .tcard.pad.about{margin-bottom:32px;padding:16px 18px}.about-text{font-size:.94rem;line-height:1.6;max-width:940px;margin:0 0 14px}
   .about-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 22px;margin:0}
