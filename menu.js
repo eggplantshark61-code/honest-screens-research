@@ -197,8 +197,8 @@
 
   var side = document.createElement('aside');
   side.className = 'hs-side';
-  // the menu's headings (Home, Dashboard, Portfolio, Research, Screener and the rest) are set in bold black, icon and all; the pages listed under them stay lighter
-  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item,.hs-side .hs-item.on{color:#000}.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:#000}'; document.head.appendChild(st); })();
+  // the menu's headings (Home, Dashboard, Portfolio, Research, Screener and the rest) are set in bold black, icon and all; the pages listed under them stay lighter, and a ticker in those lists takes the colour of the rest of its line
+  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item,.hs-side .hs-item.on{color:#000}.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:#000}.hs-side .hs-sub a b,.hs-side .hs-sub a.on b,html .hs-fly a b,html .hs-fly a.on b{color:inherit}'; document.head.appendChild(st); })();
   side.id = 'hsSide';
   side.innerHTML = build();
 
