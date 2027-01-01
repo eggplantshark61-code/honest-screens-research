@@ -716,3 +716,41 @@
   if (window.visualViewport) { window.visualViewport.addEventListener('resize', ask); window.visualViewport.addEventListener('scroll', ask); }
   ask();
 })();
+
+// ---- company logos beside the names in the portfolio tables (Portfolio, Model dashboard, My portfolio), as on the Screener
+// and the ranked lists: a coloured circle with the ticker's first letter, covered by the logo when auth-config.js names a logo
+// service (its "logos" line) and it has one. Wide screens only; a row with no link to a stock page (an option, say) gets none.
+(function () {
+  if (typeof document === 'undefined') return;
+  var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase().replace(/\.html$/, '');
+  if (!/^(portfolio|paper|model)$/.test(page)) return;
+  var TICK = /^[A-Z][A-Z.\-]{0,7}$/, AV = ['#475569', '#1d4ed8', '#0f766e', '#b45309', '#0e7490', '#4338ca', '#be123c', '#15803d', '#7c3aed', '#a16207'], queued = false;
+  var st = document.createElement('style');
+  st.textContent = '.hs-av{display:none;position:absolute;left:10px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;align-items:center;justify-content:center;font-style:normal;font-size:.74rem;font-weight:800;color:#fff;overflow:hidden}.hs-av::before{content:attr(data-l)}' +
+    '.hs-av img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#fff;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line,#dfe5ef)}' +
+    '@media(min-width:1041px){td.hs-hasav{position:relative;padding-left:46px!important}td.hs-hasav>.hs-av{display:inline-flex}}';
+  document.head.appendChild(st);
+  function logoUrl(t) { var u = String((window.HS_AUTH && window.HS_AUTH.logos) || ''); return /^https:\/\/[^\s"'<>]*\{T\}[^\s"'<>]*$/.test(u) ? u.replace('{T}', encodeURIComponent(t)) : ''; }
+  function avatar(t) {
+    var n = 0, i, el = document.createElement('i'), u = logoUrl(t); for (i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 9973;
+    el.className = 'hs-av'; el.setAttribute('aria-hidden', 'true'); el.setAttribute('data-l', t.charAt(0)); el.style.background = AV[n % AV.length];   // the letter is drawn by the style sheet, so it is not part of the cell's text
+    if (u) { var img = document.createElement('img'); img.alt = ''; img.width = 26; img.height = 26; img.loading = 'lazy'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer'; img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); }; img.src = u; el.appendChild(img); }
+    return el;
+  }
+  function run() {
+    queued = false;
+    Array.prototype.forEach.call(document.querySelectorAll('table td.inv'), function (cell) {
+      if (cell.__hsav) return; cell.__hsav = 1;
+      if (cell.querySelector('.hs-av, .tt-av, .sc-av')) return;
+      // the ticker: from the link to the stock's page, or (a closed position has no such link) from the "(TICK)" after the name
+      var a = cell.querySelector('a[href*="stock.html"]'), t = '', tk = cell.querySelector('.tk'), m;
+      if (a) { try { t = decodeURIComponent(String(a.getAttribute('href')).split('#')[1] || '').toUpperCase(); } catch (e) { t = ''; } }
+      else if ((m = /\(([A-Z][A-Z.\-]{0,7})\)/.exec(tk ? tk.textContent : (cell.querySelector('a') || cell).textContent || ''))) t = m[1];
+      if (!TICK.test(t)) return; cell.classList.add('hs-hasav'); cell.insertBefore(avatar(t), cell.firstChild);
+    });
+  }
+  function ask() { if (!queued) { queued = true; (window.requestAnimationFrame || setTimeout)(run); } }
+  try { new MutationObserver(function (list) { for (var i = 0; i < list.length; i++) if (list[i].addedNodes.length) { ask(); return; } }).observe(document.body || document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ask); else ask();
+  window.addEventListener('load', ask);
+})();
