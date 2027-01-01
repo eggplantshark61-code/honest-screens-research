@@ -7,7 +7,20 @@
   var PAGE = (location.pathname.split('/').pop() || 'index.html').toLowerCase().replace(/\.html$/, '');
   var TABLES = 'table.pt.tr:not(.nnl), table.pt.sc, table.n2-tab:not(.n2-plain), table.ps-table', HOSTS = '#trBody, #scBody, #n2List, #psResults';
   var TICK = /^[A-Z][A-Z.\-]{0,7}$/, KEY = 'hs.pin:' + PAGE, state = {};   // state[table key] = { col, dir } for tables this file sorts itself
-  var CSS = '.tt-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;margin:0 0 10px;font-size:.82rem;color:var(--muted,#5b6478)}' +
+  // the company's logo beside its name on Top ranked stocks and the two Neural lists, as on the Screener: a coloured circle with
+  // the ticker's first letter, covered by the logo when auth-config.js names a logo service (its "logos" line) and it has one
+  var LOGO_PAGES = /^(top|neural|neural2)$/, AV = ['#475569', '#1d4ed8', '#0f766e', '#b45309', '#0e7490', '#4338ca', '#be123c', '#15803d', '#7c3aed', '#a16207'];
+  function logoUrl(t) { var u = String((window.HS_AUTH && window.HS_AUTH.logos) || ''); return /^https:\/\/[^\s"'<>]*\{T\}[^\s"'<>]*$/.test(u) ? u.replace('{T}', encodeURIComponent(t)) : ''; }
+  function avatar(t) {
+    var n = 0, i, el = document.createElement('i'), u = logoUrl(t); for (i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 9973;
+    el.className = 'tt-av'; el.setAttribute('aria-hidden', 'true'); el.setAttribute('data-l', t.charAt(0)); el.style.background = AV[n % AV.length];   // the letter is drawn by the style sheet, so it is not part of the cell's text
+    if (u) { var img = document.createElement('img'); img.alt = ''; img.width = 26; img.height = 26; img.loading = 'lazy'; img.decoding = 'async'; img.referrerPolicy = 'no-referrer'; img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); }; img.src = u; el.appendChild(img); }
+    return el;
+  }
+  var CSS = '.tt-av{display:none;position:absolute;left:8px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;align-items:center;justify-content:center;font-style:normal;font-size:.74rem;font-weight:800;color:#fff;overflow:hidden}.tt-av::before{content:attr(data-l)}' +
+    '.tt-av img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#fff;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line,#dfe5ef)}' +
+    '@media(min-width:1041px){td.tt-hasav{position:relative;padding-left:44px!important}td.tt-hasav>.tt-av{display:inline-flex}}' +
+    '.tt-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;margin:0 0 10px;font-size:.82rem;color:var(--muted,#5b6478)}' +
     '.tt-bar label{display:flex;flex-direction:column;gap:3px;font-weight:700}.tt-bar select,.tt-bar input{font:inherit;font-weight:500;padding:7px 9px;border:1px solid var(--line,#dfe5ef);border-radius:9px;background:var(--card,#fff);color:var(--text,#1b2233);min-width:0}' +
     '.tt-bar input{width:104px;text-transform:uppercase}.tt-bar button{font:inherit;font-weight:700;padding:7px 12px;border-radius:9px;border:1px solid var(--line,#dfe5ef);background:var(--card,#fff);color:var(--text,#1b2233);cursor:pointer}' +
     '.tt-bar button:hover{border-color:var(--blue,#2563eb)}.tt-bar .tt-say{align-self:center;font-weight:500}' +
@@ -37,7 +50,11 @@
     try {
       css(); var pin = pinned();
       [].forEach.call(document.querySelectorAll(TABLES), function (table) {
-        var body = table.tBodies[0], head = table.tHead && table.tHead.rows[0]; if (!body || !head || body.rows.length < 5) return;
+        var body = table.tBodies[0], head = table.tHead && table.tHead.rows[0]; if (!body || !head) return;
+        if (LOGO_PAGES.test(PAGE)) [].forEach.call(body.rows, function (r) {
+          if (r.__ttav) return; var a = r.querySelector('a[href*="stock.html"]'), cell = a && a.closest ? a.closest('td') : null, t = cell ? tickerOf(r) : ''; if (!cell || !t) return;
+          r.__ttav = 1; if (cell.querySelector('.tt-av, .sc-av')) return; cell.classList.add('tt-hasav'); cell.insertBefore(avatar(t), cell.firstChild); });
+        if (body.rows.length < 5) return;
         var own = [].slice.call(head.querySelectorAll('button[data-sort]')), pageSelect = table.classList.contains('sc') && document.getElementById('scSort'), k = keyOf(table), st = state[k] || (state[k] = { col: -1, dir: -1 });
         // ---- the order of the rows. Each row remembers where the page first put it, so the listed order can be had back
         // (after "The order as listed", or when a stock is unpinned). A table whose page has no sorting of its own is
@@ -58,8 +75,15 @@
         if (!table.classList.contains('ps-table')) rows.forEach(function (r) { if (r.querySelector('.tt-add')) return; var t = tickerOf(r); if (!t) return; var a = document.createElement('button'); a.type = 'button'; a.className = 'tt-add'; a.setAttribute('data-add', t); a.textContent = '+ My portfolio'; a.title = 'Add ' + t + ' to My portfolio, your practice portfolio, to watch how it does';
           var link = r.querySelector('a[href*="stock.html"]'), cell = link ? link.closest('td') : r.cells[0]; if (cell) { cell.appendChild(document.createTextNode(' ')); cell.appendChild(a); } });
         // ---- the bar
-        var holder = table.parentNode, bar = holder.previousElementSibling && holder.previousElementSibling.classList && holder.previousElementSibling.classList.contains('tt-bar') ? holder.previousElementSibling : null;
-        if (!bar) { bar = document.createElement('div'); bar.className = 'tt-bar'; holder.parentNode.insertBefore(bar, holder); }
+        // On a narrow screen menu.js puts a one-line note straight above the table's card ("The whole table is shown ...") and
+        // keeps it there. The bar belongs above that note: looked for there, and put there, so the two never push each other out
+        // of place (which once added a new bar on every pass).
+        var holder = table.parentNode, prev = holder.previousElementSibling, note = prev && prev.classList && prev.classList.contains('hs-fit-note') ? prev : null;
+        if (note) prev = note.previousElementSibling;
+        var bar = prev && prev.classList && prev.classList.contains('tt-bar') ? prev : null;
+        if (!bar) { bar = document.createElement('div'); bar.className = 'tt-bar'; holder.parentNode.insertBefore(bar, note || holder); }
+        // bars left over from before (none in normal use): only the one nearest the table is kept
+        for (var extra = bar.previousElementSibling; extra && extra.classList && extra.classList.contains('tt-bar'); extra = bar.previousElementSibling) extra.parentNode.removeChild(extra);
         var active = head.querySelector('th[aria-sort="ascending"], th[aria-sort="descending"]'), activeKey = active && active.querySelector('button[data-sort]') ? active.querySelector('button[data-sort]').getAttribute('data-sort') : '', up = own.length ? !!(active && active.getAttribute('aria-sort') === 'ascending') : st.dir > 0;
         var opts = own.length ? own.map(function (b) { return [b.getAttribute('data-sort'), label(b)]; }) : [['-1', 'The order as listed']].concat([].map.call(head.cells, function (th, i) { return [String(i), label(th) || 'Column ' + (i + 1)]; }));
         var sig = JSON.stringify([opts, own.length ? activeKey : st.col, up, pin, !!found, !!pageSelect]);
