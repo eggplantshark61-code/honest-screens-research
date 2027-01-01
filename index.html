@@ -248,6 +248,13 @@
   #about .about>.reveal:first-child h2,#about .about>.reveal:first-child p{color:#fff!important;text-shadow:0 1px 14px rgba(0,0,0,.5)}
   #about .about>.reveal:first-child .kicker{color:#a9d2ff}
   #about .about>.reveal:first-child .chip{color:#fff;border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.08)}
+  /* the Learn section plays honest-learn.mp4 behind it; the three cards keep their own look */
+  #learn{position:relative;overflow:hidden;background:#030817!important}
+  #learn::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,8,26,.34),rgba(3,8,26,.12) 55%,rgba(3,8,26,.3));z-index:1;pointer-events:none}
+  #learn>.wrap{position:relative;z-index:2}
+  #learn .wrap>.reveal:first-child h2,#learn .wrap>.reveal:first-child p{color:#fff!important;text-shadow:0 1px 14px rgba(0,0,0,.55)}
+  #learn .wrap>.reveal:first-child .kicker{color:#a9d2ff}
+  #learn .m{box-shadow:0 18px 50px rgba(0,0,0,.35)}
 
   footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:.85rem;text-align:center}.last-updated{display:inline-flex;align-items:center;gap:8px;margin-bottom:14px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.02)}.lu-dot{width:7px;height:7px;border-radius:50%;background:#3ddc84;box-shadow:0 0 0 0 rgba(61,220,132,.6);animation:lu-pulse 2s infinite}@keyframes lu-pulse{0%{box-shadow:0 0 0 0 rgba(61,220,132,.55)}70%{box-shadow:0 0 0 8px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
 
@@ -738,6 +745,7 @@
 
 <!-- LEARN -->
 <section id="learn" style="background:var(--bg2)">
+  <video class="sec-vid" autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"><source src="honest-learn.mp4" type="video/mp4"></video>
   <div class="wrap">
     <div class="reveal">
       <div class="kicker">Learn</div>
