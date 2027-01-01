@@ -333,6 +333,8 @@
   .sc-co{display:flex;align-items:center;gap:9px;min-width:0}
   .sc-co>span{min-width:0;display:block}
   .sc-av{flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:.74rem;font-weight:800;color:#fff;background:var(--c,#475569)}
+  .sc-av{position:relative;overflow:hidden}
+  .sc-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line,#d5deee)}
   .sc-rank{display:inline-block;min-width:32px;text-align:center;font-weight:800;padding:2px 7px;border-radius:7px;background:var(--soft,#eef2f8)}
   .sc-rank.good{color:#0a7d4f;background:#def5ea}
   .sc-rank.fair{color:#1d4ed8;background:#e6edfd}
@@ -651,7 +653,10 @@
   function activePreset(){return PRESETS.findIndex(function(p){var c=p[2]||{};return (c.ta||0)===state.ta&&(c.ew||0)===state.ew&&p[1].length===state.filters.length&&p[1].every(function(x,i){var f=state.filters[i];return f.k===x[0]&&(f.min===x[1]||(!has(f.min)&&x[1]===null))&&(f.max===x[2]||(!has(f.max)&&x[2]===null))})})}
   function median(list,k){var v=list.map(function(r){return r[k]}).filter(has).sort(function(a,b){return a-b});if(!v.length)return null;var m=v.length>>1;return v.length%2?v[m]:(v[m-1]+v[m])/2}
   var AV=['#475569','#1d4ed8','#0f766e','#b45309','#0e7490','#4338ca','#be123c','#15803d','#7c3aed','#a16207'];
-  function avatar(t){var n=0;for(var i=0;i<t.length;i++)n=(n*31+t.charCodeAt(i))%9973;return '<i class="sc-av" aria-hidden="true" style="--c:'+AV[n%AV.length]+'">'+esc(t.charAt(0))+'</i>'}
+  // the company's logo, when auth-config.js names a logo service (its "logos" line, a web address with {T} where the ticker goes);
+  // the coloured letter stays underneath and shows when there is no service, or no logo for that company
+  function logoUrl(t){var u=String((window.HS_AUTH&&window.HS_AUTH.logos)||'');return /^https:\/\/[^\s"'<>]*\{T\}[^\s"'<>]*$/.test(u)?u.replace('{T}',encodeURIComponent(t)):''}
+  function avatar(t){var n=0;for(var i=0;i<t.length;i++)n=(n*31+t.charCodeAt(i))%9973;var u=logoUrl(t);return '<i class="sc-av" aria-hidden="true" style="--c:'+AV[n%AV.length]+'">'+esc(t.charAt(0))+(u?'<img src="'+esc(u)+'" alt="" width="26" height="26" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">':'')+'</i>'}
   // the heading over the results, the count beside "Filters", the three tiles and the tab in force
   function summary(list){
     var n=state.filters.length+(state.sec?1:0)+(state.q.trim()?1:0)+(state.ta?1:0)+(state.ew?1:0),a=activePreset(),el=function(id){return document.getElementById(id)};

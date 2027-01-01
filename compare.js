@@ -23,7 +23,10 @@
   function message(html) { if (body) body.innerHTML = '<p class="tr-msg">' + html + '</p>'; }
   function day(d) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); return m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : String(d || ''); }
   var AV = ['#475569', '#1d4ed8', '#0f766e', '#b45309', '#0e7490', '#4338ca', '#be123c', '#15803d', '#7c3aed', '#a16207'];
-  function avatar(t) { var n = 0; for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 9973; return '<i class="cx-av" aria-hidden="true" style="background:' + AV[n % AV.length] + '">' + esc(t.charAt(0)) + '</i>'; }
+  // the company's logo, when auth-config.js names a logo service (its "logos" line, a web address with {T} where the ticker goes);
+  // the coloured letter stays underneath and shows when there is no service, or no logo for that company
+  function logoUrl(t) { var u = String((window.HS_AUTH && window.HS_AUTH.logos) || ''); return /^https:\/\/[^\s"'<>]*\{T\}[^\s"'<>]*$/.test(u) ? u.replace('{T}', encodeURIComponent(t)) : ''; }
+  function avatar(t) { var n = 0; for (var i = 0; i < t.length; i++) n = (n * 31 + t.charCodeAt(i)) % 9973; var u = logoUrl(t); return '<i class="cx-av" aria-hidden="true" style="background:' + AV[n % AV.length] + '">' + esc(t.charAt(0)) + (u ? '<img src="' + esc(u) + '" alt="" width="34" height="34" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</i>'; }
 
   // the rows under the prices: [key, label, how to show it, which way is better (1 higher, -1 lower, 0 neither)]
   var ROWS = [
