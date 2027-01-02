@@ -170,7 +170,7 @@
       { label: 'Updates', href: 'updates.html', page: 'updates.html' },
       { label: 'Recent', href: 'recent.html', page: 'recent.html' },
         { label: 'Compare stocks', href: 'compare.html', page: 'compare.html' }
-    ] },
+    ].concat(window.HSPro && window.HSPro.on ? [{ label: 'Financial forensics', href: 'forensics.html', page: 'forensics.html' }, { label: 'Market DNA', href: 'dna.html', page: 'dna.html' }] : []) },
     // every screen in one place: the members' Screener, the Top ranked list and the two Neural lists first, then the free screens under their own "Free" mark
     { label: 'Screener', icon: 'search', key: 'screener', sub: [
       { label: 'Screener', href: 'screener.html', page: 'screener.html' },
@@ -805,20 +805,24 @@
 })();
 
 // ---- Professional mode: hot keys to move between the screens.
-//   g then a letter opens a screen (g s the Screener, g d the Dashboard, and so on)   / or Ctrl K goes to the search
+//   g then a letter opens a screen (g s the Screener, g d the Dashboard, and so on)   / goes to the search
+//   Ctrl K opens the command box: type a screen's name or a ticker and press Enter
 //   ? shows the list   Esc closes it.   Keys are ignored while typing in a box.
 (function () {
   'use strict';
   if (!(window.HSPro && window.HSPro.on) || window.HSKeys) return; window.HSKeys = true;
   var GO = [['d', 'Dashboard', 'dashboard.html'], ['s', 'Screener', 'screener.html'], ['t', 'Top ranked stocks', 'top.html'], ['n', 'Neural 2.0', 'neural2.html'], ['1', 'Neural 1.0', 'neural.html'],
-    ['c', 'Compare stocks', 'compare.html'], ['p', 'Portfolio', 'portfolio.html'], ['o', 'Model portfolio dashboard', 'model.html'], ['y', 'My portfolio', 'paper.html'], ['w', 'Watchlist', 'watchlist.html'],
+    ['c', 'Compare stocks', 'compare.html'], ['f', 'Financial forensics', 'forensics.html'], ['x', 'Market DNA', 'dna.html'], ['p', 'Portfolio', 'portfolio.html'], ['o', 'Model portfolio dashboard', 'model.html'], ['y', 'My portfolio', 'paper.html'], ['w', 'Watchlist', 'watchlist.html'],
     ['m', 'Markets', 'markets.html'], ['r', 'Research reports', 'research.html'], ['e', 'Recent', 'recent.html'], ['u', 'Updates', 'updates.html'], ['a', 'My account', 'account.html'], ['h', 'Home', 'index.html']];
   var css = document.createElement('style');
   css.textContent = '.hs-keys{position:fixed;z-index:200;right:20px;bottom:20px;width:min(560px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;background:var(--card,#fff);color:var(--text,#212531);border:1px solid var(--line,#d5deee);border-radius:10px;padding:16px 18px;box-shadow:0 24px 60px -20px rgba(0,0,0,.6);font-size:.84rem}' +
     '.hs-keys h3{font-size:.95rem;font-weight:800;margin:0 0 10px}.hs-keys ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 18px}.hs-keys li{display:flex;align-items:center;gap:8px;white-space:nowrap}' +
     '.hs-keys kbd{display:inline-block;min-width:20px;text-align:center;font:700 .74rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:4px 6px;border:1px solid var(--line,#d5deee);border-bottom-width:2px;border-radius:5px;background:var(--soft,#f1f4f9)}' +
     '.hs-keys p{margin:10px 0 0;color:var(--muted,#4a5777);font-size:.78rem}.hs-keys-wait{position:fixed;z-index:200;right:20px;bottom:20px;background:var(--card,#fff);color:var(--text,#212531);border:1px solid var(--line,#d5deee);border-radius:8px;padding:8px 12px;font-size:.82rem;font-weight:700}' +
-    '@media(max-width:560px){.hs-keys ul{grid-template-columns:1fr}}';
+    '@media(max-width:560px){.hs-keys ul{grid-template-columns:1fr}}' +
+    '.hs-cmd{position:fixed;inset:0;z-index:210;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-start;padding:14vh 16px 0}.hs-cmd-box{width:min(560px,100%);background:var(--card,#fff);color:var(--text,#212531);border:1px solid var(--line,#d5deee);border-radius:12px;overflow:hidden;box-shadow:0 30px 70px -20px rgba(0,0,0,.7)}' +
+    '.hs-cmd input{display:block;width:100%;border:0;border-bottom:1px solid var(--line,#d5deee);background:transparent;color:inherit;font:inherit;font-size:1rem;padding:14px 16px;outline:none;border-radius:0}.hs-cmd ul{list-style:none;margin:0;padding:6px;max-height:50vh;overflow:auto}' +
+    '.hs-cmd li{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border-radius:8px;font-size:.92rem;cursor:pointer}.hs-cmd li small{color:var(--muted,#4a5777);font-size:.78rem}.hs-cmd li.on,.hs-cmd li[data-i]:hover{background:var(--tint,#e0efff)}.hs-cmd li.none{color:var(--muted,#4a5777);cursor:default}';
   document.head.appendChild(css);
   var box = null, wait = null, timer = 0;
   function typing(t) { if (!t || !t.tagName) return false; var n = t.tagName; return n === 'INPUT' || n === 'TEXTAREA' || n === 'SELECT' || t.isContentEditable; }
@@ -827,16 +831,38 @@
     if (box) { closeList(); return; }
     box = document.createElement('div'); box.className = 'hs-keys'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Keyboard shortcuts');
     box.innerHTML = '<h3>Keyboard shortcuts</h3><ul>' + GO.map(function (x) { return '<li><kbd>g</kbd><kbd>' + x[0] + '</kbd>' + x[1] + '</li>'; }).join('') +
-      '<li><kbd>/</kbd> or <kbd>Ctrl</kbd><kbd>K</kbd>Search a stock</li><li><kbd>?</kbd>Show or hide this list</li></ul><p>Press g, then the letter. Keys do nothing while you are typing in a box.</p>';
+      '<li><kbd>/</kbd>Search a stock</li><li><kbd>Ctrl</kbd><kbd>K</kbd>Command box</li><li><kbd>?</kbd>Show or hide this list</li></ul><p>Press g, then the letter. Keys do nothing while you are typing in a box.</p>';
     document.body.appendChild(box);
   }
   function endWait() { clearTimeout(timer); if (wait) { wait.parentNode.removeChild(wait); wait = null; } }
+  // the command box: screens by name, a ticker to open its page, and the Professional switch
+  var cmd = null, cmdAt = 0, cmdList = [];
+  function closeCmd() { if (cmd) { cmd.parentNode.removeChild(cmd); cmd = null; } }
+  function matches(q) {
+    q = q.trim().toLowerCase(); var out = GO.filter(function (x) { return !q || x[1].toLowerCase().indexOf(q) >= 0; }).map(function (x) { return { label: x[1], hint: 'g ' + x[0], go: x[2] }; });
+    if (!q || 'professional off look switch'.indexOf(q) >= 0) out.push({ label: 'Turn the professional look off', hint: '', run: function () { window.HSPro.flip(); } });
+    var t = q.toUpperCase().replace(/[^A-Z.\-]/g, ''); var pages = out.filter(function (o) { return o.go; }).length;   // a screen's name comes before a ticker that happens to spell the same letters
+    if (t && /^[A-Z][A-Z.\-]{0,7}$/.test(t) && q.indexOf(' ') < 0) { var tk = { label: 'Open ' + t, hint: 'stock page', go: 'stock.html#' + t }; if (q && !pages) out.unshift(tk); else out.splice(pages, 0, tk); }
+    return out.slice(0, 9);
+  }
+  function paintCmd() { var ul = cmd.querySelector('ul'); cmdList = matches(cmd.querySelector('input').value); if (cmdAt >= cmdList.length) cmdAt = Math.max(0, cmdList.length - 1);
+    ul.innerHTML = cmdList.map(function (c, i) { return '<li role="option" data-i="' + i + '"' + (i === cmdAt ? ' class="on" aria-selected="true"' : '') + '><span></span><small></small></li>'; }).join('') || '<li class="none">Nothing matches.</li>';
+    Array.prototype.forEach.call(ul.querySelectorAll('li[data-i]'), function (li, i) { li.firstChild.textContent = cmdList[i].label; li.lastChild.textContent = cmdList[i].hint; }); }
+  function runCmd(i) { var c = cmdList[i]; if (!c) return; closeCmd(); if (c.run) c.run(); else window.location.href = c.go; }
+  function openCmd() {
+    closeList(); endWait(); cmd = document.createElement('div'); cmd.className = 'hs-cmd'; cmd.setAttribute('role', 'dialog'); cmd.setAttribute('aria-label', 'Command box');
+    cmd.innerHTML = '<div class="hs-cmd-box"><input type="text" placeholder="Type a screen or a ticker, then Enter" aria-label="Command" maxlength="40" spellcheck="false" autocomplete="off"><ul role="listbox"></ul></div>';
+    document.body.appendChild(cmd); cmdAt = 0; paintCmd(); var inp = cmd.querySelector('input'); inp.focus();
+    inp.addEventListener('input', function () { cmdAt = 0; paintCmd(); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); cmdAt = Math.min(cmdList.length - 1, cmdAt + 1); paintCmd(); } else if (e.key === 'ArrowUp') { e.preventDefault(); cmdAt = Math.max(0, cmdAt - 1); paintCmd(); } else if (e.key === 'Enter') { e.preventDefault(); runCmd(cmdAt); } });
+    cmd.addEventListener('mousedown', function (e) { var li = e.target.closest ? e.target.closest('li[data-i]') : null; if (li) { e.preventDefault(); runCmd(+li.getAttribute('data-i')); } else if (e.target === cmd) closeCmd(); });
+  }
   function search() { var q = document.getElementById('hsQ'), bar = document.getElementById('hsSearch'); if (!q || !bar || bar.hidden) return false; q.focus(); try { q.select(); } catch (e) { /* nothing to select */ } return true; }
   document.addEventListener('keydown', function (e) {
     var k = e.key || '';
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k.toLowerCase() === 'k') { if (search()) e.preventDefault(); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k.toLowerCase() === 'k') { e.preventDefault(); if (cmd) closeCmd(); else openCmd(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (k === 'Escape') { closeList(); endWait(); return; }
+    if (k === 'Escape') { closeList(); endWait(); closeCmd(); return; }
     if (typing(e.target)) return;
     if (wait) {
       var hit = GO.filter(function (x) { return x[0] === k.toLowerCase(); })[0]; endWait();

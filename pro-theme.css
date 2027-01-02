@@ -153,3 +153,6 @@ html.hs-pro.hs-dash .lock{background:#24231b;border-color:#6a5c30;color:#d9d3b8}
 html.hs-pro.hs-dash svg rect[fill="#ffffff"],html.hs-pro.hs-dash svg rect[fill="#fff"]{fill:#141512}
 html.hs-pro.hs-dash svg text[fill="#111a2e"],html.hs-pro.hs-dash svg text[fill="#55607a"]{fill:#d9d8cd}
 html.hs-pro.hs-dash svg [stroke="#dfe5f0"],html.hs-pro.hs-dash svg [stroke="#e8ecf3"]{stroke:#2d2f30}
+
+/* ---- the command box (Ctrl K) ---- */
+html.hs-pro .hs-cmd-box{border-color:#6a5c30}html.hs-pro .hs-cmd input{background:transparent!important;border-color:#33352f;box-shadow:none!important}html.hs-pro .hs-cmd li.on,html.hs-pro .hs-cmd li[data-i]:hover{background:#3b3522;color:#f1cb58}
