@@ -164,6 +164,13 @@
   .page-head p{color:var(--muted);max-width:640px}
   /* the devices this account is used on */
   .badge.device{color:var(--red);background:#fdecee}
+  .pro-row{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
+  .pro-sw{flex:none;width:52px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--soft,#eef2f8);position:relative;cursor:pointer;padding:0;margin-top:2px;transition:background .15s,border-color .15s}
+  .pro-sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(7,18,64,.35);transition:transform .15s}
+  .pro-sw[aria-checked="true"]{background:var(--cyan,#1d4ed8);border-color:var(--cyan,#1d4ed8)}
+  .pro-sw[aria-checked="true"] i{transform:translateX(22px)}
+  .pro-sw:focus-visible{outline:2px solid var(--cyan,#1d4ed8);outline-offset:3px}
+  @media(prefers-reduced-motion:reduce){.pro-sw,.pro-sw i{transition:none}}
   .dev-note{font-size:.88rem;color:var(--muted);margin:0 0 12px;line-height:1.5}
   .devs{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
   .devs li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid var(--line)}
@@ -253,6 +260,17 @@
             <div class="msg" id="msg3" role="alert"></div>
             <ul class="devs" id="devList"></ul>
           </div>
+          <div id="proBox" hidden>
+            <hr class="auth-sep">
+            <div class="pro-row">
+              <div>
+                <h3 style="font-size:1.05rem;margin-bottom:6px">Professional mode</h3>
+                <p class="dev-note" style="margin:0">Gives the whole site its professional look: a dark theme with gold accents, and hot keys to move between the screens (press ? for the list). The pages and the data are the same either way. The same switch is in the bar across the top of every page.</p>
+              </div>
+              <button type="button" class="pro-sw" id="proSw" role="switch" aria-checked="false" aria-label="Professional mode"><i></i></button>
+            </div>
+            <p class="dev-note" id="proNote" style="margin:10px 0 0" role="status" aria-live="polite"></p>
+          </div>
           <hr class="auth-sep">
           <h3 style="font-size:1.05rem;margin-bottom:12px">Change your password</h3>
           <div class="msg" id="msg2" role="alert"></div>
@@ -308,7 +326,19 @@
     $('acct').hidden=false;
     loadDevices();
     setupPay(a,d);
+    setupPro(a);
   });
+  // ---- Professional mode: a switch kept in this browser (menu.js reads it on every page)
+  function setupPro(a){
+    var P=window.HSPro, sw=$('proSw'), note=$('proNote');
+    if(!P||!sw||!P.allowed(a)) return;
+    var paint=function(){ sw.setAttribute('aria-checked',P.on?'true':'false'); note.textContent=P.on?'On in this browser. Switch it on again on any other device you use.':'Off. The site shows its usual light look.'; };
+    sw.addEventListener('click',function(){
+      if(!P.set(!P.on)){ note.textContent='This browser would not save the choice (private browsing can block it).'; return; }
+      paint(); try{ location.reload(); }catch(e){}
+    });
+    paint(); $('proBox').hidden=false;
+  }
   // ---- paying for a membership by card (the "checkout" function and Stripe's own page; step 32)
   function checkout(body){
     var cfg=window.HS_AUTH||{};

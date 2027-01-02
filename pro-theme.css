@@ -1,0 +1,155 @@
+/* Honest Screens: the professional look ("Solar": near-black surfaces, gold accents).
+   menu.js loads this file only when the Professional switch is on, and puts the "hs-pro" class on the page. Every rule
+   below starts with html.hs-pro, so nothing here can touch the ordinary look. The pages take most of their colours from
+   a handful of variables, which menu.js has already set; this file does the rest: the places that name a colour outright.
+
+   Surfaces   page #0d0e0f   card, menu, bars #1b1b18   table heading #242422   gold tint #3b3522
+   Ink        text #f4f6fd   quiet text #b6bcbc   gold #f1cb58   rise #52d8ab   fall #ff8175   lines #33352f */
+
+html.hs-pro{--bg:#0d0e0f;--bg2:#141512;--card:#1b1b18;--line:#33352f;--text:#f4f6fd;--muted:#b6bcbc;--meta:#9ea3a0;--cyan:#f1cb58;--blue:#f1cb58;--blue2:#f1cb58;--violet:#e3bd4c;--lime:#52d8ab;--gold:#f1cb58;--red:#ff8175;--green:#52d8ab;--navy:#f4f6fd;--soft:#242422;--pill:#2a2a26;--tint:#3b3522;--track:#33352f;--grid:#2a2b27;--grad:linear-gradient(120deg,#f1cb58 0%,#e2b43c 100%);color-scheme:dark;background:#0d0e0f}
+html.hs-pro body{background:#0d0e0f;color:#f4f6fd}
+html.hs-pro{--uptext:#52d8ab;--own:#f1cb58;--owe:#8a8c86;--fl-in:#f1cb58;--serif:inherit;scrollbar-color:#4a4b44 #141512}
+html.hs-pro ::selection{background:#6a5c30;color:#fff}
+html.hs-pro a{text-decoration-color:rgba(241,203,88,.4)}
+
+/* ---- the menu, the bar across the top and the search ---- */
+html.hs-pro .hs-side{background:#1b1b18;border-right-color:#2d2f30}
+html.hs-pro .hs-side .hs-item,html.hs-pro .hs-side .hs-item.on{color:#e9e9e1}
+html.hs-pro .hs-side .hs-item>span:not(.hs-badge){color:#e9e9e1}
+html.hs-pro .hs-side .hs-item svg{stroke:#c9c8bd}
+html.hs-pro .hs-side .hs-item:hover{background:#242422}
+html.hs-pro .hs-side .hs-item.on,html.hs-pro .hs-side .hs-item[aria-current="page"]{background:#3b3522;box-shadow:inset 3px 0 0 #f1cb58}
+html.hs-pro .hs-side .hs-item.on>span:not(.hs-badge),html.hs-pro .hs-side .hs-item[aria-current="page"]>span:not(.hs-badge){color:#f1cb58}
+html.hs-pro .hs-side .hs-item.on svg,html.hs-pro .hs-side .hs-item[aria-current="page"] svg{stroke:#f1cb58}
+html.hs-pro .hs-side .hs-sub a{color:#b6bcbc}html.hs-pro .hs-side .hs-sub a:hover,html.hs-pro .hs-side .hs-sub a.on{color:#f1cb58;background:#242422}
+html.hs-pro .hs-fold,html.hs-pro .hs-burger{background:#242422;border-color:#33352f;color:#d9d8cd}
+html.hs-pro .hs-burger span,html.hs-pro .hs-burger i{background:#d9d8cd}
+html.hs-pro .hs-fly{background:#1b1b18;border-color:#33352f;box-shadow:0 18px 44px -18px #000}
+html.hs-pro .hs-fly .hs-fly-h{color:#f1cb58}
+html.hs-pro .hs-fly a{color:#e9e9e1}html.hs-pro .hs-fly a:hover,html.hs-pro .hs-fly a.on{background:#242422;color:#f1cb58}
+html.hs-pro.hs-menu .hs-top,html.hs-pro .hs-search{background:rgba(27,27,24,.96);border-bottom-color:#2d2f30}
+html.hs-pro .hs-top .hs-logo,html.hs-pro .hs-side .hs-logo{color:#f4f6fd}
+html.hs-pro .hs-mark svg.hs-h{fill:#f1cb58}
+html.hs-pro .hs-sbox{background:#0d0e0f;border-color:#33352f}
+html.hs-pro .hs-sbox:focus-within{border-color:#f1cb58;box-shadow:0 0 0 3px rgba(241,203,88,.18)}
+html.hs-pro .hs-sbox input{color:#f4f6fd;background:transparent}html.hs-pro .hs-sbox input::placeholder{color:#8f918b}
+html.hs-pro .hs-sbox svg{stroke:#b6bcbc}
+html.hs-pro .hs-sbox button{background:#f1cb58;color:#0d0e0f}
+html.hs-pro .hs-sres{background:#1b1b18;border-color:#33352f;box-shadow:0 18px 44px -18px #000}
+html.hs-pro .hs-sres a{border-top-color:#2d2f30;color:#f4f6fd}
+html.hs-pro .hs-sres a.on,html.hs-pro .hs-sres a:hover{background:#3b3522}
+html.hs-pro .hs-sres a em{color:#52d8ab;background:rgba(82,216,171,.14)}
+html.hs-pro .hs-rec a,html.hs-pro .hs-que a{color:#f1cb58;background:#3b3522;border-color:#6a5c30}
+html.hs-pro .hs-rec a:hover,html.hs-pro .hs-rec a.on,html.hs-pro .hs-que a:hover{background:#f1cb58;border-color:#f1cb58;color:#0d0e0f}
+html.hs-pro .hs-que button.next{color:#f1cb58}
+html.hs-pro.hs-open .hs-scrim{background:rgba(0,0,0,.62)}
+html.hs-pro .hero-join{background:#f1cb58;border-color:#f1cb58;color:#0d0e0f}
+
+/* ---- the heading band of a page ---- */
+html.hs-pro header,html.hs-pro header.hero,html.hs-pro .about-inner{background:#0d0e0f}
+html.hs-pro header:not(.hero){border-bottom:1px solid #2d2f30}
+html.hs-pro .blob{display:none}
+/* the moving pictures keep playing, in the theme's colours: a page heading's light picture is turned dark, which turns
+   its blue lines gold; the home page's dark blue pictures are tinted gold */
+html.hs-pro .hdr-vid{filter:invert(1) saturate(.85) brightness(.9);mix-blend-mode:screen;opacity:.8}
+html.hs-pro .sec-vid{filter:sepia(1) saturate(1.7) hue-rotate(-14deg) brightness(.8)}
+html.hs-pro .has-vid{background:#0d0e0f!important}
+html.hs-pro .grad-text{background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:#f1cb58;color:#f1cb58}
+html.hs-pro .kicker,html.hs-pro .eyebrow{color:#f1cb58;background:none;letter-spacing:.14em}
+html.hs-pro nav{background:rgba(27,27,24,.94)}
+html.hs-pro .asof,html.hs-pro .sc-meta,html.hs-pro .tr-meta{background:#1b1b18;border-color:#33352f;color:#b6bcbc}
+
+/* ---- buttons, fields and small labels ---- */
+html.hs-pro .btn-p,html.hs-pro .sc-show,html.hs-pro .adm-tab[aria-selected="true"]{background:#f1cb58;border-color:#f1cb58;color:#0d0e0f;box-shadow:none}
+html.hs-pro .btn-p:hover,html.hs-pro .sc-show:hover{background:#f6d978}
+html.hs-pro .btn-s,html.hs-pro .btn-d,html.hs-pro .close,html.hs-pro .adm-tab,html.hs-pro .pill,html.hs-pro .sc-btn,html.hs-pro .sc-open{background:#242422;border-color:#3d3f38;color:#f4f6fd}
+html.hs-pro .btn-s:hover,html.hs-pro .sc-btn:hover,html.hs-pro .sc-open:hover{border-color:#f1cb58;color:#f1cb58}
+html.hs-pro .btn-d{color:#ff8175;border-color:#6b3a34}
+html.hs-pro input:not([type=checkbox]):not([type=radio]):not([type=range]),html.hs-pro select,html.hs-pro textarea,html.hs-pro .inp,html.hs-pro .lock-input{background:#141512;border-color:#3d3f38;color:#f4f6fd}
+html.hs-pro input::placeholder,html.hs-pro textarea::placeholder{color:#8f918b}
+html.hs-pro input:focus,html.hs-pro select:focus,html.hs-pro textarea:focus,html.hs-pro .inp:focus{border-color:#f1cb58;box-shadow:0 0 0 3px rgba(241,203,88,.16);outline:none}
+html.hs-pro input[type=checkbox],html.hs-pro input[type=radio]{accent-color:#f1cb58}
+html.hs-pro .tag,html.hs-pro .rev-src,html.hs-pro .chan.on,html.hs-pro .badge.active,html.hs-pro .msg.ok,html.hs-pro .pf-total{color:#52d8ab;background:rgba(82,216,171,.13);border-color:rgba(82,216,171,.35)}
+html.hs-pro .badge.pending,html.hs-pro .pf-total.off,html.hs-pro .upd-tag{color:#f1cb58;background:#3b3522;border-color:#6a5c30}
+html.hs-pro .badge.expired,html.hs-pro .badge.removed,html.hs-pro .msg.err{color:#ff8175;background:rgba(255,129,117,.12);border-color:rgba(255,129,117,.35)}
+html.hs-pro .msg.info{color:#f4f6fd;background:#3b3522;border-color:#6a5c30}
+html.hs-pro .disc{background:#24231b;border-color:#6a5c30}html.hs-pro .disc p{color:#d9d3b8}
+html.hs-pro .linkish{color:#f1cb58}
+
+/* ---- cards and tables ---- */
+html.hs-pro .tcard,html.hs-pro .scard,html.hs-pro .card,html.hs-pro .modal-box,html.hs-pro .adm-tile,html.hs-pro .mem,html.hs-pro .post-form,html.hs-pro .upd-row,html.hs-pro .hs-report,html.hs-pro .pay-box,html.hs-pro .auth-card,html.hs-pro .sc-side,html.hs-pro .sc-tile,html.hs-pro .sc-cols-box,html.hs-pro .tr-cols-box,html.hs-pro .hp-pane,html.hs-pro .spane,html.hs-pro .tile,html.hs-pro .rcard,html.hs-pro .wl-card,html.hs-pro .pp-card,html.hs-pro .cx-card{background:#1b1b18;border-color:#2d2f30;box-shadow:none;color:#f4f6fd}
+html.hs-pro .modal{background:rgba(0,0,0,.66)}
+html.hs-pro .pt th,html.hs-pro #scTable .pt.sc thead th,html.hs-pro .tcard.hs-pin .pt thead th{background:#242422;color:#b6bcbc}
+html.hs-pro .pt td,html.hs-pro .pt th{border-bottom-color:#2d2f30}
+html.hs-pro .pt tbody tr:hover{background:#24231b}
+html.hs-pro .pt td.inv a,html.hs-pro .crumbs a,html.hs-pro .state a:not(.pill){color:#f4f6fd;text-decoration-color:rgba(241,203,88,.45)}
+html.hs-pro .pt td.inv a:hover,html.hs-pro .crumbs a:hover{color:#f1cb58}
+html.hs-pro .sc-rank,html.hs-pro .tr-rank,html.hs-pro .rank-pill{background:#3b3522;color:#f1cb58;border-color:#6a5c30}
+html.hs-pro .up,html.hs-pro .pos{color:#52d8ab}html.hs-pro .dn,html.hs-pro .neg{color:#ff8175}html.hs-pro .flat{color:#8f918b}
+html.hs-pro .tr-tag{background:#242422;color:#b6bcbc;border-color:#3d3f38}
+html.hs-pro .tr-tag.up{color:#52d8ab;background:rgba(82,216,171,.13);border-color:rgba(82,216,171,.3)}
+html.hs-pro .tr-tag.dn{color:#ff8175;background:rgba(255,129,117,.12);border-color:rgba(255,129,117,.3)}
+html.hs-pro .cash-dot{background:#8f918b}html.hs-pro .dots i.off{background:#4a2f2b}
+html.hs-pro .pie{box-shadow:0 0 0 8px #1b1b18,0 0 0 9px #33352f}
+html.hs-pro .cal-cell.res{box-shadow:0 0 0 1px #6a5c30}html.hs-pro .cal-cell.res .cnt{color:#0d0e0f}
+html.hs-pro .hs-reports h3,html.hs-pro .hs-report{color:#f4f6fd}html.hs-pro .hs-report-kind{color:#b6bcbc}
+html.hs-pro .mem.pending{border-color:#6a5c30;box-shadow:0 0 0 3px #3b3522}
+html.hs-pro .tt-bar,html.hs-pro .tt-bar select{background:#1b1b18;color:#f4f6fd;border-color:#33352f}
+html.hs-pro .tt-add{background:#3b3522;border-color:#6a5c30;color:#f1cb58}
+html.hs-pro .hs-fit-note{color:#8f918b}
+
+/* ---- tabs and pressed buttons: gold underlines and gold tints in place of blue ---- */
+html.hs-pro .sc-tabs button.on,html.hs-pro .tabs button.on,html.hs-pro [role=tab][aria-selected=true]{color:#f1cb58;border-bottom-color:#f1cb58}
+html.hs-pro .sc-presets button{background:#242422;border-color:#3d3f38;color:#e9e9e1}
+html.hs-pro .sc-presets button:hover,html.hs-pro .sc-presets button.on{background:#3b3522;border-color:#6a5c30;color:#f1cb58}
+html.hs-pro .sc-add{background:#3b3522;border:1px solid #6a5c30;color:#f1cb58}
+html.hs-pro .sc-av{color:#fff}
+
+/* ---- the price chart ---- */
+html.hs-pro .hc-group{background:#1b1b18;border-color:#33352f}
+html.hs-pro .hc-group button{color:#b6bcbc;border-left-color:#33352f}html.hs-pro .hc-group button:hover{color:#f4f6fd}
+html.hs-pro .hc-group button.on{background:#f1cb58;color:#0d0e0f}
+html.hs-pro .hc-toggles button.on{background:#3b3522;color:#f1cb58}
+html.hs-pro .hc-ew button{color:#f08cc4}html.hs-pro .hc-ew button.on{background:#b8257a;color:#fff}
+html.hs-pro .hc-tip{background:#242422;border-color:#3d3f38;color:#f4f6fd}
+html.hs-pro .hc-n2btn{background:#f1cb58;color:#0d0e0f}
+
+/* ---- pictures drawn for the light look: the strokes and fills that name a colour ---- */
+html.hs-pro svg [stroke="#1b2238"],html.hs-pro svg [stroke="#232b45"]{stroke:#33352f}
+html.hs-pro svg [stroke="#2c3655"]{stroke:#4a4b44}
+html.hs-pro svg [stroke="#0a0e1a"]{stroke:#1b1b18}
+html.hs-pro svg [fill="#7c5cff"],html.hs-pro .legend i[style*="#7c5cff"],html.hs-pro .btrack i[style*="#7c5cff"]{fill:#a8904a;background:#a8904a!important}
+html.hs-pro [style*="stroke:rgba(255,255,255,.15)"]{stroke:#3d3f38!important}
+html.hs-pro [style*="stroke:rgba(255,255,255,.25)"]{stroke:#55574f!important}
+html.hs-pro .btrack i[style*="#41d693"]{background:#52d8ab!important}
+
+/* ---- the Professional switch on the My account page ---- */
+html.hs-pro .pro-sw[aria-checked="true"]{background:#f1cb58;border-color:#f1cb58}html.hs-pro .pro-sw[aria-checked="true"] i{background:#0d0e0f}
+
+/* ---- the keyboard list (press ?) ---- */
+html.hs-pro .hs-keys,html.hs-pro .hs-keys-wait{border-color:#6a5c30}
+
+/* ---- words and cells that name a dark ink outright ---- */
+html.hs-pro h1,html.hs-pro h2,html.hs-pro h3,html.hs-pro h4{color:#f4f6fd}
+html.hs-pro .lead,html.hs-pro .sec-sub{color:#b6bcbc}
+html.hs-pro .pt td:not(.up):not(.dn),html.hs-pro .tr-score{color:#f4f6fd}
+html.hs-pro .rep-link{background:#3b3522;color:#f1cb58;border-color:#6a5c30}
+html.hs-pro span.pr[style]{background:#3b3522!important;color:#f1cb58}
+html.hs-pro .has-vid h2,html.hs-pro .has-vid p{color:#f4f6fd!important}html.hs-pro .has-vid .kicker{color:#f1cb58}
+
+/* ---- the Dashboard, which has its own frame (dashboard.html marks the page "hs-dash") ---- */
+html.hs-pro.hs-dash{--navy:#1b1b18;--up:#52d8ab;--down:#ff8175;--downtext:#ff8175;--sma50:#f1cb58;--sma200:#b79cff}
+html.hs-pro.hs-dash .side{border-right:1px solid #2d2f30}
+html.hs-pro.hs-dash .nav a.on{background:#3b3522;color:#f1cb58;box-shadow:inset 3px 0 0 #f1cb58}
+html.hs-pro.hs-dash .top{background:#1b1b18;border-bottom-color:#2d2f30}
+html.hs-pro.hs-dash .search{background:#0d0e0f;border-color:#33352f}
+html.hs-pro.hs-dash .search button,html.hs-pro.hs-dash .btn.pri,html.hs-pro.hs-dash .rng button[aria-pressed="true"],html.hs-pro.hs-dash .about .nj{background:#f1cb58;border-color:#f1cb58;color:#0d0e0f}
+html.hs-pro.hs-dash .btn,html.hs-pro.hs-dash .hp-btn,html.hs-pro.hs-dash .hm-pick select,html.hs-pro.hs-dash .pick select{background:#242422;border-color:#3d3f38;color:#f4f6fd}
+html.hs-pro.hs-dash .avatar{background:#f1cb58;color:#0d0e0f}
+html.hs-pro.hs-dash .card,html.hs-pro.hs-dash .tip{background:#1b1b18;border-color:#2d2f30;color:#f4f6fd;box-shadow:none}
+html.hs-pro.hs-dash th{background:#242422;color:#b6bcbc}
+html.hs-pro.hs-dash .hm-tip{background:#242422;color:#f4f6fd;border:1px solid #3d3f38}
+html.hs-pro.hs-dash .lock{background:#24231b;border-color:#6a5c30;color:#d9d3b8}
+html.hs-pro.hs-dash svg rect[fill="#ffffff"],html.hs-pro.hs-dash svg rect[fill="#fff"]{fill:#141512}
+html.hs-pro.hs-dash svg text[fill="#111a2e"],html.hs-pro.hs-dash svg text[fill="#55607a"]{fill:#d9d8cd}
+html.hs-pro.hs-dash svg [stroke="#dfe5f0"],html.hs-pro.hs-dash svg [stroke="#e8ecf3"]{stroke:#2d2f30}

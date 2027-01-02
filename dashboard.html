@@ -6,6 +6,13 @@
 <title>Research dashboard — Honest Screens</title>
 <meta name="description" content="The Honest Screens research dashboard: markets, top ranked stocks, research reports and the research portfolio in one view. Educational research, not investment advice." />
 <meta name="robots" content="noindex, nofollow" />
+<script>
+  /* Professional mode (the dark look with gold accents). The switch is kept in this browser; see menu.js and
+     pro-theme.css. This page has its own frame, so it reads the switch here. */
+  (function(){var r=document.documentElement,on=false;r.classList.add('hs-dash');try{on=localStorage.getItem('hs.pro')==='1'}catch(e){}
+    window.HSPro=window.HSPro||{on:on,flip:function(){try{if(on)localStorage.removeItem('hs.pro');else localStorage.setItem('hs.pro','1');location.reload()}catch(e){}}};
+    if(!on)return;r.classList.add('hs-pro');r.style.background='#0d0e0f';var l=document.createElement('link');l.rel='stylesheet';l.href='pro-theme.css';document.head.appendChild(l)})();
+</script>
 <link rel="icon" href="favicon.ico" sizes="any" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -47,6 +54,11 @@
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid #b8c2d6;border-radius:6px;background:#fff;color:var(--text);font-size:13px;font-weight:600;cursor:pointer}
   .btn:hover{border-color:var(--blue2);color:var(--blue)}
   .btn.pri{background:var(--blue2);border-color:var(--blue2);color:#fff}
+  .hs-protog{display:inline-flex;align-items:center;gap:10px;font:700 12.5px/1 var(--sans);color:var(--text);background:var(--card);border:1px solid #b8c2d6;border-radius:6px;padding:0 10px 0 12px;min-height:36px;cursor:pointer;white-space:nowrap}
+  .hs-protog i{display:block;width:34px;height:18px;border-radius:999px;background:#d5dceb;position:relative;flex:none}
+  .hs-protog i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+  .hs-protog[aria-checked="true"]{background:#3b3522;border-color:#6a5c30;color:#f1cb58}.hs-protog[aria-checked="true"] i{background:#f1cb58}.hs-protog[aria-checked="true"] i::after{transform:translateX(16px);background:#0d0e0f}
+  .hs-protog[hidden]{display:none}
   .btn.pri:hover{background:var(--blue);color:#fff}
   .avatar{width:36px;height:36px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center}
   .avatar:hover{color:#fff}
@@ -283,6 +295,7 @@
       <div class="topr">
         <span id="dArrange"></span>
         <span class="date" id="dDate"></span><span class="sep"></span>
+        <button type="button" class="hs-protog" id="dPro" role="switch" aria-checked="false" title="Switch the professional look on or off" hidden>Professional<i aria-hidden="true"></i></button>
         <span id="dWho"></span>
         <a class="btn pri" id="dSignIn" href="login.html?next=dashboard.html">Sign in</a>
         <button class="btn" id="dSignOut" type="button" hidden>Sign out</button>
@@ -387,6 +400,11 @@
   <p>For educational and research purposes only. Not investment advice, not a recommendation to buy or sell any security. Honest Screens is not a registered investment adviser.</p>
 </footer>
 
+<script>
+  // the Professional switch shows for a signed-in member (the same rule as the rest of the site)
+  (function(){var b=document.getElementById('dPro');if(!b||!window.HSPro)return;b.setAttribute('aria-checked',window.HSPro.on?'true':'false');b.addEventListener('click',function(){window.HSPro.flip()});
+    document.addEventListener('hs-auth',function(e){var d=e.detail||{},a=d.account;b.hidden=!(d.signedIn&&((a&&(a.is_active||a.role==='admin'))||window.HSPro.on))});})();
+</script>
 <script src="auth-config.js"></script>
 <script src="auth.js"></script>
 <script src="members.js"></script>

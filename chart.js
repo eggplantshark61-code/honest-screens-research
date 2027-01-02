@@ -417,9 +417,87 @@
   // ------------------------------------------------------------------ the chart on the page
   var RANGES = [['1M', 31], ['3M', 92], ['6M', 183], ['YTD', 0], ['1Y', 366], ['2Y', 731], ['5Y', 1827], ['Max', -1]];
   var UNITS = [['D', 'Day'], ['W', 'Week'], ['M', 'Month']];
-  var COL = { up: '#0f7f52', dn: '#c5303d', ma: ['#d98300', '#1d4ed8', '#7a4fd0'], res: '#c5303d', sup: '#0f7f52', pat: '#172a6e', ew: '#b8257a' };
+  var COL = { up: '#0f7f52', dn: '#c5303d', ma: ['#d98300', '#1d4ed8', '#7a4fd0'], bb: '#0d9488', rsi: '#334155', ema: ['#c2410c', '#0369a1'], vwap: '#7a4fd0', area: '#1d4ed8', areaFill: 'rgba(29,78,216,.22)', upSoft: 'rgba(15,127,82,.6)', dnSoft: 'rgba(197,48,61,.6)', band: 'rgba(51,65,85,.06)', res: '#c5303d', sup: '#0f7f52', pat: '#172a6e', ew: '#b8257a' };
+  // on the dark professional look the same marks are drawn in brighter inks
+  if (root.HSPro && root.HSPro.on) { COL.up = '#52d8ab'; COL.dn = '#ff8175'; COL.ma = ['#f1cb58', '#7fb4ff', '#c4a7ff']; COL.res = '#ff8175'; COL.sup = '#52d8ab'; COL.pat = '#f4f6fd'; COL.ew = '#f08cc4'; COL.bb = '#5eead4'; COL.rsi = '#d9d8cd'; COL.ema = ['#fb923c', '#38bdf8']; COL.vwap = '#c4a7ff'; COL.area = '#f1cb58'; COL.areaFill = 'rgba(241,203,88,.25)'; COL.upSoft = 'rgba(82,216,171,.7)'; COL.dnSoft = 'rgba(255,129,117,.7)'; COL.band = 'rgba(244,246,253,.05)'; }
   var EW_KEY = 'hs.chart.waves';   // whether the Elliott wave count is switched on is remembered in this browser
   var MA = [20, 50, 200];
+  // Professional mode (the switch in the bar across the top) adds to the page's own chart: a choice of how the price
+  // is drawn, a set of studies, and the stock's symbol over the chart. The reader's choices are kept in this browser.
+  //   how the price is drawn   candles, Heikin-Ashi candles, open-high-low-close bars, a line, or a filled line
+  //   over the price           exponential averages (9 and 21 bars), Bollinger bands (20 bars, 2 standard deviations),
+  //                            and on the 1D and 5D charts the volume-weighted average price of each day
+  //   in strips under it       RSI (Wilder, 14), MACD (12, 26, 9), stochastic (14, 3), velocity (the first derivative:
+  //                            the smoothed percent change a bar), acceleration (the second derivative: the change in
+  //                            velocity from bar to bar), average true range (Wilder, 14) and on-balance volume
+  var PRO_KEY = 'hs.chart.pro', RSI_N = 14, BB_N = 20, BB_K = 2, STRIP_H = 84;
+  var TYPES = [['candles', 'Candles'], ['heikin', 'Heikin-Ashi'], ['bars', 'OHLC bars'], ['line', 'Line'], ['area', 'Area']];
+  var OVERS = [['ema', 'EMA 9 and 21'], ['bb', 'Bollinger bands 20, 2'], ['vwap', 'VWAP (1D and 5D charts)']];
+  var STRIPS = [['rsi', 'RSI 14'], ['macd', 'MACD 12, 26, 9'], ['stoch', 'Stochastic 14, 3'], ['vel', 'Velocity (1st derivative)'], ['accel', 'Acceleration (2nd derivative)'], ['atr', 'ATR 14'], ['obv', 'On-balance volume']];
+  function rsi(bars, n) {
+    var out = new Array(bars.length), g = 0, l = 0;
+    for (var i = 0; i < bars.length; i++) { out[i] = null; if (i === 0) continue;
+      var ch = bars[i].c - bars[i - 1].c, u = ch > 0 ? ch : 0, dn = ch < 0 ? -ch : 0;
+      if (i <= n) { g += u; l += dn; if (i < n) continue; g /= n; l /= n; } else { g = (g * (n - 1) + u) / n; l = (l * (n - 1) + dn) / n; }
+      out[i] = l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l); }
+    return out;
+  }
+  function boll(bars, n, k) {
+    var out = new Array(bars.length), sum = 0, sq = 0;
+    for (var i = 0; i < bars.length; i++) { var c = bars[i].c; sum += c; sq += c * c; if (i >= n) { var o = bars[i - n].c; sum -= o; sq -= o * o; }
+      if (i >= n - 1) { var m = sum / n, sd = Math.sqrt(Math.max(0, sq / n - m * m)); out[i] = [m - k * sd, m, m + k * sd]; } else out[i] = null; }
+    return out;
+  }
+  // an exponential average of a list of numbers (gaps at the start are skipped); it starts from the plain average of the first n
+  function emaOf(v, n) {
+    var out = new Array(v.length), k = 2 / (n + 1), e = null, sum = 0, cnt = 0;
+    for (var i = 0; i < v.length; i++) { var x = v[i]; out[i] = null; if (x === null || x === undefined || !isFinite(x)) continue;
+      if (e === null) { sum += x; cnt++; if (cnt === n) { e = sum / n; out[i] = e; } } else { e = x * k + e * (1 - k); out[i] = e; } }
+    return out;
+  }
+  function closes(bars) { return bars.map(function (q) { return q.c; }); }
+  function macd(bars) {
+    var c = closes(bars), f = emaOf(c, 12), sl = emaOf(c, 26), line = c.map(function (x, i) { return f[i] === null || sl[i] === null ? null : f[i] - sl[i]; }), sig = emaOf(line, 9);
+    return bars.map(function (q, i) { return line[i] === null ? null : [line[i], sig[i], sig[i] === null ? null : line[i] - sig[i]]; });
+  }
+  function stoch(bars, n, m) {
+    var k = new Array(bars.length);
+    for (var i = 0; i < bars.length; i++) { k[i] = null; if (i < n - 1) continue; var hi = -Infinity, lo = Infinity; for (var j = i - n + 1; j <= i; j++) { hi = Math.max(hi, bars[j].h); lo = Math.min(lo, bars[j].l); } k[i] = hi > lo ? (bars[i].c - lo) / (hi - lo) * 100 : 50; }
+    return k.map(function (x, i) { if (x === null) return null; if (i < n - 1 + m - 1) return [x, null]; var sum = 0; for (var j = i - m + 1; j <= i; j++) sum += k[j]; return [x, sum / m]; });
+  }
+  // velocity: the percent change from one bar to the next, smoothed over five bars. acceleration: how much the velocity
+  // changed from the bar before, smoothed over three bars
+  function motion(bars) {
+    var ch = bars.map(function (q, i) { return i ? (q.c / bars[i - 1].c - 1) * 100 : null; }), vel = emaOf(ch, 5), dv = vel.map(function (x, i) { return i && x !== null && vel[i - 1] !== null ? x - vel[i - 1] : null; });
+    return { vel: vel, accel: emaOf(dv, 3) };
+  }
+  function atr(bars, n) {
+    var out = new Array(bars.length), a = 0;
+    for (var i = 0; i < bars.length; i++) { out[i] = null; if (i === 0) continue; var tr = Math.max(bars[i].h - bars[i].l, Math.abs(bars[i].h - bars[i - 1].c), Math.abs(bars[i].l - bars[i - 1].c));
+      if (i <= n) { a += tr; if (i < n) continue; a /= n; } else a = (a * (n - 1) + tr) / n; out[i] = a; }
+    return out;
+  }
+  function obv(bars) { var v = 0; return bars.map(function (q, i) { if (i) v += q.c > bars[i - 1].c ? q.v : q.c < bars[i - 1].c ? -q.v : 0; return v; }); }
+  // the volume-weighted average price, started again each day (for bars within the day)
+  function vwap(bars) { var pv = 0, vol = 0, day = ''; return bars.map(function (q) { if (q.d !== day) { day = q.d; pv = 0; vol = 0; } pv += (q.h + q.l + q.c) / 3 * q.v; vol += q.v; return vol > 0 ? pv / vol : null; }); }
+  // Heikin-Ashi bars: each is the average of its own four prices, opened at the middle of the one before
+  function heikin(bars) {
+    var out = new Array(bars.length), po = null, pc = null;
+    for (var i = 0; i < bars.length; i++) { var q = bars[i], c = (q.o + q.h + q.l + q.c) / 4, o = po === null ? (q.o + q.c) / 2 : (po + pc) / 2; out[i] = { o: o, c: c, h: Math.max(q.h, o, c), l: Math.min(q.l, o, c) }; po = o; pc = c; }
+    return out;
+  }
+  var proCss = false;
+  function proStyles() {
+    if (proCss || typeof document === 'undefined') return; proCss = true; var st = document.createElement('style');
+    st.textContent = '.hc-title{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;font-size:1.05rem;font-weight:800}.hc-title span{font-size:.78rem;font-weight:600;color:var(--muted)}' +
+      '.hc-type select{border:0;background:none;color:var(--text);font:inherit;font-size:.8rem;font-weight:700;padding:7px 8px;cursor:pointer}' +
+      '.hc-ind{position:relative}.hc-ind summary{list-style:none;cursor:pointer;font-size:.8rem;font-weight:700;padding:7px 12px;border:1px solid var(--line);border-radius:10px;color:var(--text);background:var(--card)}.hc-ind summary::-webkit-details-marker{display:none}' +
+      '.hc-ind[open] summary,.hc-ind summary:hover{border-color:var(--cyan);color:var(--cyan)}' +
+      '.hc-ind-box{position:absolute;z-index:6;right:0;top:calc(100% + 6px);width:270px;max-width:80vw;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}' +
+      '.hc-ind-box b{display:block;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 0 4px}.hc-ind-box b:first-child{margin-top:0}' +
+      '.hc-ind-box label{display:flex;align-items:center;gap:8px;font-size:.84rem;padding:3px 0;cursor:pointer}.hc-ind-box button{margin-top:8px;font:inherit;font-size:.78rem;font-weight:700;color:var(--cyan);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}';
+    document.head.appendChild(st);
+  }
 
   // opts (all optional, used by the Recent page, which draws many charts under one set of buttons):
   //   height   the height of the plot in pixels        unit, range   what to show first ('D', 'W', 'M'; '6M', '1Y', ...)
@@ -431,16 +509,31 @@
     opts = opts || {};
     var data = prepare(rows), daily = data.bars;
     if (daily.length < 30) { el.innerHTML = '<p class="hc-none">Not enough price history yet to draw a chart.</p>'; return null; }
-    var st = { unit: 'D', range: '6M', bars: daily, ma: [], S: null, v0: 0, v1: 0, show: { lines: true, patterns: true, ma: true, waves: false }, hover: null, read: null, readKey: '', ew: null, intra: null, candles: data.candles };
+    var st = { unit: 'D', range: '6M', bars: daily, ma: [], S: null, v0: 0, v1: 0, show: { lines: true, patterns: true, ma: true, waves: false }, type: 'candles', hover: null, read: null, readKey: '', ew: null, intra: null, candles: data.candles };
     var loader = typeof opts.intraday === 'function' ? opts.intraday : null, dayUnit = 'D', dayRange = '6M', asked = 0, intraAt = 0, again2 = null;
     var own = !opts.show;   // the page's own chart remembers the Elliott wave choice; a chart set from outside does not
     if (own) { try { st.show.waves = root.localStorage.getItem(EW_KEY) === '1'; } catch (e) { /* not remembered */ } }
     else ['lines', 'patterns', 'ma', 'waves'].forEach(function (k) { if (k in opts.show) st.show[k] = !!opts.show[k]; });
+    // Professional mode: the reader's way of drawing the price and the studies chosen, as they were last left
+    var PRO = own && !!(root.HSPro && root.HSPro.on), EXTRA = OVERS.concat(STRIPS).map(function (x) { return x[0]; });
+    EXTRA.forEach(function (k) { st.show[k] = false; });
+    var strips = function () { return STRIPS.map(function (x) { return x[0]; }).filter(function (k) { return st.show[k]; }); };
+    var studies = function () { if (st.studyBars === st.bars) return; st.studyBars = st.bars; var bs = st.bars, m = motion(bs), c = closes(bs);
+      st.ind = { rsi: rsi(bs, RSI_N), bb: boll(bs, BB_N, BB_K), ema: [emaOf(c, 9), emaOf(c, 21)], macd: macd(bs), stoch: stoch(bs, 14, 3), vel: m.vel, accel: m.accel, atr: atr(bs, 14), obv: obv(bs), vwap: vwap(bs), ha: heikin(bs) }; };
+    var keep = function () { if (!PRO) return; try { root.localStorage.setItem(PRO_KEY, JSON.stringify({ type: st.type, on: EXTRA.filter(function (k) { return st.show[k]; }) })); } catch (e) { /* not remembered */ } };
+    if (PRO) {
+      proStyles();
+      try { var pv = JSON.parse(root.localStorage.getItem(PRO_KEY) || 'null'); if (pv && typeof pv === 'object') { if (TYPES.some(function (t) { return t[0] === pv.type; })) st.type = pv.type; (Array.isArray(pv.on) ? pv.on : []).forEach(function (k) { if (EXTRA.indexOf(k) >= 0) st.show[k] = true; }); } } catch (e) { /* not remembered */ }
+    }
+    var symbol = PRO ? String(opts.title || (/(^|\/)stock(\.html)?$/.test(root.location ? root.location.pathname : '') ? (root.location.hash || '').replace(/^#/, '') : '')).toUpperCase().replace(/[^A-Z0-9.\- ]/g, '').slice(0, 24) : '';
     if (opts.range && RANGES.some(function (r) { return r[0] === opts.range; })) st.range = opts.range;
-    el.innerHTML = '<div class="hc-bar"><div class="hc-group" role="group" aria-label="Bar length">' + UNITS.map(function (u) { return '<button type="button" data-unit="' + u[0] + '">' + u[1] + '</button>'; }).join('') + '</div>' +
+    el.innerHTML = (PRO && symbol ? '<div class="hc-title"><b></b><span></span></div>' : '') + '<div class="hc-bar"><div class="hc-group" role="group" aria-label="Bar length">' + UNITS.map(function (u) { return '<button type="button" data-unit="' + u[0] + '">' + u[1] + '</button>'; }).join('') + '</div>' +
       '<div class="hc-group" role="group" aria-label="Time frame">' + (loader ? '<button type="button" data-range="1D" title="One-minute candles for the latest trading day">1D</button><button type="button" data-range="5D" title="Five-minute candles for the last five trading days">5D</button>' : '') + RANGES.map(function (r) { return '<button type="button" data-range="' + r[0] + '">' + r[0] + '</button>'; }).join('') + '</div>' +
       '<div class="hc-group" role="group" aria-label="Zoom"><button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button><button type="button" data-zoom="in" aria-label="Zoom in">+</button></div>' +
       '<div class="hc-group hc-toggles" role="group" aria-label="Show on the chart"><button type="button" data-show="lines" aria-pressed="true">Trendlines</button><button type="button" data-show="patterns" aria-pressed="true">Patterns</button><button type="button" data-show="ma" aria-pressed="true">Averages</button></div>' +
+      (PRO ? '<div class="hc-group hc-type"><select data-type aria-label="How the price is drawn">' + TYPES.map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select></div>' +
+        '<details class="hc-ind"><summary>Indicators</summary><div class="hc-ind-box"><b>Over the price</b>' + OVERS.map(function (x) { return '<label><input type="checkbox" data-ind="' + x[0] + '"> ' + x[1] + '</label>'; }).join('') +
+        '<b>In strips under it</b>' + STRIPS.map(function (x) { return '<label><input type="checkbox" data-ind="' + x[0] + '"> ' + x[1] + '</label>'; }).join('') + '<button type="button" data-ind-clear>Clear all</button></div></details>' : '') +
       '<div class="hc-group hc-ew"><button type="button" data-show="waves" aria-pressed="false" title="Show or hide an Elliott wave count on the bars in view: waves 1 to 5, then A, B, C"><svg viewBox="0 0 20 12" width="18" height="11" aria-hidden="true"><path d="M1 11 5 5l3 3 5-7 3 5 3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Elliott wave</button></div></div>' +
       (typeof opts.score === 'function' ? '<div class="hc-n2row"><button type="button" class="hc-n2btn" title="Neural 2.0 reads the stock as it stood on the last day in view">Calculate Neural 2.0 reading</button><div class="hc-n2out" role="status" aria-live="polite"></div></div>' : '') + '<div class="hc-legend"></div><div class="hc-plot"><canvas tabindex="0" aria-label="Price chart. Drag or use the arrow keys to scroll, and the plus and minus keys to zoom."></canvas><div class="hc-tip" hidden></div></div>' +
       '<p class="hc-hint">Drag to scroll. Pinch, hold Ctrl and turn the wheel, or use + and &minus; to zoom.' + (data.candles ? '' : ' Daily highs and lows are not saved for this stock yet, so it is drawn as a line of closing prices.') + '</p><p class="hc-hint hc-msg" role="status" hidden></p><div class="hc-read" aria-live="polite"></div>';
@@ -544,10 +637,14 @@
       Array.prototype.forEach.call(el.querySelectorAll('[data-unit]'), function (b) { b.classList.toggle('on', !st.intra && b.getAttribute('data-unit') === st.unit); });
       Array.prototype.forEach.call(el.querySelectorAll('[data-range]'), function (b) { b.classList.toggle('on', b.getAttribute('data-range') === st.range); });
       Array.prototype.forEach.call(el.querySelectorAll('[data-show]'), function (b) { var on = st.show[b.getAttribute('data-show')]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      if (PRO) { var sel = el.querySelector('[data-type]'); if (sel) sel.value = st.type; Array.prototype.forEach.call(el.querySelectorAll('[data-ind]'), function (c) { c.checked = !!st.show[c.getAttribute('data-ind')]; });
+        var sm = el.querySelector('.hc-ind summary'), nOn = EXTRA.filter(function (k) { return st.show[k]; }).length; if (sm) sm.textContent = 'Indicators' + (nOn ? ' \u00b7 ' + nOn : '');
+        var tl = el.querySelector('.hc-title'); if (tl) { tl.firstChild.textContent = symbol; tl.lastChild.textContent = (st.intra ? (st.intra === '1D' ? '1-minute bars' : '5-minute bars') : st.unit === 'W' ? 'Weekly bars' : st.unit === 'M' ? 'Monthly bars' : 'Daily bars') + (st.range ? ' \u00b7 ' + st.range : ''); } }
     }
     function size() {
-      var r = plot.getBoundingClientRect(), dpr = Math.min(root.devicePixelRatio || 1, 2), h = opts.height > 0 ? Math.round(opts.height) : (r.width < 560 ? 320 : 440);
-      G.w = Math.max(240, Math.round(r.width)); G.h = h; G.R = r.width < 560 ? 50 : 62; G.volH = Math.round(h * 0.16);
+      var r = plot.getBoundingClientRect(), dpr = Math.min(root.devicePixelRatio || 1, 2), h = opts.height > 0 ? Math.round(opts.height) : (r.width < 560 ? 320 : 440), strip = strips().length * STRIP_H;
+      G.volH = Math.round(h * 0.16); h += strip; G.B = 24 + strip;
+      G.w = Math.max(240, Math.round(r.width)); G.h = h; G.R = r.width < 560 ? 50 : 62;
       cv.width = Math.round(G.w * dpr); cv.height = Math.round(h * dpr); cv.style.width = G.w + 'px'; cv.style.height = h + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     // where things are
@@ -567,6 +664,8 @@
       if (!G.w) size();
       var a = A(), b = B(), bars = st.bars, i, lo = Infinity, hi = -Infinity, vmax = 0;
       for (i = a; i <= b; i++) { lo = Math.min(lo, bars[i].l); hi = Math.max(hi, bars[i].h); vmax = Math.max(vmax, bars[i].v); }
+      if (PRO) studies();
+      if (st.show.bb) for (i = a; i <= b; i++) { var bq = st.ind.bb[i]; if (bq) { lo = Math.min(lo, bq[0]); hi = Math.max(hi, bq[2]); } }
       var R = reading(), EW = st.show.waves && st.ew && st.ew.ok ? st.ew : null;
       // make room for the wave levels that are close by (those far off are only named in the text under the chart)
       if (EW) { var room = (hi - lo) * 0.3, lo0 = lo, hi0 = hi; EW.levels.forEach(function (l) { if (l.p > hi0 && l.p <= hi0 + room) hi = Math.max(hi, l.p); if (l.p < lo0 && l.p >= lo0 - room) lo = Math.min(lo, l.p); }); }
@@ -595,14 +694,27 @@
       // volume
       if (vmax) for (i = a; i <= b; i++) { var vh = bars[i].v / vmax * G.volH; ctx.fillStyle = bars[i].c >= bars[i].o ? 'rgba(15,127,82,.32)' : 'rgba(197,48,61,.32)'; ctx.fillRect(X(i) - Math.max(1, w * 0.36), G.h - G.B - vh, Math.max(1, w * 0.72), vh); }
       // price: candles, or a line of closes when highs and lows are not known or the bars are too thin to read
-      if (st.candles && w >= 1.1) {   // full candles when there is room for a body, else a thin high-to-low bar for each day
-        for (i = a; i <= b; i++) { var q = bars[i], up = q.c >= q.o, cx = Math.round(X(i)) + 0.5, bodyW = Math.max(1, Math.floor(w * 0.68)), top = Y(Math.max(q.o, q.c)), bot = Y(Math.min(q.o, q.c));
+      var kind = st.type || 'candles', P4 = kind === 'heikin' ? st.ind.ha : bars, roomy = st.candles && w >= 1.1;
+      if ((kind === 'candles' || kind === 'heikin') && roomy) {   // full candles when there is room for a body, else a thin high-to-low bar for each day
+        for (i = a; i <= b; i++) { var q = P4[i], up = q.c >= q.o, cx = Math.round(X(i)) + 0.5, bodyW = Math.max(1, Math.floor(w * 0.68)), top = Y(Math.max(q.o, q.c)), bot = Y(Math.min(q.o, q.c));
           ctx.strokeStyle = ctx.fillStyle = up ? COL.up : COL.dn; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, Y(q.h)); ctx.lineTo(cx, Y(q.l)); ctx.stroke(); if (w >= 2.4) ctx.fillRect(cx - bodyW / 2, top, bodyW, Math.max(1, bot - top)); }
+      } else if (kind === 'bars' && roomy) {   // a bar from the low to the high, a tick to the left at the open and to the right at the close
+        for (i = a; i <= b; i++) { var qb = bars[i], xb = Math.round(X(i)) + 0.5, tk = Math.max(1.5, Math.min(7, w * 0.36)); ctx.strokeStyle = qb.c >= qb.o ? COL.up : COL.dn; ctx.lineWidth = w >= 5 ? 1.5 : 1;
+          ctx.beginPath(); ctx.moveTo(xb, Y(qb.h)); ctx.lineTo(xb, Y(qb.l)); ctx.moveTo(xb - tk, Y(qb.o)); ctx.lineTo(xb, Y(qb.o)); ctx.moveTo(xb, Y(qb.c)); ctx.lineTo(xb + tk, Y(qb.c)); ctx.stroke(); }
       } else {
-        ctx.strokeStyle = ink; ctx.lineWidth = 1.6; ctx.beginPath(); for (i = a; i <= b; i++) { if (i === a) ctx.moveTo(X(i), Y(bars[i].c)); else ctx.lineTo(X(i), Y(bars[i].c)); } ctx.stroke();
+        if (kind === 'area') { var ag = ctx.createLinearGradient(0, pt, 0, pb); ag.addColorStop(0, COL.areaFill); ag.addColorStop(1, 'rgba(0,0,0,0)'); ctx.beginPath(); ctx.moveTo(X(a), pb); for (i = a; i <= b; i++) ctx.lineTo(X(i), Y(bars[i].c)); ctx.lineTo(X(b), pb); ctx.closePath(); ctx.fillStyle = ag; ctx.fill(); }
+        ctx.strokeStyle = kind === 'area' ? COL.area : ink; ctx.lineWidth = 1.6; ctx.beginPath(); for (i = a; i <= b; i++) { if (i === a) ctx.moveTo(X(i), Y(bars[i].c)); else ctx.lineTo(X(i), Y(bars[i].c)); } ctx.stroke();
       }
       // moving averages
       if (st.show.ma) st.ma.forEach(function (m, k) { ctx.strokeStyle = COL.ma[k]; ctx.lineWidth = 1.4; ctx.beginPath(); var open = false; for (var j = a; j <= b; j++) { if (m[j] === null) continue; if (!open) { ctx.moveTo(X(j), Y(m[j])); open = true; } else ctx.lineTo(X(j), Y(m[j])); } ctx.stroke(); });
+      // Bollinger bands: a faint fill between the bands, the two bands, and the middle line dashed
+      if (st.show.bb) { var bf = -1, bl = -1; for (i = a; i <= b; i++) if (st.ind.bb[i]) { if (bf < 0) bf = i; bl = i; }
+        if (bf >= 0 && bl > bf) {
+          ctx.beginPath(); for (i = bf; i <= bl; i++) { if (i === bf) ctx.moveTo(X(i), Y(st.ind.bb[i][2])); else ctx.lineTo(X(i), Y(st.ind.bb[i][2])); } for (i = bl; i >= bf; i--) ctx.lineTo(X(i), Y(st.ind.bb[i][0])); ctx.closePath(); ctx.fillStyle = 'rgba(13,148,136,.07)'; ctx.fill();
+          [2, 0, 1].forEach(function (z) { ctx.strokeStyle = COL.bb; ctx.lineWidth = z === 1 ? 1 : 1.3; ctx.setLineDash(z === 1 ? [4, 4] : []); ctx.beginPath(); for (var j = bf; j <= bl; j++) { if (j === bf) ctx.moveTo(X(j), Y(st.ind.bb[j][z])); else ctx.lineTo(X(j), Y(st.ind.bb[j][z])); } ctx.stroke(); }); ctx.setLineDash([]); } }
+      var over = function (v, color, width, dash) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.beginPath(); var open = false; for (var j = a; j <= b; j++) { if (v[j] === null || v[j] === undefined) { continue; } if (!open) { ctx.moveTo(X(j), Y(v[j])); open = true; } else ctx.lineTo(X(j), Y(v[j])); } ctx.stroke(); ctx.setLineDash([]); };
+      if (st.show.ema) { over(st.ind.ema[0], COL.ema[0], 1.4); over(st.ind.ema[1], COL.ema[1], 1.4); }
+      if (st.show.vwap && st.intra) over(st.ind.vwap, COL.vwap, 1.6, [6, 3]);
       // the chart reading
       var seg = function (l, color, width, dash) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(X(l.i0), Y(l.p0)); ctx.lineTo(X(l.i1), Y(l.p1)); ctx.stroke(); ctx.setLineDash([]); };
       var tags = [];
@@ -631,9 +743,36 @@
       // last price marker on the right
       var lastBar = bars[b], ly = Y(lastBar.c), lc = lastBar.c >= lastBar.o ? COL.up : COL.dn; ctx.fillStyle = lc; rr(G.w - G.R + 3, ly - 9, G.R - 6, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(lastBar.c.toFixed(2), G.w - G.R + 8, ly + 0.5);
       drawMarks(a, b, pt, pb);
+      strips().forEach(function (k, n, all) { drawStrip(k, n, all.length, a, b); });
       // crosshair
       if (st.hover !== null && st.hover >= a && st.hover <= b) { var hx = Math.round(X(st.hover)) + 0.5; ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(hx, pt); ctx.lineTo(hx, G.h - G.B); ctx.stroke(); ctx.setLineDash([]); }
       header();
+    }
+    // A study's strip under the dates. RSI and the stochastic keep a fixed 0 to 100 scale with their usual marks; the
+    // others fit the values in view, with a line at zero where the study crosses it.
+    function stripVals(k, i) { var I = st.ind; return k === 'rsi' ? [I.rsi[i]] : k === 'macd' ? (I.macd[i] || [null, null, null]) : k === 'stoch' ? (I.stoch[i] || [null, null]) : k === 'vel' ? [I.vel[i]] : k === 'accel' ? [I.accel[i]] : k === 'atr' ? [I.atr[i]] : [I.obv[i]]; }
+    function stripName(k) { return k === 'rsi' ? 'RSI ' + RSI_N : k === 'macd' ? 'MACD 12, 26, 9' : k === 'stoch' ? 'Stochastic 14, 3' : k === 'vel' ? 'Velocity, % a bar' : k === 'accel' ? 'Acceleration' : k === 'atr' ? 'ATR 14' : 'OBV'; }
+    function drawStrip(k, n, count, a, b) {
+      var top = G.h - (count - n) * STRIP_H + 6, bot = top + STRIP_H - 12, x0 = G.L, x1 = G.w - G.R, i, lo = Infinity, hi = -Infinity, fixed = k === 'rsi' || k === 'stoch';
+      if (fixed) { lo = 0; hi = 100; } else { for (i = a; i <= b; i++) stripVals(k, i).forEach(function (v) { if (v !== null && v !== undefined && isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); if (!(hi > lo)) { var mid = isFinite(lo) ? lo : 0; lo = mid - 1; hi = mid + 1; } var pad = (hi - lo) * 0.1; lo -= pad; hi += pad; }
+      var yy = function (v) { return bot - (v - lo) / (hi - lo) * (bot - top); }, line = function (pick, color, width) { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); var open = false; for (var j = a; j <= b; j++) { var v = pick(j); if (v === null || v === undefined || !isFinite(v)) continue; if (!open) { ctx.moveTo(X(j), yy(v)); open = true; } else ctx.lineTo(X(j), yy(v)); } ctx.stroke(); };
+      var bars2 = function (pick) { var zw = Math.max(1, bw() * 0.6), z = yy(0); for (var j = a; j <= b; j++) { var v = pick(j); if (v === null || v === undefined || !isFinite(v)) continue; ctx.fillStyle = v >= 0 ? COL.upSoft : COL.dnSoft; var y = yy(v); ctx.fillRect(X(j) - zw / 2, Math.min(y, z), zw, Math.max(1, Math.abs(y - z))); } };
+      ctx.save(); ctx.font = '11px system-ui, -apple-system, Segoe UI, Roboto, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      var marks = k === 'rsi' ? [70, 30] : k === 'stoch' ? [80, 20] : (lo < 0 && hi > 0 ? [0] : []);
+      if (fixed) { ctx.fillStyle = COL.band; ctx.fillRect(x0, yy(marks[0]), x1 - x0, yy(marks[1]) - yy(marks[0])); }
+      marks.forEach(function (v) { var y = Math.round(yy(v)) + 0.5; ctx.strokeStyle = grid; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.fillStyle = muted; ctx.fillText(String(v), x1 + 8, y); });
+      ctx.strokeStyle = grid; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, Math.round(top) + 0.5, x1 - x0 - 1, Math.round(bot - top));
+      ctx.beginPath(); ctx.rect(x0, top, x1 - x0, bot - top); ctx.clip();
+      var I = st.ind;
+      if (k === 'rsi') line(function (j) { return I.rsi[j]; }, COL.rsi, 1.5);
+      else if (k === 'macd') { bars2(function (j) { return I.macd[j] ? I.macd[j][2] : null; }); line(function (j) { return I.macd[j] ? I.macd[j][0] : null; }, COL.ema[1], 1.4); line(function (j) { return I.macd[j] ? I.macd[j][1] : null; }, COL.ema[0], 1.2); }
+      else if (k === 'stoch') { line(function (j) { return I.stoch[j] ? I.stoch[j][0] : null; }, COL.ema[1], 1.4); line(function (j) { return I.stoch[j] ? I.stoch[j][1] : null; }, COL.ema[0], 1.2); }
+      else if (k === 'vel') bars2(function (j) { return I.vel[j]; });
+      else if (k === 'accel') bars2(function (j) { return I.accel[j]; });
+      else if (k === 'atr') line(function (j) { return I.atr[j]; }, COL.rsi, 1.5);
+      else line(function (j) { return I.obv[j]; }, COL.rsi, 1.5);
+      ctx.restore(); ctx.fillStyle = muted; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(stripName(k), x0 + 6, top + 4);
+      if (st.hover !== null && st.hover >= a && st.hover <= b) { var hx = Math.round(X(st.hover)) + 0.5; ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(hx, top); ctx.lineTo(hx, bot); ctx.stroke(); ctx.setLineDash([]); }
     }
     // The Elliott wave count: the path through the wave ends, a label on each, the smaller waves inside them, and the
     // levels for the wave under way. The wave still under way is dashed, and its label is hollow.
@@ -677,6 +816,17 @@
         (ch === null ? '' : '<span class="' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%</span>') + (q.v ? '<span>' + L[4] + vol(q.v) + '</span>' : '');
       if (st.show.ma) h += MA.map(function (n, k) { var v = st.ma[k][i]; var unit = st.unit === 'D' ? 'day' : st.unit === 'W' ? 'week' : st.unit === 'M' ? 'month' : 'bar';
         return v === null ? '' : '<span class="hc-ma"' + (opts.compact ? ' title="' + n + '-' + unit + ' average"' : '') + '><i style="background:' + COL.ma[k] + '"></i>' + n + (opts.compact ? ' ' : '-' + unit + ' average ') + v.toFixed(2) + '</span>'; }).join('');
+      if (PRO) { studies(); var I = st.ind, chip = function (color, text) { return '<span class="hc-ma"><i style="background:' + color + '"></i>' + text + '</span>'; }, f2 = function (v, dp) { return v === null || v === undefined || !isFinite(v) ? '\u2013' : v.toFixed(dp === undefined ? 2 : dp); };
+        if (st.show.ema) h += chip(COL.ema[0], 'EMA 9 ' + f2(I.ema[0][i])) + chip(COL.ema[1], 'EMA 21 ' + f2(I.ema[1][i]));
+        if (st.show.bb && I.bb[i]) h += chip(COL.bb, 'BB ' + BB_N + ',' + BB_K + ' ' + f2(I.bb[i][0]) + ' / ' + f2(I.bb[i][2]));
+        if (st.show.vwap && st.intra) h += chip(COL.vwap, 'VWAP ' + f2(I.vwap[i]));
+        if (st.show.rsi) h += chip(COL.rsi, 'RSI ' + RSI_N + ' <b>' + f2(I.rsi[i], 1) + '</b>');
+        if (st.show.macd && I.macd[i]) h += chip(COL.ema[1], 'MACD ' + f2(I.macd[i][0]) + ' \u00b7 signal ' + f2(I.macd[i][1]));
+        if (st.show.stoch && I.stoch[i]) h += chip(COL.ema[1], 'Stoch %K ' + f2(I.stoch[i][0], 1) + ' \u00b7 %D ' + f2(I.stoch[i][1], 1));
+        if (st.show.vel) h += chip(COL.rsi, 'Velocity ' + f2(I.vel[i], 3) + '%');
+        if (st.show.accel) h += chip(COL.rsi, 'Acceleration ' + f2(I.accel[i], 3));
+        if (st.show.atr) h += chip(COL.rsi, 'ATR 14 ' + f2(I.atr[i]));
+        if (st.show.obv) h += chip(COL.rsi, 'OBV ' + vol(Math.abs(I.obv[i])) + (I.obv[i] < 0 ? ' (net selling)' : '')); }
       legend.innerHTML = h;
     }
     // the reading in words, under the chart (this is also what a screen reader gets)
@@ -715,6 +865,15 @@
         if (k === 'waves' && own) { try { root.localStorage.setItem(EW_KEY, st.show.waves ? '1' : '0'); } catch (x) { /* not remembered */ } }
         sync(); draw(); }
     });
+    if (PRO) {
+      el.querySelector('.hc-bar').addEventListener('change', function (e) {
+        var t = e.target; if (!t || !t.getAttribute) return;
+        if (t.hasAttribute('data-type')) { st.type = t.value; keep(); draw(); }
+        else if (t.hasAttribute('data-ind')) { st.show[t.getAttribute('data-ind')] = !!t.checked; keep(); size(); sync(); draw(); }
+      });
+      el.querySelector('.hc-bar').addEventListener('click', function (e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-ind-clear')) { EXTRA.forEach(function (k) { st.show[k] = false; }); keep(); size(); sync(); draw(); } });
+      document.addEventListener('click', function (e) { var dt = el.querySelector('.hc-ind'); if (dt && dt.open && !dt.contains(e.target)) dt.open = false; });
+    }
     var ptrs = {}, drag = null, pinch = null;
     function idx(e) { var r = cv.getBoundingClientRect(); return Math.max(A(), Math.min(B(), Math.round(st.v0 + (e.clientX - r.left - G.L) / bw() - 0.5))); }
     cv.addEventListener('pointerdown', function (e) { ptrs[e.pointerId] = e; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* older browsers */ }
@@ -756,6 +915,6 @@
       show: function (k, on) { if (k in st.show) { st.show[k] = !!on; sync(); draw(); } } };
   }
 
-  var api = { mount: mount, analyse: analyse, waves: waves, zigzag: zigzag, prepare: prepare, prepareIntra: prepareIntra, aggregate: aggregate, series: series, pivots: pivots, sma: sma };
+  var api = { mount: mount, analyse: analyse, waves: waves, zigzag: zigzag, prepare: prepare, prepareIntra: prepareIntra, aggregate: aggregate, series: series, pivots: pivots, sma: sma, rsi: rsi, bollinger: boll, ema: emaOf, macd: macd, stochastic: stoch, motion: motion, atr: atr, obv: obv, vwap: vwap, heikin: heikin };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HSChart = api;
 })(typeof window !== 'undefined' ? window : this);

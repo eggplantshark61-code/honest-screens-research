@@ -11,9 +11,10 @@
 
    Home is a single link. The sections of the home page are listed only in its panel, when the menu is folded. */
 /* Professional mode.
-   A member can switch it on from the My account page. The choice is kept in this browser only (nothing is saved to the
-   account), and this file, which every page loads first, puts the "hs-pro" class on the page and loads pro.js, which
-   holds the standard names for the figures and the extra panes. Pages read window.HSPro.on to decide what to show.
+   A switch (in the search bar across the top, in the menu on a phone, and on the My account page) that gives the whole
+   site its professional look: the dark "Solar" theme with gold accents (pro-theme.css). The choice is kept in this
+   browser only. This file, which every page loads first, puts the "hs-pro" class on the page before anything is drawn
+   and loads the theme. New tools for this mode are added one at a time; each reads window.HSPro.on.
    Who may use it: for now every member with an active plan, and the admin. (Later it can be tied to a plan: change
    allowed() below, and have the database check the plan before it hands over anything only that plan should see.) */
 (function () {
@@ -27,12 +28,27 @@
     set: function (v) {
       try { if (v) window.localStorage.setItem(KEY, '1'); else window.localStorage.removeItem(KEY); } catch (e) { return false; }
       this.on = !!v; root.classList.toggle('hs-pro', !!v); return true;
-    }
+    },
+    // switch it and draw the page again, so charts and lists pick up the new colours
+    flip: function () { if (!this.set(!this.on)) return false; try { window.location.reload(); } catch (e) { /* stays as it is until the next page */ } return true; }
   };
   var st = document.createElement('style');
-  st.textContent = 'html.hs-pro .hs-top .hs-logo::after,html.hs-pro:not(.hs-mini) .hs-side .hs-logo::after{content:"PRO";align-self:flex-start;margin:3px 0 0 -13px;font:800 9px/1 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.08em;color:#fff;background:#071240;border-radius:4px;padding:3px 5px}';
+  st.textContent =
+    // the switch itself (it sits in the search bar on a wide screen and in the menu on a narrow one)
+    '.hs-protog{display:inline-flex;align-items:center;gap:10px;font:700 .82rem/1 inherit;font-family:inherit;color:var(--text,#212531);background:var(--card,#fff);border:1px solid var(--line,#d5deee);border-radius:8px;padding:8px 10px 8px 13px;cursor:pointer;white-space:nowrap}' +
+    '.hs-protog i{display:block;width:34px;height:18px;border-radius:999px;background:var(--track,#e6ebf4);position:relative;flex:none;transition:background .15s}' +
+    '.hs-protog i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .15s}' +
+    '.hs-protog[aria-checked="true"]{background:#3b3522;border-color:#6a5c30;color:#f1cb58}.hs-protog[aria-checked="true"] i{background:#f1cb58}.hs-protog[aria-checked="true"] i::after{transform:translateX(16px);background:#0d0e0f}' +
+    '.hs-protog:focus-visible{outline:2px solid #f1cb58;outline-offset:2px}.hs-protog[hidden]{display:none}' +
+    '.hs-search>.hs-protog{position:absolute;top:12px;right:24px}.hs-search:has(>.hero-join:not([hidden]))>.hs-protog{right:124px}' +
+    '.hs-side>.hs-protog{display:none;margin:0 6px 12px;justify-content:space-between}' +
+    '@media(max-width:1179px){.hs-search>.hs-protog{display:none}.hs-side>.hs-protog:not([hidden]){display:flex}}' +
+    '@media(prefers-reduced-motion:reduce){.hs-protog i,.hs-protog i::after{transition:none}}' +
+    // the first coat of the theme, so a page never flashes white while pro-theme.css is on its way
+    'html.hs-pro{--bg:#0d0e0f;--bg2:#141512;--card:#1b1b18;--line:#33352f;--text:#f4f6fd;--muted:#b6bcbc;--meta:#9ea3a0;--cyan:#f1cb58;--blue:#f1cb58;--blue2:#f1cb58;--violet:#e3bd4c;--lime:#52d8ab;--gold:#f1cb58;--red:#ff8175;--green:#52d8ab;--navy:#f4f6fd;--soft:#242422;--pill:#2a2a26;--tint:#3b3522;--track:#33352f;--grid:#2a2b27;--grad:linear-gradient(120deg,#f1cb58 0%,#e2b43c 100%);color-scheme:dark;background:#0d0e0f}' +
+    'html.hs-pro body{background:#0d0e0f;color:#f4f6fd}';
   document.head.appendChild(st);
-  if (on) { var s = document.createElement('script'); s.src = 'pro.js'; document.head.appendChild(s); }
+  if (on) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'pro-theme.css'; document.head.appendChild(l); }
 })();
 /* Where a visitor came from.
    A link such as honestscreens.com/screens.html?from=youtube names its source; without one, the site the visitor
@@ -189,7 +205,7 @@
   var MARK = '<svg class="hs-h" viewBox="0 0 247 307" aria-hidden="true"><path d="M81 0 0 49v133l81-42zM246 0l-81 49v50l81-41zM245 80 0 203v103l81-51v-53l84-40v143l80-50z"/></svg>';
   // the home link shows the logo picture itself (the mark, the name and its pale wave lines: hs-logo.png). Should the
   // picture be missing, the drawn mark and the name in text show in its place.
-  var LOGO = '<img class="hs-logo-img" src="hs-logo.png" alt="Honest Screens" width="194" height="47" onerror="this.parentNode.classList.add(\'hs-noimg\');this.parentNode.removeChild(this)"><span class="hs-mark hs-logo-fb">' + MARK + '</span><span class="hs-logo-fb">Honest Screens</span>';
+  var LOGO = '<img class="hs-logo-img" src="' + (window.HSPro && window.HSPro.on ? 'hs-logo-pro.png' : 'hs-logo.png') + '" alt="Honest Screens" width="194" height="47" onerror="this.parentNode.classList.add(\'hs-noimg\');this.parentNode.removeChild(this)"><span class="hs-mark hs-logo-fb">' + MARK + '</span><span class="hs-logo-fb">Honest Screens</span>';
   function build() {
     var h = '<a class="hs-logo" href="dashboard.html" title="Dashboard">' + LOGO + '</a>';
     // on a wide screen the menu can be folded down to a strip of icons
@@ -249,6 +265,9 @@
     '<input id="hsQ" type="search" placeholder="Search a stock, or queue several: AAPL, MSFT, NVDA" role="combobox" aria-autocomplete="list" aria-controls="hsRes" aria-expanded="false" maxlength="160" spellcheck="false">' +
     '<button type="submit">Search</button></div><div class="hs-sres" id="hsRes" role="listbox" hidden></div></div>' +
     '<div class="hs-rec hs-que" id="hsQue" hidden></div><div class="hs-rec" id="hsRec" hidden></div>';
+  // the Professional switch: one at the right of this bar, one at the foot of the menu for narrow screens
+  var proTog = function () { var b = document.createElement('button'); b.type = 'button'; b.className = 'hs-protog'; b.hidden = true; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', window.HSPro && window.HSPro.on ? 'true' : 'false'); b.setAttribute('title', 'Switch the professional look on or off'); b.innerHTML = 'Professional<i aria-hidden="true"></i>'; b.addEventListener('click', function () { if (window.HSPro) window.HSPro.flip(); }); return b; };
+  var proA = proTog(), proB = proTog(); bar.appendChild(proA); side.insertBefore(proB, side.firstChild ? side.firstChild.nextSibling : null);
   var css = document.createElement('style');
   css.textContent = '.hs-search{position:sticky;top:0;z-index:55;padding:10px 24px;background:rgba(255,255,255,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid #e3e9f3}' +
     '.hs-sin{position:relative;max-width:640px}.hs-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
@@ -626,6 +645,7 @@
     // the search bar is for active members
     var member = auth.signedIn && !!(auth.account && auth.account.is_active);
     bar.hidden = !member; root.classList.toggle('hs-find', member);
+    var proOk = !!(window.HSPro && (window.HSPro.allowed(auth.account) || window.HSPro.on)); proA.hidden = proB.hidden = !(auth.signedIn && proOk);
     if (window.hsDrawRecent) window.hsDrawRecent();
     wasUnlocked = unlocked();
     drawMembers();
@@ -783,3 +803,52 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ask); else ask();
   window.addEventListener('load', ask);
 })();
+
+// ---- Professional mode: hot keys to move between the screens.
+//   g then a letter opens a screen (g s the Screener, g d the Dashboard, and so on)   / or Ctrl K goes to the search
+//   ? shows the list   Esc closes it.   Keys are ignored while typing in a box.
+(function () {
+  'use strict';
+  if (!(window.HSPro && window.HSPro.on) || window.HSKeys) return; window.HSKeys = true;
+  var GO = [['d', 'Dashboard', 'dashboard.html'], ['s', 'Screener', 'screener.html'], ['t', 'Top ranked stocks', 'top.html'], ['n', 'Neural 2.0', 'neural2.html'], ['1', 'Neural 1.0', 'neural.html'],
+    ['c', 'Compare stocks', 'compare.html'], ['p', 'Portfolio', 'portfolio.html'], ['o', 'Model portfolio dashboard', 'model.html'], ['y', 'My portfolio', 'paper.html'], ['w', 'Watchlist', 'watchlist.html'],
+    ['m', 'Markets', 'markets.html'], ['r', 'Research reports', 'research.html'], ['e', 'Recent', 'recent.html'], ['u', 'Updates', 'updates.html'], ['a', 'My account', 'account.html'], ['h', 'Home', 'index.html']];
+  var css = document.createElement('style');
+  css.textContent = '.hs-keys{position:fixed;z-index:200;right:20px;bottom:20px;width:min(560px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;background:var(--card,#fff);color:var(--text,#212531);border:1px solid var(--line,#d5deee);border-radius:10px;padding:16px 18px;box-shadow:0 24px 60px -20px rgba(0,0,0,.6);font-size:.84rem}' +
+    '.hs-keys h3{font-size:.95rem;font-weight:800;margin:0 0 10px}.hs-keys ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 18px}.hs-keys li{display:flex;align-items:center;gap:8px;white-space:nowrap}' +
+    '.hs-keys kbd{display:inline-block;min-width:20px;text-align:center;font:700 .74rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:4px 6px;border:1px solid var(--line,#d5deee);border-bottom-width:2px;border-radius:5px;background:var(--soft,#f1f4f9)}' +
+    '.hs-keys p{margin:10px 0 0;color:var(--muted,#4a5777);font-size:.78rem}.hs-keys-wait{position:fixed;z-index:200;right:20px;bottom:20px;background:var(--card,#fff);color:var(--text,#212531);border:1px solid var(--line,#d5deee);border-radius:8px;padding:8px 12px;font-size:.82rem;font-weight:700}' +
+    '@media(max-width:560px){.hs-keys ul{grid-template-columns:1fr}}';
+  document.head.appendChild(css);
+  var box = null, wait = null, timer = 0;
+  function typing(t) { if (!t || !t.tagName) return false; var n = t.tagName; return n === 'INPUT' || n === 'TEXTAREA' || n === 'SELECT' || t.isContentEditable; }
+  function closeList() { if (box) { box.parentNode.removeChild(box); box = null; } }
+  function openList() {
+    if (box) { closeList(); return; }
+    box = document.createElement('div'); box.className = 'hs-keys'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Keyboard shortcuts');
+    box.innerHTML = '<h3>Keyboard shortcuts</h3><ul>' + GO.map(function (x) { return '<li><kbd>g</kbd><kbd>' + x[0] + '</kbd>' + x[1] + '</li>'; }).join('') +
+      '<li><kbd>/</kbd> or <kbd>Ctrl</kbd><kbd>K</kbd>Search a stock</li><li><kbd>?</kbd>Show or hide this list</li></ul><p>Press g, then the letter. Keys do nothing while you are typing in a box.</p>';
+    document.body.appendChild(box);
+  }
+  function endWait() { clearTimeout(timer); if (wait) { wait.parentNode.removeChild(wait); wait = null; } }
+  function search() { var q = document.getElementById('hsQ'), bar = document.getElementById('hsSearch'); if (!q || !bar || bar.hidden) return false; q.focus(); try { q.select(); } catch (e) { /* nothing to select */ } return true; }
+  document.addEventListener('keydown', function (e) {
+    var k = e.key || '';
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && k.toLowerCase() === 'k') { if (search()) e.preventDefault(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'Escape') { closeList(); endWait(); return; }
+    if (typing(e.target)) return;
+    if (wait) {
+      var hit = GO.filter(function (x) { return x[0] === k.toLowerCase(); })[0]; endWait();
+      if (hit) { e.preventDefault(); closeList(); window.location.href = hit[2]; }
+      return;
+    }
+    if (k === '?') { e.preventDefault(); openList(); return; }
+    if (k === '/') { if (search()) e.preventDefault(); return; }
+    if (k === 'g' || k === 'G') {
+      wait = document.createElement('div'); wait.className = 'hs-keys-wait'; wait.textContent = 'g \u2026 then a letter (? for the list)'; document.body.appendChild(wait);
+      timer = setTimeout(endWait, 1800);
+    }
+  });
+})();
+
