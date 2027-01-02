@@ -10,6 +10,30 @@
    for a group, its links. The panel goes when the pointer leaves it.
 
    Home is a single link. The sections of the home page are listed only in its panel, when the menu is folded. */
+/* Professional mode.
+   A member can switch it on from the My account page. The choice is kept in this browser only (nothing is saved to the
+   account), and this file, which every page loads first, puts the "hs-pro" class on the page and loads pro.js, which
+   holds the standard names for the figures and the extra panes. Pages read window.HSPro.on to decide what to show.
+   Who may use it: for now every member with an active plan, and the admin. (Later it can be tied to a plan: change
+   allowed() below, and have the database check the plan before it hands over anything only that plan should see.) */
+(function () {
+  'use strict';
+  var KEY = 'hs.pro', on = false, root = document.documentElement;
+  try { on = window.localStorage.getItem(KEY) === '1'; } catch (e) { /* no storage: the mode stays off */ }
+  if (on) root.classList.add('hs-pro');
+  window.HSPro = {
+    on: on,
+    allowed: function (a) { return !!(a && (a.is_active || a.role === 'admin')); },
+    set: function (v) {
+      try { if (v) window.localStorage.setItem(KEY, '1'); else window.localStorage.removeItem(KEY); } catch (e) { return false; }
+      this.on = !!v; root.classList.toggle('hs-pro', !!v); return true;
+    }
+  };
+  var st = document.createElement('style');
+  st.textContent = 'html.hs-pro .hs-top .hs-logo::after,html.hs-pro:not(.hs-mini) .hs-side .hs-logo::after{content:"PRO";align-self:flex-start;margin:3px 0 0 -13px;font:800 9px/1 system-ui,-apple-system,Segoe UI,sans-serif;letter-spacing:.08em;color:#fff;background:#071240;border-radius:4px;padding:3px 5px}';
+  document.head.appendChild(st);
+  if (on) { var s = document.createElement('script'); s.src = 'pro.js'; document.head.appendChild(s); }
+})();
 /* Where a visitor came from.
    A link such as honestscreens.com/screens.html?from=youtube names its source; without one, the site the visitor
    arrived from is used (google, reddit, youtube and so on), or "direct". The first source a browser arrives with is
@@ -163,8 +187,11 @@
     '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.5V4.5h8l9 9-8 8-9-9Z"/><circle cx="8" cy="9" r="1.3"/></svg>Free</span>screens</p>';
   // the Honest Screens mark (the site's own logo: a slanted H in three pieces), drawn in the page so it stays sharp at any size
   var MARK = '<svg class="hs-h" viewBox="0 0 247 307" aria-hidden="true"><path d="M81 0 0 49v133l81-42zM246 0l-81 49v50l81-41zM245 80 0 203v103l81-51v-53l84-40v143l80-50z"/></svg>';
+  // the home link shows the logo picture itself (the mark, the name and its pale wave lines: hs-logo.png). Should the
+  // picture be missing, the drawn mark and the name in text show in its place.
+  var LOGO = '<img class="hs-logo-img" src="hs-logo.png" alt="Honest Screens" width="194" height="47" onerror="this.parentNode.classList.add(\'hs-noimg\');this.parentNode.removeChild(this)"><span class="hs-mark hs-logo-fb">' + MARK + '</span><span class="hs-logo-fb">Honest Screens</span>';
   function build() {
-    var h = '<a class="hs-logo" href="dashboard.html" title="Dashboard"><span class="hs-mark">' + MARK + '</span>Honest Screens</a>';
+    var h = '<a class="hs-logo" href="dashboard.html" title="Dashboard">' + LOGO + '</a>';
     // on a wide screen the menu can be folded down to a strip of icons
     h += '<button type="button" class="hs-fold" id="hsFold" aria-controls="hsSide" aria-expanded="true" aria-label="Collapse the menu" title="Collapse the menu">' + svg('fold') + '</button>';
     h += '<div class="hs-list" role="navigation" aria-label="Main menu">';
@@ -201,7 +228,7 @@
   var side = document.createElement('aside');
   side.className = 'hs-side';
   // the menu's headings (Home, Dashboard, Portfolio, Research, Screener and the rest) are set in bold black, icon and all, and so is the title of the small panel that opens beside an icon; the pages listed under them stay lighter, and a ticker in those lists takes the colour of the rest of its line
-  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item,.hs-side .hs-item.on{color:#000}.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:#000}.hs-side .hs-sub a b,.hs-side .hs-sub a.on b,html .hs-fly a b,html .hs-fly a.on b{color:inherit}html.hs-menu div.hs-top{justify-content:flex-start;gap:12px}.hs-top .hs-burger{flex:none}html .hs-fly .hs-fly-h{font-weight:800;color:#000}html .hs-mark{background:none;border-radius:0;width:26px;height:30px}html .hs-mark svg.hs-h{width:24px;height:30px;stroke:none;fill:#0c38ef}html .hs-top .hs-logo,html .hs-side .hs-logo{color:#071240}'; document.head.appendChild(st); })();
+  (function () { var st = document.createElement('style'); st.textContent = '.hs-side .hs-item,.hs-side .hs-item.on{color:#000}.hs-side .hs-item>span:not(.hs-badge){font-weight:800;color:#000}.hs-side .hs-sub a b,.hs-side .hs-sub a.on b,html .hs-fly a b,html .hs-fly a.on b{color:inherit}html.hs-menu div.hs-top{justify-content:flex-start;gap:12px}.hs-top .hs-burger{flex:none}html .hs-fly .hs-fly-h{font-weight:800;color:#000}html .hs-mark{background:none;border-radius:0;width:26px;height:30px}html .hs-mark svg.hs-h{width:24px;height:30px;stroke:none;fill:#0c38ef}html .hs-top .hs-logo,html .hs-side .hs-logo{color:#071240}html .hs-logo .hs-logo-fb{display:none}html .hs-logo.hs-noimg .hs-logo-fb{display:flex}html .hs-logo.hs-noimg span.hs-logo-fb:not(.hs-mark){display:inline}html .hs-logo-img{display:block;height:47px;width:194px;max-width:none;flex:none;object-fit:cover;object-position:left center}html .hs-side .hs-logo{padding:0 0 12px 2px;gap:0}html .hs-top .hs-logo{gap:0}html .hs-top .hs-logo-img{height:44px;width:182px}html .hs-logo.hs-noimg{gap:11px}@media(min-width:1180px){html.hs-mini .hs-side .hs-logo:not(.hs-noimg){padding:0 0 10px;justify-content:flex-start}html.hs-mini .hs-side .hs-logo-img{width:39px;margin-left:4px}}@media(max-width:380px){html .hs-top .hs-logo-img{height:38px;width:157px}}'; document.head.appendChild(st); })();
   side.id = 'hsSide';
   side.innerHTML = build();
 
@@ -209,7 +236,7 @@
   top.className = 'hs-top';
   // the menu button comes first, at the left of the bar, with the logo beside it
   top.innerHTML = '<button type="button" class="hs-burger" id="hsBurger" aria-label="Open the menu" aria-expanded="false" aria-controls="hsSide">' + svg('menu') + '</button>' +
-    '<a class="hs-logo" href="dashboard.html" title="Dashboard"><span class="hs-mark">' + MARK + '</span>Honest Screens</a>';
+    '<a class="hs-logo" href="dashboard.html" title="Dashboard">' + LOGO + '</a>';
 
   var scrim = document.createElement('div');
   scrim.className = 'hs-scrim';
